@@ -1,31 +1,11 @@
-'use client'
+"use client";
 
-export default function Home() {
-  return (
-    <div style={{
-      display: 'flex',
-      flexDirection: 'column',
-      alignItems: 'center',
-      justifyContent: 'center',
-      minHeight: '100vh',
-      gap: '2rem',
-      padding: '1rem'
-    }}>
-      <div style={{
-        position: 'relative',
-        width: '6rem',
-        height: '6rem'
-      }}>
-        <img
-          src="/logo.svg"
-          alt="Z.ai Logo"
-          style={{
-            width: '100%',
-            height: '100%',
-            objectFit: 'contain'
-          }}
-        />
-      </div>
-    </div>
-  )
+import dynamic from "next/dynamic";
+
+// СЫТО — чистый SPA на localStorage/Canvas, поэтому рендерим только на клиенте,
+// чтобы избежать SSR-различий с localStorage и canvas-шейдером.
+const SytoApp = dynamic(() => import("@/syto/App"), { ssr: false });
+
+export default function Page() {
+  return <SytoApp />;
 }

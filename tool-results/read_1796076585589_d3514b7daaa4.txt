@@ -1,0 +1,2002 @@
+     1→Это мой проект «Сыто». Ниже — весь его исходный код одним текстом. Сначала прочти его и ответи коротко, в несколько строк: что за проект и как он устроен. Ничего не переписывай и не создавай заново — дальше я буду давать задания по нему.
+     2→
+     3→Если у тебя есть доступ к сети: в репозитории по ссылке ниже лежат те же файлы вместе с фотографиями блюд.
+     4→
+     5→# Проект «Сыто» — исходный код
+     6→
+     7→- Репозиторий: https://github.com/f87t2rcrwt-lang/syto (ветка `main`, коммит `4b985a7`)
+     8→- Стек: Vite 6 + React 18 + TypeScript. Запуск: `npm install`, затем `npm run dev` (порт 5173) или `npm run build`.
+     9→- `package-lock.json` не включён: он восстанавливается командой `npm install`.
+    10→- Это интерактивный прототип приложения для планирования семейного питания: рецепты, список продуктов, кабинет, маркет. Описание продукта — в `PRODUCT.md`, `PITCH.md`, `DEMO-SCRIPT.md`.
+    11→- Фотографии блюд сюда не включены: их 68 файлов JPG общим размером 46 МБ. В репозитории они лежат в `public/dishes/` и доступны по адресу
+    12→  `https://raw.githubusercontent.com/f87t2rcrwt-lang/syto/main/public/dishes/<имя-файла>.jpg`
+    13→  (список файлов — в конце этого файла).
+    14→
+    15→Ниже — текстовые файлы репозитория (всего 40) без изменений: заголовок `## путь/к/файлу` и содержимое в блоке кода.
+    16→
+    17→## `index.html`
+    18→
+    19→```html
+    20→<!doctype html>
+    21→<html lang="ru">
+    22→  <head>
+    23→    <meta charset="UTF-8" />
+    24→    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    25→    <meta name="theme-color" content="#faf6ef" />
+    26→    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232f7a4d'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle'%3E%F0%9F%8D%B2%3C/text%3E%3C/svg%3E" />
+    27→    <meta name="description" content="СЫТО — что приготовить семье: рацион, калории, рецепты, корзина и доставка из любимых магазинов." />
+    28→    <title>СЫТО — что приготовить семье</title>
+    29→  </head>
+    30→  <body>
+    31→    <div id="root"></div>
+    32→    <script type="module" src="/src/main.tsx"></script>
+    33→  </body>
+    34→</html>
+    35→```
+    36→
+    37→## `package.json`
+    38→
+    39→```json
+    40→{
+    41→  "name": "syto",
+    42→  "private": true,
+    43→  "version": "1.0.0",
+    44→  "type": "module",
+    45→  "scripts": {
+    46→    "dev": "vite --host 0.0.0.0",
+    47→    "build": "tsc -b && vite build",
+    48→    "preview": "vite preview --host 0.0.0.0"
+    49→  },
+    50→  "dependencies": {
+    51→    "@fontsource-variable/manrope": "^5.2.5",
+    52→    "@fontsource-variable/unbounded": "^5.2.5",
+    53→    "react": "^18.3.1",
+    54→    "react-dom": "^18.3.1"
+    55→  },
+    56→  "devDependencies": {
+    57→    "@types/react": "^18.3.12",
+    58→    "@types/react-dom": "^18.3.1",
+    59→    "@vitejs/plugin-react": "^4.3.4",
+    60→    "playwright-core": "^1.65.1",
+    61→    "typescript": "^5.6.3",
+    62→    "vite": "^6.0.3"
+    63→  }
+    64→}
+    65→```
+    66→
+    67→## `tsconfig.json`
+    68→
+    69→```json
+    70→{
+    71→  "compilerOptions": {
+    72→    "target": "ES2022",
+    73→    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    74→    "module": "ESNext",
+    75→    "moduleResolution": "bundler",
+    76→    "jsx": "react-jsx",
+    77→    "strict": true,
+    78→    "noUnusedLocals": false,
+    79→    "noUnusedParameters": false,
+    80→    "noFallthroughCasesInSwitch": true,
+    81→    "skipLibCheck": true,
+    82→    "isolatedModules": true,
+    83→    "noEmit": true,
+    84→    "useDefineForClassFields": true
+    85→  },
+    86→  "include": ["src"]
+    87→}
+    88→```
+    89→
+    90→## `vite.config.ts`
+    91→
+    92→```ts
+    93→import { defineConfig } from 'vite';
+    94→import react from '@vitejs/plugin-react';
+    95→
+    96→export default defineConfig({
+    97→  plugins: [react()],
+    98→  server: { host: '0.0.0.0', port: 5173 },
+    99→  preview: { host: '0.0.0.0', port: 4173 },
+   100→});
+   101→```
+   102→
+   103→## `src/App.tsx`
+   104→
+   105→```tsx
+   106→import { useState } from 'react';
+   107→import { StoreProvider, useStore } from './state/store';
+   108→import { ToastProvider, useToast } from './components/ui';
+   109→import Shader from './components/Shader';
+   110→import { DISH_PHOTOS } from './data/dishPhotos';
+   111→import Today from './screens/Today';
+   112→import Week from './screens/Week';
+   113→import Recipes from './screens/Recipes';
+   114→import Market from './screens/Market';
+   115→import Cabinet from './screens/Cabinet';
+   116→
+   117→const TABS = [
+   118→  { id: 'today', label: 'Сегодня', icon: '🍳' },
+   119→  { id: 'week', label: 'Неделя', icon: '🗓' },
+   120→  { id: 'recipes', label: 'Рецепты', icon: '📖' },
+   121→  { id: 'market', label: 'Маркет', icon: '🧺' },
+   122→  { id: 'cabinet', label: 'Кабинет', icon: '👛' },
+   123→];
+   124→
+   125→function Welcome() {
+   126→  const { dispatch } = useStore();
+   127→  const toast = useToast();
+   128→  const [slide, setSlide] = useState(0);
+   129→  const [code, setCode] = useState('');
+   130→  const start = () => {
+   131→    const valid = /^SYTO-\d{4,}$/.test(code.trim());
+   132→    dispatch({ type: 'onboard', code });
+   133→    if (valid) toast('+300 баллов за вход по приглашению 🎁');
+   134→  };
+   135→  const slides = [
+   136→    { emoji: '🍲', title: 'Что приготовить?\nУже решено.', text: 'Меню на неделю для всей семьи: калории и порции под каждого, без того, что кто-то не ест.' },
+   137→    { emoji: '🧺', title: 'Одна корзина —\nвсе магазины.', text: 'Сравниваем цены сетей и фермеров, привозим доставку к ужину. Кэшбэк и баллы за каждый заказ.' },
+   138→    { emoji: '💚', title: 'Для семьи —\nбесплатно. Навсегда.', text: 'Платят магазины и блогеры за продажи и аудиторию. Вы просто готовите вкусно.' },
+   139→  ];
+   140→  const s = slides[slide];
+   141→  return (
+   142→    <div className="welcome">
+   143→      <Shader seed={11} />
+   144→      <div className="welcome-photo">
+   145→        <img
+   146→          key={slide}
+   147→          src={[DISH_PHOTOS['borscht'], DISH_PHOTOS['plov-chicken'], DISH_PHOTOS['syrniki']][slide] ?? Object.values(DISH_PHOTOS)[0]}
+   148→          alt=""
+   149→        />
+   150→      </div>
+   151→      <div className="welcome-inner">
+   152→        <div className="welcome-logo">СЫТО<span>.</span></div>
+   153→        <div className="welcome-slide" key={slide}>
+   154→          <div className="welcome-emoji">{s.emoji}</div>
+   155→          <h1>{s.title.split('\n').map((l, i) => <span key={i}>{l}<br /></span>)}</h1>
+   156→          <p>{s.text}</p>
+   157→        </div>
+   158→        <div className="welcome-dots">
+   159→          {slides.map((_, i) => (
+   160→            <button key={i} className={i === slide ? 'on' : ''} onClick={() => setSlide(i)} aria-label={`Слайд ${i + 1}`} />
+   161→          ))}
+   162→        </div>
+   163→        {slide === slides.length - 1 && (
+   164→          <input
+   165→            className="welcome-code"
+   166→            value={code}
+   167→            onChange={(e) => setCode(e.target.value)}
+   168→            placeholder="Код приглашения, например SYTO-1000 (необязательно)"
+   169→          />
+   170→        )}
+   171→        {slide < slides.length - 1 ? (
+   172→          <button className="btn btn-dark btn-block" onClick={() => setSlide(slide + 1)}>Дальше</button>
+   173→        ) : (
+   174→          <button className="btn btn-green btn-block" onClick={start}>
+   175→            Начать · демо-семья уже внутри
+   176→          </button>
+   177→        )}
+   178→        <button className="welcome-skip" onClick={start}>Пропустить</button>
+   179→      </div>
+   180→    </div>
+   181→  );
+   182→}
+   183→
+   184→function Shell() {
+   185→  const { state } = useStore();
+   186→  const [tab, setTab] = useState('today');
+   187→  const go = (t: string) => { setTab(t); window.scrollTo({ top: 0 }); };
+   188→
+   189→  if (!state.onboarded) return <Welcome />;
+   190→
+   191→  return (
+   192→    <div className="app">
+   193→      <header className="app-head">
+   194→        <div className="logo">СЫТО<span>.</span></div>
+   195→        <span className="app-tag">семейное питание</span>
+   196→      </header>
+   197→      <main key={tab} className="fade-in">
+   198→        {tab === 'today' && <Today go={go} />}
+   199→        {tab === 'week' && <Week go={go} />}
+   200→        {tab === 'recipes' && <Recipes />}
+   201→        {tab === 'market' && <Market go={go} />}
+   202→        {tab === 'cabinet' && <Cabinet />}
+   203→      </main>
+   204→      <nav className="tabbar">
+   205→        {TABS.map((t) => (
+   206→          <button key={t.id} className={'tab' + (tab === t.id ? ' tab-on' : '')} onClick={() => go(t.id)}>
+   207→            <span className="tab-icon">
+   208→              {t.icon}
+   209→              {t.id === 'market' && state.cart.length > 0 && <i className="tab-badge">{state.cart.length}</i>}
+   210→            </span>
+   211→            <span className="tab-label">{t.label}</span>
+   212→          </button>
+   213→        ))}
+   214→      </nav>
+   215→    </div>
+   216→  );
+   217→}
+   218→
+   219→export default function App() {
+   220→  return (
+   221→    <StoreProvider>
+   222→      <ToastProvider>
+   223→        <div className="ambient"><Shader seed={23} /></div>
+   224→        <Shell />
+   225→      </ToastProvider>
+   226→    </StoreProvider>
+   227→  );
+   228→}
+   229→```
+   230→
+   231→## `src/main.tsx`
+   232→
+   233→```tsx
+   234→import React from 'react';
+   235→import ReactDOM from 'react-dom/client';
+   236→import '@fontsource-variable/manrope';
+   237→import '@fontsource-variable/unbounded';
+   238→import './styles.css';
+   239→import App from './App';
+   240→
+   241→ReactDOM.createRoot(document.getElementById('root')!).render(
+   242→  <React.StrictMode>
+   243→    <App />
+   244→  </React.StrictMode>,
+   245→);
+   246→```
+   247→
+   248→## `src/components/DishVisual.tsx`
+   249→
+   250→```tsx
+   251→import { useMemo, useState, type ReactElement } from 'react';
+   252→import type { Recipe } from '../lib/types';
+   253→import { PRODUCTS } from '../data/products';
+   254→import { colorFor, kcalFor, hash, mulberry, paletteFor, archetypeFor, mix, HOT_ARCHETYPES, type Archetype } from '../lib/dishArt';
+   255→import ProdGlyph, { MushroomShape, PumpkinShape, BuckwheatShape } from './ProdGlyph';
+   256→import { DISH_PHOTOS } from '../data/dishPhotos';
+   257→
+   258→function rgb(hex: string): [number, number, number] {
+   259→  const n = parseInt(hex.slice(1), 16);
+   260→  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+   261→}
+   262→function shade(hex: string, amt: number): string {
+   263→  const [r, g, b] = rgb(hex);
+   264→  const f = (v: number) => Math.max(0, Math.min(255, Math.round(v + amt)));
+   265→  return `rgb(${f(r)},${f(g)},${f(b)})`;
+   266→}
+   267→
+   268→function Cooked({ arch, pal, seed, uid, ids, title }: {
+   269→  arch: Archetype; pal: string[]; seed: number; uid: string; ids: string[]; title: string;
+   270→}) {
+   271→  const rnd = mulberry(seed);
+   272→  const c = (i: number) => pal[i % pal.length];
+   273→  const f0 = `url(#${uid}f0)`, f1 = `url(#${uid}f1)`;
+   274→  const has = (id: string) => ids.includes(id);
+   275→  const gloss = (cx: number, cy: number, rx: number, ry: number, o = 0.5) =>
+   276→    <ellipse cx={cx} cy={cy} rx={rx} ry={ry} fill={`url(#${uid}g)`} opacity={o} />;
+   277→  const herb = (x: number, y: number, s = 1) => (
+   278→    <g transform={`translate(${x} ${y}) scale(${s}) rotate(${rnd() * 40 - 20})`}>
+   279→      <path d="M0 0 q3 -6 0 -11" stroke="#3f7d4e" strokeWidth="1.8" fill="none" strokeLinecap="round" />
+   280→      <ellipse cx="-3" cy="-6" rx="3.4" ry="1.8" fill="#4c8f5d" transform="rotate(-28 -3 -6)" />
+   281→      <ellipse cx="3" cy="-8" rx="3.4" ry="1.8" fill="#3f7d4e" transform="rotate(24 3 -8)" />
+   282→    </g>
+   283→  );
+   284→  const berry = (x: number, y: number, r: number, col: string) => (
+   285→    <g><circle cx={x} cy={y} r={r} fill={col} stroke={shade(col, -40)} strokeWidth="0.8" />{gloss(x - r * 0.3, y - r * 0.35, r * 0.4, r * 0.28, 0.7)}</g>
+   286→  );
+   287→  const lemon = (x: number, y: number, r: number) => (
+   288→    <g>
+   289→      <circle cx={x} cy={y} r={r} fill="#f2d06b" stroke="#d9a83c" strokeWidth="1.2" />
+   290→      <path d={`M${x} ${y - r + 2} v${2 * r - 4} M${x - r + 2} ${y} h${2 * r - 4} M${x - r * 0.6} ${y - r * 0.6} l${r * 1.2} ${r * 1.2} M${x + r * 0.6} ${y - r * 0.6} l${-r * 1.2} ${r * 1.2}`} stroke="#fdf6d8" strokeWidth="1.3" />
+   291→    </g>
+   292→  );
+   293→  const dollop = (x: number, y: number, r: number) => (
+   294→    <g><circle cx={x} cy={y} r={r} fill="#f7f1e3" stroke="rgba(180,150,100,.35)" strokeWidth="0.8" />{gloss(x - r * 0.3, y - r * 0.35, r * 0.45, r * 0.3, 0.8)}</g>
+   295→  );
+   296→  // фирменные гарниры по реальным ингредиентам рецепта
+   297→  const sig = (): ReactElement[] => {
+   298→    const out: ReactElement[] = [];
+   299→    const at = (rr = 24) => {
+   300→      const a = rnd() * 6.283, r = 6 + rnd() * rr;
+   301→      return [100 + Math.cos(a) * r, 100 + Math.sin(a) * r * 0.6] as const;
+   302→    };
+   303→    if (has('banana')) for (let i = 0; i < 3; i++) {
+   304→      const [x, y] = at();
+   305→      out.push(<g key={`ba${i}`}><circle cx={x} cy={y} r="6" fill="#f2d06b" stroke="#d9a83c" strokeWidth="1" /><circle cx={x} cy={y} r="2.4" fill="#f7e9b8" /><path d={`M${x - 2} ${y} h4 M${x} ${y - 2} v4`} stroke="#d9a83c" strokeWidth="0.7" /></g>);
+   306→    }
+   307→    if (has('berries')) for (let i = 0; i < 4; i++) { const [x, y] = at(); out.push(<g key={`be${i}`}>{berry(x, y, 3.4 + rnd() * 1.4, '#7b5ea7')}</g>); }
+   308→    if (has('apple')) for (let i = 0; i < 2; i++) {
+   309→      const [x, y] = at();
+   310→      out.push(<g key={`ap${i}`} transform={`rotate(${rnd() * 40 - 20} ${x} ${y})`}><path d={`M${x - 6} ${y} a6 6 0 0 1 12 0 z`} fill="#d9776b" /><path d={`M${x - 4.5} ${y - 0.8} a4.5 4.5 0 0 1 9 0 z`} fill="#f7e9d8" /></g>);
+   311→    }
+   312→    if (has('honey')) out.push(<path key="ho" d="M78 96 l8 5 l8 -5 l8 5 l8 -5 l8 5" stroke="#d99a3c" strokeWidth="2.4" fill="none" strokeLinecap="round" opacity="0.85" />);
+   313→    if (has('butter')) out.push(<g key="bu"><rect x="94" y="86" width="12" height="8" rx="2" fill="#f2d06b" stroke="rgba(180,140,40,.5)" strokeWidth="0.8" />{gloss(97, 88, 3, 1.6, 0.9)}</g>);
+   314→    if (has('cheese')) for (let i = 0; i < 3; i++) { const [x, y] = at(); out.push(<rect key={`ch${i}`} x={x} y={y} width="6" height="5" rx="1" fill="#f2c14e" stroke="#d9a83c" strokeWidth="0.7" transform={`rotate(${rnd() * 30 - 15} ${x} ${y})`} />); }
+   315→    if (has('tomato')) for (let i = 0; i < 2; i++) {
+   316→      const [x, y] = at();
+   317→      out.push(<g key={`to${i}`}><circle cx={x} cy={y} r="5.5" fill="#e2574c" stroke="#a33a30" strokeWidth="0.8" /><circle cx={x} cy={y} r="2.6" fill="#ef8a7e" />{gloss(x - 2, y - 2, 1.8, 1.1, 0.8)}</g>);
+   318→    }
+   319→    if (has('lemon')) out.push(<g key="le">{lemon(126, 88, 8)}</g>);
+   320→    if (has('walnut')) for (let i = 0; i < 2; i++) { const [x, y] = at(); out.push(<g key={`wa${i}`}><ellipse cx={x} cy={y} rx="4.5" ry="3.4" fill="#a97c50" stroke="#7a5535" strokeWidth="0.8" /><path d={`M${x - 2.5} ${y} q2.5 -2 5 0`} stroke="#7a5535" strokeWidth="0.8" fill="none" /></g>); }
+   321→    if (has('chocolate')) out.push(<path key="co" d="M80 92 q6 6 12 0 q6 -6 12 0 q6 6 12 0" stroke="#6b4a3a" strokeWidth="2.4" fill="none" strokeLinecap="round" />);
+   322→    if (has('sourcream') || has('cream') || has('yogurt')) out.push(<g key="sc">{dollop(108, 96, 8)}</g>);
+   323→    if (has('cucumber')) for (let i = 0; i < 3; i++) { const [x, y] = at(); out.push(<g key={`cu${i}`}><circle cx={x} cy={y} r="4.5" fill="#79b06a" stroke="#4c8f5d" strokeWidth="0.9" /><circle cx={x} cy={y} r="2.4" fill="#bcd9a0" /></g>); }
+   324→    if (has('carrot')) out.push(<g key="ca"><path d="M84 112 l10 -3 M98 116 l10 -3 M112 110 l10 -3" stroke="#ef8f3c" strokeWidth="2" strokeLinecap="round" /></g>);
+   325→    if (has('mushrooms')) for (let i = 0; i < 2; i++) { const [x, y] = at(); out.push(<g key={`mu${i}`}><path d={`M${x - 5} ${y} a5 4 0 0 1 10 0 z`} fill="#b0876a" stroke="#8a654c" strokeWidth="0.8" /><rect x={x - 1.5} y={y} width="3" height="4" rx="1" fill="#e8dcc8" /></g>); }
+   326→    if (has('herbs') || has('spinach')) out.push(<g key="he">{herb(96, 88)}{herb(112, 104, 0.8)}</g>);
+   327→    return out;
+   328→  };
+   329→  const dots = (n: number, r: number, size: number, cy = 104) =>
+   330→    Array.from({ length: n }, (_, i) => {
+   331→      const a = rnd() * 6.283, rr = rnd() * r;
+   332→      const x = 100 + Math.cos(a) * rr, y = cy + Math.sin(a) * rr * 0.7;
+   333→      return <circle key={i} cx={x} cy={y} r={size + rnd() * 1.6} fill={c(i + 1)} stroke="rgba(255,255,255,.45)" strokeWidth="0.8" />;
+   334→    });
+   335→  const board = (
+   336→    <g>
+   337→      <rect x="42" y="66" width="116" height="76" rx="16" fill={`url(#${uid}b)`} />
+   338→      <path d="M52 84 h96 M52 104 h96 M52 124 h96" stroke="rgba(120,80,40,.25)" strokeWidth="1.4" />
+   339→      <rect x="42" y="66" width="116" height="76" rx="16" fill="none" stroke="rgba(90,58,34,.35)" strokeWidth="1.5" />
+   340→    </g>
+   341→  );
+   342→  const tilt = rnd() * 8 - 4;
+   343→  const scale = `translate(100 104) scale(1.16) translate(-100 -104) rotate(${tilt} 100 104)`;
+   344→
+   345→  switch (arch) {
+   346→    case 'soup':
+   347→      return (<g transform={scale}>
+   348→        <circle cx="100" cy="104" r="57" fill={`url(#${uid}p)`} stroke="rgba(28,27,24,.12)" strokeWidth="1.5" />
+   349→        <circle cx="100" cy="104" r="48" fill={f0} />
+   350→        <circle cx="100" cy="104" r="48" fill="none" stroke={shade(c(0), -45)} strokeWidth="1.5" opacity="0.6" />
+   351→        {gloss(86, 88, 26, 12, 0.4)}
+   352→        {dots(7, 36, 3.6)}
+   353→        {dollop(110, 98, 9)}
+   354→        {herb(104, 92, 0.9)}
+   355→        <path d="M134 72 l17 -15" stroke="#9aa7b0" strokeWidth="5" strokeLinecap="round" />
+   356→        <ellipse cx="132" cy="74" rx="7" ry="4.5" fill="#b8c4cc" transform="rotate(-40 132 74)" />
+   357→      </g>);
+   358→    case 'porridge': {
+   359→      const base = mix(c(0), '#f3ead6', 0.45);
+   360→      return (<g transform={scale}>
+   361→        <circle cx="100" cy="104" r="55" fill={`url(#${uid}p)`} stroke="rgba(28,27,24,.12)" strokeWidth="1.5" />
+   362→        <circle cx="100" cy="104" r="46" fill={base} />
+   363→        <circle cx="100" cy="104" r="46" fill="none" stroke={shade(base, -45)} strokeWidth="1.5" opacity="0.6" />
+   364→        <ellipse cx="100" cy="106" rx="30" ry="17" fill="none" stroke={shade(base, -28)} strokeWidth="2.4" opacity="0.5" />
+   365→        <ellipse cx="100" cy="106" rx="17" ry="9" fill="none" stroke={shade(base, -28)} strokeWidth="2" opacity="0.4" />
+   366→        {gloss(88, 90, 22, 10, 0.5)}
+   367→        {sig()}
+   368→      </g>);
+   369→    }
+   370→    case 'patty': {
+   371→      const golden = /сырник|вареники/i.test(title);
+   372→      const body = golden ? `url(#${uid}y)` : f0;
+   373→      const edge = golden ? '#b9854e' : shade(c(0), -45);
+   374→      return (<g transform={scale}>
+   375→        <path d="M62 122 q38 14 76 0" stroke={shade(c(0), -50)} strokeWidth="7" fill="none" strokeLinecap="round" opacity="0.3" />
+   376→        {[[-24, 6], [10, -8], [22, 14]].map(([dx, dy], i) => (
+   377→          <g key={i}>
+   378→            <ellipse cx={100 + dx} cy={106 + dy} rx={golden ? 14 : 17} ry={golden ? 10 : 12} fill={body} stroke={edge} strokeWidth="1.2" />
+   379→            {!golden && <path d={`M${92 + dx} ${102 + dy} h16 M${92 + dx} ${108 + dy} h16`} stroke="rgba(60,30,10,.3)" strokeWidth="2" strokeLinecap="round" />}
+   380→            {golden && <path d={`M${94 + dx} ${103 + dy} q6 3 12 0`} stroke="rgba(150,90,30,.4)" strokeWidth="1.6" fill="none" strokeLinecap="round" />}
+   381→            {gloss(96 + dx, 100 + dy, 7, 3.4, 0.55)}
+   382→          </g>
+   383→        ))}
+   384→        {dollop(76, 88, 10)}
+   385→        {sig()}
+   386→        {herb(128, 122)}
+   387→      </g>);
+   388→    }
+   389→    case 'bake':
+   390→      return (<g transform={scale}>
+   391→        {board}
+   392→        <rect x="56" y="74" width="88" height="60" rx="10" fill="#d9a86b" stroke="rgba(90,58,34,.4)" strokeWidth="1.2" />
+   393→        <rect x="62" y="80" width="76" height="48" rx="7" fill={f0} />
+   394→        <path d="M62 96 h76 M62 112 h76" stroke="rgba(255,255,255,.4)" strokeWidth="3" />
+   395→        <path d="M80 80 v48 M100 80 v48 M120 80 v48" stroke="rgba(255,255,255,.25)" strokeWidth="2.5" />
+   396→        {gloss(84, 88, 20, 8, 0.45)}
+   397→        <circle cx="122" cy="88" r="7" fill="#f2c14e" />{gloss(120, 86, 3, 2, 0.8)}
+   398→        {Array.from({ length: 4 }, (_, i) => <circle key={i} cx={72 + rnd() * 56} cy={88 + rnd() * 32} r={2 + rnd() * 1.5} fill="#f2c14e" opacity="0.85" />)}
+   399→        {herb(134, 78, 0.9)}
+   400→      </g>);
+   401→    case 'pancake': {
+   402→      if (has('bread')) return (<g transform={scale}>
+   403→        {[[-20, 8, -10], [6, -4, 6], [20, 14, -4]].map(([dx, dy, rot], i) => (
+   404→          <g key={i} transform={`rotate(${rot} ${100 + dx} ${104 + dy})`}>
+   405→            <rect x={86 + dx} y={94 + dy} width="28" height="22" rx="7" fill="#d9a86b" stroke="#a97c50" strokeWidth="1.2" />
+   406→            <rect x={90 + dx} y={98 + dy} width="20" height="14" rx="5" fill="#f0e6d2" />
+   407→            {gloss(96 + dx, 100 + dy, 6, 2.4, 0.6)}
+   408→          </g>
+   409→        ))}
+   410→        {has('butter') && <g><rect x="98" y="86" width="11" height="7" rx="2" fill="#f2d06b" />{gloss(101, 88, 3, 1.4, 0.9)}</g>}
+   411→        {sig()}
+   412→      </g>);
+   413→      if (/оладьи/i.test(title)) return (<g transform={scale}>
+   414→        {[[-22, 8], [8, -6], [20, 14]].map(([dx, dy], i) => (
+   415→          <g key={i}>
+   416→            <ellipse cx={100 + dx} cy={106 + dy} rx="15" ry="11" fill={`url(#${uid}y)`} stroke="#b9854e" strokeWidth="1.2" />
+   417→            <ellipse cx={100 + dx} cy={104 + dy} rx="10" ry="6.5" fill="rgba(255,240,200,.5)" />
+   418→            {gloss(96 + dx, 100 + dy, 6, 2.6, 0.6)}
+   419→          </g>
+   420→        ))}
+   421→        {dollop(78, 86, 9)}
+   422→        {sig()}
+   423→      </g>);
+   424→      return (<g transform={scale}>
+   425→        <path d="M64 128 q36 12 72 0" stroke="#d99a3c" strokeWidth="5" fill="none" strokeLinecap="round" opacity="0.5" />
+   426→        {[124, 113, 102, 91].map((y, i) => (
+   427→          <g key={i}>
+   428→            <ellipse cx="100" cy={y} rx={36 - i * 2} ry="9" fill={i % 2 ? '#e8c98c' : '#f0d9a8'} stroke="rgba(150,100,40,.3)" strokeWidth="1" />
+   429→            <ellipse cx="100" cy={y - 2} rx={32 - i * 2} ry="6" fill="rgba(255,255,255,.28)" />
+   430→          </g>
+   431→        ))}
+   432→        <rect x="92" y="79" width="16" height="9" rx="2" fill="#f2d06b" stroke="rgba(180,140,40,.5)" strokeWidth="0.8" />
+   433→        {gloss(96, 81, 4, 2, 0.9)}
+   434→        <path d="M78 88 q22 10 44 0 M84 92 q16 8 32 0" stroke="#d99a3c" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+   435→        {sig()}
+   436→        {Array.from({ length: 6 }, (_, i) => <circle key={i} cx={78 + rnd() * 44} cy={84 + rnd() * 10} r="1" fill="#fff" opacity="0.9" />)}
+   437→      </g>);
+   438→    }
+   439→    case 'salad':
+   440→      return (<g transform={scale}>
+   441→        <path d="M48 96 a52 40 0 0 0 104 0 z" fill={`url(#${uid}p)`} stroke="rgba(28,27,24,.12)" strokeWidth="1.5" />
+   442→        <path d="M52 98 a48 34 0 0 0 96 0 z" fill="rgba(28,27,24,.05)" />
+   443→        {Array.from({ length: 14 }, (_, i) => {
+   444→          const x = 62 + rnd() * 76, y = 94 + rnd() * 26;
+   445→          return <rect key={i} x={x} y={y} width={7 + rnd() * 4} height={6 + rnd() * 4} rx="2" fill={c(i)} stroke={shade(c(i), -35)} strokeWidth="0.7" transform={`rotate(${rnd() * 40 - 20} ${x} ${y})`} />;
+   446→        })}
+   447→        {sig()}
+   448→        {gloss(88, 100, 26, 9, 0.35)}
+   449→        {herb(100, 92)}
+   450→      </g>);
+   451→    case 'glass':
+   452→      return (<g transform={scale}>
+   453→        <rect x="78" y="48" width="44" height="86" rx="9" fill="rgba(255,255,255,.55)" stroke="rgba(28,27,24,.15)" strokeWidth="1.5" />
+   454→        <rect x="82" y="86" width="36" height="44" rx="6" fill={f0} />
+   455→        <rect x="82" y="66" width="36" height="22" fill={f1} opacity="0.9" />
+   456→        <ellipse cx="100" cy="62" rx="18" ry="6" fill="#f7f1e3" />
+   457→        {gloss(94, 60, 8, 2.6, 0.8)}
+   458→        <rect x="84" y="52" width="5" height="76" rx="2.5" fill="rgba(255,255,255,.5)" />
+   459→        {Array.from({ length: 5 }, (_, i) => <circle key={i} cx={114 + rnd() * 4} cy={70 + rnd() * 50} r="1.2" fill="#fff" opacity="0.7" />)}
+   460→        <path d="M112 44 l8 -14" stroke="#e2574c" strokeWidth="4" strokeLinecap="round" />
+   461→        {berry(86, 58, 4.5, c(2))}
+   462→      </g>);
+   463→    case 'fish':
+   464→      return (<g transform={scale}>
+   465→        <ellipse cx="98" cy="116" rx="40" ry="9" fill="#f7f1e3" opacity="0.9" />
+   466→        <path d="M60 104 q4 -16 36 -16 q30 0 34 14 q-4 16 -34 16 q-32 0 -36 -14" fill={f0} stroke={shade(c(0), -45)} strokeWidth="1.2" />
+   467→        <path d="M128 102 l20 -11 v22 z" fill={f0} stroke={shade(c(0), -45)} strokeWidth="1.2" />
+   468→        <path d="M88 94 q7 10 0 20 M102 92 q7 12 0 24 M116 94 q6 10 0 20" stroke="rgba(255,255,255,.5)" strokeWidth="2" fill="none" />
+   469→        {gloss(88, 96, 16, 5, 0.5)}
+   470→        <circle cx="74" cy="100" r="2.4" fill="#1c1b18" />
+   471→        {lemon(134, 80, 9)}
+   472→        {herb(96, 122)}{herb(120, 124, 0.8)}
+   473→      </g>);
+   474→    case 'meat':
+   475→      return (<g transform={scale}>
+   476→        <ellipse cx="100" cy="120" rx="42" ry="10" fill={shade(c(0), -60)} opacity="0.4" />
+   477→        {[0, 1, 2].map((i) => (
+   478→          <g key={i} transform={`translate(${i * 6 - 6} ${-i * 5}) rotate(${i * 4 - 4} 100 104)`}>
+   479→            <rect x="66" y="92" width="62" height="26" rx="11" fill={f0} stroke={shade(c(0), -50)} strokeWidth="1.2" />
+   480→            <path d="M74 99 h46 M74 106 h46" stroke="rgba(50,25,10,.3)" strokeWidth="2.2" strokeLinecap="round" />
+   481→            {gloss(84, 96, 14, 3.6, 0.5)}
+   482→          </g>
+   483→        ))}
+   484→        {Array.from({ length: 5 }, (_, i) => <circle key={i} cx={70 + rnd() * 60} cy={124 + rnd() * 6} r="1.1" fill="#1c1b18" opacity="0.6" />)}
+   485→        {herb(132, 124)}{herb(68, 126, 0.8)}
+   486→      </g>);
+   487→    case 'pasta':
+   488→      return (<g transform={scale}>
+   489→        {[0, 1, 2, 3, 4].map((i) => (
+   490→          <g key={i}>
+   491→            <path d={`M64 ${98 + i * 5} q36 ${-14 + i * 3} 72 0`} stroke="#e8c98c" strokeWidth="5" fill="none" strokeLinecap="round" />
+   492→            <path d={`M66 ${97 + i * 5} q34 ${-13 + i * 3} 68 0`} stroke="rgba(255,255,255,.4)" strokeWidth="1.6" fill="none" strokeLinecap="round" />
+   493→          </g>
+   494→        ))}
+   495→        <circle cx="100" cy="90" r="13" fill={`url(#${uid}t)`} stroke="#8e2b20" strokeWidth="1" />
+   496→        {gloss(95, 85, 6, 3, 0.65)}
+   497→        {Array.from({ length: 4 }, (_, i) => <circle key={i} cx={90 + rnd() * 20} cy={84 + rnd() * 12} r="1.4" fill="#f7f1e3" />)}
+   498→        {herb(104, 78)}{herb(86, 80, 0.8)}
+   499→        {Array.from({ length: 5 }, (_, i) => <circle key={i} cx={70 + rnd() * 60} cy={118 + rnd() * 8} r="1.2" fill="#fff" opacity="0.9" />)}
+   500→      </g>);
+   501→    case 'egg': {
+   502→      if (/омлет/i.test(title)) return (<g transform={scale}>
+   503→        <path d="M62 108 q6 -28 38 -28 q32 0 38 28 q-10 16 -38 16 q-28 0 -38 -16" fill={`url(#${uid}y)`} stroke="#d99a3c" strokeWidth="1.2" />
+   504→        <path d="M70 100 q30 -14 60 0" stroke="rgba(255,240,200,.6)" strokeWidth="3" fill="none" strokeLinecap="round" />
+   505→        <path d="M76 112 q24 8 48 0" stroke="rgba(180,120,40,.35)" strokeWidth="2" fill="none" strokeLinecap="round" />
+   506→        {gloss(86, 92, 16, 5, 0.6)}
+   507→        {sig()}
+   508→        {herb(104, 82)}
+   509→      </g>);
+   510→      return (<g transform={scale}>
+   511→        <path d="M64 104 q10 -22 36 -18 q26 -4 36 18 q-8 20 -36 18 q-28 2 -36 -18" fill={`url(#${uid}p)`} stroke="rgba(28,27,24,.1)" strokeWidth="1.2" />
+   512→        {gloss(84, 94, 14, 5, 0.7)}
+   513→        <circle cx="100" cy="102" r="13" fill={`url(#${uid}y)`} stroke="#d99a3c" strokeWidth="1" />
+   514→        {gloss(95, 97, 5, 3, 0.9)}
+   515→        {berry(70, 120, 5.5, '#e2574c')}{berry(130, 120, 5.5, '#e2574c')}
+   516→        {herb(112, 84)}
+   517→        {Array.from({ length: 4 }, (_, i) => <circle key={i} cx={80 + rnd() * 40} cy={112 + rnd() * 8} r="0.9" fill="#1c1b18" opacity="0.55" />)}
+   518→      </g>);
+   519→    }
+   520→    case 'wrap':
+   521→      return (<g transform={scale}>
+   522→        {board}
+   523→        <rect x="56" y="88" width="84" height="30" rx="15" fill={`url(#${uid}w)`} stroke="rgba(150,100,40,.4)" strokeWidth="1.2" transform="rotate(-8 100 103)" />
+   524→        <path d="M70 96 l60 -8 M72 106 l58 -8" stroke="rgba(120,70,20,.25)" strokeWidth="2" strokeLinecap="round" />
+   525→        <ellipse cx="138" cy="97" rx="12" ry="14" fill="#f0e6d2" stroke="rgba(150,100,40,.4)" strokeWidth="1.2" />
+   526→        <circle cx="136" cy="92" r="4" fill={c(0)} /><circle cx="141" cy="100" r="4" fill={c(1)} /><circle cx="134" cy="102" r="3" fill={c(2)} />
+   527→        {gloss(84, 92, 18, 4, 0.5)}
+   528→        <rect x="62" y="124" width="16" height="4" rx="2" fill="#79b06a" transform="rotate(-12 70 126)" />
+   529→        <rect x="82" y="126" width="16" height="4" rx="2" fill="#e2574c" transform="rotate(-8 90 128)" />
+   530→      </g>);
+   531→    case 'dessert':
+   532→      return (<g transform={scale}>
+   533→        <path d="M70 124 q30 10 60 0" stroke="#d99a3c" strokeWidth="4" fill="none" strokeLinecap="round" opacity="0.5" />
+   534→        <circle cx="96" cy="102" r="26" fill={f0} stroke={shade(c(0), -40)} strokeWidth="1.2" />
+   535→        {Array.from({ length: 7 }, (_, i) => <circle key={i} cx={82 + rnd() * 28} cy={90 + rnd() * 24} r="1.3" fill={shade(c(0), -35)} opacity="0.6" />)}
+   536→        {gloss(88, 92, 10, 5, 0.6)}
+   537→        <circle cx="124" cy="92" r="15" fill={f1} stroke={shade(c(1), -40)} strokeWidth="1.2" />
+   538→        {gloss(119, 87, 6, 3, 0.6)}
+   539→        {sig()}
+   540→        <rect x="128" y="108" width="8" height="20" rx="2" fill="#d9a86b" transform="rotate(24 132 118)" />
+   541→      </g>);
+   542→    case 'veg':
+   543→      return (<g transform={scale}>
+   544→        <ellipse cx="100" cy="116" rx="42" ry="10" fill="#c9c25a" opacity="0.3" />
+   545→        {Array.from({ length: 10 }, (_, i) => {
+   546→          const a = rnd() * 6.283, rr = rnd() * 34;
+   547→          const x = 100 + Math.cos(a) * rr, y = 102 + Math.sin(a) * rr * 0.7;
+   548→          return (
+   549→            <g key={i}>
+   550→              <rect x={x} y={y} width="12" height="10" rx="3" fill={c(i)} stroke={shade(c(i), -40)} strokeWidth="0.8" transform={`rotate(${rnd() * 30 - 15} ${x} ${y})`} />
+   551→              <path d={`M${x + 2} ${y + 3} h8`} stroke="rgba(60,30,10,.25)" strokeWidth="1.4" transform={`rotate(${rnd() * 30 - 15} ${x} ${y})`} />
+   552→            </g>
+   553→          );
+   554→        })}
+   555→        {gloss(88, 94, 22, 8, 0.35)}
+   556→        {herb(104, 88)}{herb(76, 116, 0.8)}
+   557→      </g>);
+   558→    default: // grain
+   559→      return (<g transform={scale}>
+   560→        <ellipse cx="100" cy="106" rx="42" ry="26" fill={f0} stroke={shade(c(0), -40)} strokeWidth="1.2" />
+   561→        {Array.from({ length: 20 }, (_, i) => {
+   562→          const a = rnd() * 6.283, rr = rnd() * 36;
+   563→          return <circle key={i} cx={100 + Math.cos(a) * rr} cy={106 + Math.sin(a) * rr * 0.6} r="2.2" fill={i % 2 ? shade(c(0), 40) : shade(c(0), -30)} />;
+   564→        })}
+   565→        {gloss(88, 94, 18, 7, 0.45)}
+   566→        {Array.from({ length: 3 }, (_, i) => <rect key={i} x={82 + rnd() * 30} y={92 + rnd() * 16} width="9" height="7" rx="2" fill={c(i + 1)} stroke={shade(c(i + 1), -40)} strokeWidth="0.7" transform={`rotate(${rnd() * 30 - 15} 100 104)`} />)}
+   567→        {sig()}
+   568→        {herb(100, 86)}
+   569→      </g>);
+   570→  }
+   571→}
+   572→
+   573→export default function DishVisual({
+   574→  recipe, grams, progress = 1, interactive = false, size = 200,
+   575→}: {
+   576→  recipe: Recipe; grams?: Record<string, number>; progress?: number; interactive?: boolean; size?: number;
+   577→}) {
+   578→  const [selected, setSelected] = useState<string | null>(null);
+   579→  const seed = hash(recipe.id);
+   580→  const uid = `g${Math.round(seed * 1e6)}`;
+   581→  const pal = useMemo(() => paletteFor(recipe), [recipe]);
+   582→  const arch = useMemo(() => archetypeFor(recipe), [recipe]);
+   583→  const ids = useMemo(() => recipe.ingredients.map((i) => i.productId), [recipe]);
+   584→  const cookPal = useMemo(
+   585→    () => (arch === 'fish' ? [mix(pal[0] ?? '#e8b28a', '#e2b07a', 0.5), ...pal.slice(1)] : pal),
+   586→    [arch, pal],
+   587→  );
+   588→
+   589→  const tokens = useMemo(() => {
+   590→    const n = recipe.ingredients.length;
+   591→    return recipe.ingredients.map((ing, i) => {
+   592→      const p = PRODUCTS.find((x) => x.id === ing.productId)!;
+   593→      const g = grams?.[ing.productId] ?? ing.grams;
+   594→      const angle = (seed % 1000) / 1000 * 6.283 + (i / n) * 6.283;
+   595→      const r = Math.max(9, Math.min(17, Math.sqrt(g) / 2.6));
+   596→      return { id: ing.productId, name: p.name, emoji: p.emoji, g, angle, r, color: colorFor(ing.productId) };
+   597→    });
+   598→  }, [recipe, grams, seed]);
+   599→
+   600→  const dishColor = useMemo(() => {
+   601→    let R = 0, G = 0, B = 0, W = 0;
+   602→    for (const t of tokens) { const [r, g, b] = rgb(t.color); R += r * t.g; G += g * t.g; B += b * t.g; W += t.g; }
+   603→    if (!W) return '#e8b28a';
+   604→    return `rgb(${Math.round(R / W)},${Math.round(G / W)},${Math.round(B / W)})`;
+   605→  }, [tokens]);
+   606→
+   607→  const p = Math.max(0, Math.min(1, progress));
+   608→  const cooked = !interactive || p > 0.65;
+   609→  const sel = tokens.find((t) => t.id === selected);
+   610→  const c0 = cookPal[0] ?? '#e8b28a', c1 = cookPal[1] ?? c0;
+   611→  const hot = HOT_ARCHETYPES.includes(arch);
+   612→  const photo = DISH_PHOTOS[recipe.id];
+   613→
+   614→  return (
+   615→    <div className="dishvisual" style={{ width: size }}>
+   616→      <svg viewBox="0 0 200 200" width={size} height={size} role="img" aria-label={`Визуал блюда ${recipe.title}`}>
+   617→        <defs>
+   618→          <radialGradient id={`${uid}p`} cx="38%" cy="30%" r="85%">
+   619→            <stop offset="0%" stopColor="#ffffff" /><stop offset="70%" stopColor="#f6f0e4" /><stop offset="100%" stopColor="#e5ddca" />
+   620→          </radialGradient>
+   621→          <radialGradient id={`${uid}w`} cx="50%" cy="40%" r="75%">
+   622→            <stop offset="0%" stopColor="#fffdf7" /><stop offset="78%" stopColor="#f6efdf" /><stop offset="100%" stopColor="#e9e0cb" />
+   623→          </radialGradient>
+   624→          <radialGradient id={`${uid}f0`} cx="36%" cy="30%" r="85%">
+   625→            <stop offset="0%" stopColor={shade(c0, 46)} /><stop offset="55%" stopColor={c0} /><stop offset="100%" stopColor={shade(c0, -38)} />
+   626→          </radialGradient>
+   627→          <radialGradient id={`${uid}f1`} cx="36%" cy="30%" r="85%">
+   628→            <stop offset="0%" stopColor={shade(c1, 46)} /><stop offset="55%" stopColor={c1} /><stop offset="100%" stopColor={shade(c1, -38)} />
+   629→          </radialGradient>
+   630→          <radialGradient id={`${uid}y`} cx="36%" cy="30%" r="85%">
+   631→            <stop offset="0%" stopColor="#ffd97a" /><stop offset="60%" stopColor="#f2c14e" /><stop offset="100%" stopColor="#d99a3c" />
+   632→          </radialGradient>
+   633→          <radialGradient id={`${uid}t`} cx="36%" cy="30%" r="85%">
+   634→            <stop offset="0%" stopColor="#e06a5a" /><stop offset="60%" stopColor="#c0392b" /><stop offset="100%" stopColor="#8e2b20" />
+   635→          </radialGradient>
+   636→          <linearGradient id={`${uid}b`} x1="0" y1="0" x2="1" y2="1">
+   637→            <stop offset="0%" stopColor="#d9a86b" /><stop offset="100%" stopColor="#b9854e" />
+   638→          </linearGradient>
+   639→          <radialGradient id={`${uid}g`} cx="50%" cy="50%" r="50%">
+   640→            <stop offset="0%" stopColor="rgba(255,255,255,.85)" /><stop offset="100%" stopColor="rgba(255,255,255,0)" />
+   641→          </radialGradient>
+   642→          <clipPath id={`${uid}c`}><circle cx="100" cy="104" r="88" /></clipPath>
+   643→        </defs>
+   644→        <ellipse cx="100" cy="186" rx="72" ry="8" fill="rgba(28,27,24,.12)" />
+   645→        {photo ? (
+   646→          <g>
+   647→            <image
+   648→              href={photo} x="12" y="16" width="176" height="176"
+   649→              preserveAspectRatio="xMidYMid slice" clipPath={`url(#${uid}c)`}
+   650→            />
+   651→            <circle cx="100" cy="104" r="87" fill="none" stroke="rgba(255,255,255,.85)" strokeWidth="3" />
+   652→            <circle cx="100" cy="104" r="88" fill="none" stroke="rgba(28,27,24,.14)" strokeWidth="1.5" />
+   653→          </g>
+   654→        ) : (
+   655→          <g>
+   656→            <circle cx="100" cy="104" r="88" fill={`url(#${uid}p)`} stroke="rgba(28,27,24,.1)" strokeWidth="1.5" />
+   657→            <path d="M30 74 a86 86 0 0 1 60 -52" stroke="rgba(255,255,255,.9)" strokeWidth="3" fill="none" strokeLinecap="round" />
+   658→            <circle cx="100" cy="104" r="70" fill={`url(#${uid}w)`} />
+   659→            {cooked ? <Cooked arch={arch} pal={cookPal} seed={seed} uid={uid} ids={ids} title={recipe.title} /> : (
+   660→              <circle cx="100" cy="104" r={8 + p * 40} fill={dishColor} opacity={0.15 + p * 0.8} />
+   661→            )}
+   662→          </g>
+   663→        )}
+   664→        {!photo && hot && (cooked || p > 0.5) && (
+   665→          <g className="steam" stroke="rgba(28,27,24,.28)" strokeWidth="3" strokeLinecap="round" fill="none">
+   666→            <path d="M84 34 q4 -8 0 -14 q-4 -6 0 -12" /><path d="M100 30 q4 -8 0 -14 q-4 -6 0 -12" /><path d="M116 34 q4 -8 0 -14 q-4 -6 0 -12" />
+   667→          </g>
+   668→        )}
+   669→        {!photo && !cooked && (
+   670→          <g>
+   671→            {tokens.map((t) => {
+   672→              const rad = 52 + (10 - 52) * p;
+   673→              const x = 100 + Math.cos(t.angle) * rad, y = 104 + Math.sin(t.angle) * rad;
+   674→              const isSel = selected === t.id;
+   675→              return (
+   676→                <g key={t.id} opacity={1 - p * 0.85}
+   677→                  onClick={interactive ? () => setSelected(isSel ? null : t.id) : undefined}
+   678→                  style={interactive ? { cursor: 'pointer' } : undefined}>
+   679→                  <circle cx={x} cy={y} r={t.r} fill={t.color} stroke={isSel ? 'var(--green)' : 'rgba(255,255,255,.85)'} strokeWidth={isSel ? 3 : 1.5} />
+   680→                  {t.id === 'mushrooms' || t.id === 'pumpkin' || t.id === 'buckwheat' ? (
+   681→                    <g transform={`translate(${x - t.r * 0.72} ${y - t.r * 0.72}) scale(${(t.r * 1.44) / 20})`}>
+   682→                      {t.id === 'mushrooms' ? <MushroomShape /> : t.id === 'pumpkin' ? <PumpkinShape /> : <BuckwheatShape />}
+   683→                    </g>
+   684→                  ) : (
+   685→                    <text x={x} y={y + t.r * 0.34} textAnchor="middle" fontSize={t.r * 1.05}>{t.emoji}</text>
+   686→                  )}
+   687→                </g>
+   688→              );
+   689→            })}
+   690→          </g>
+   691→        )}
+   692→      </svg>
+   693→      {interactive && photo && (
+   694→        <div className="dishvisual-chips">
+   695→          {tokens.map((t) => (
+   696→            <button
+   697→              key={t.id}
+   698→              type="button"
+   699→              className={'dv-chip' + (selected === t.id ? ' dv-chip-on' : '')}
+   700→              onClick={() => setSelected(selected === t.id ? null : t.id)}
+   701→            >
+   702→              <ProdGlyph id={t.id} emoji={t.emoji} size={13} />
+   703→              {t.name}
+   704→            </button>
+   705→          ))}
+   706→        </div>
+   707→      )}
+   708→      {interactive && (
+   709→        <div className="dishvisual-bar">
+   710→          <span className="dishvisual-caption">
+   711→            {sel
+   712→              ? <><ProdGlyph id={sel.id} emoji={sel.emoji} size={14} /> {`${sel.name} · ${Math.round(sel.g)} г · ${Math.round((sel.g * kcalFor(sel.id)) / 100)} ккал`}</>
+   713→              : cooked
+   714→                ? 'Блюдо готово · приятного аппетита'
+   715→                : 'Нажми на ингредиент, чтобы узнать вес и калории'}
+   716→          </span>
+   717→        </div>
+   718→      )}
+   719→    </div>
+   720→  );
+   721→}
+   722→```
+   723→
+   724→## `src/components/ProdGlyph.tsx`
+   725→
+   726→```tsx
+   727→// Съедобные глифы вместо эмодзи-двойников: 🍄 — мухомор, 🎃 — декоративная тыква.
+   728→export function MushroomShape() {
+   729→  return (
+   730→    <g>
+   731→      <rect x="8" y="9" width="4" height="7.5" rx="1.8" fill="#f0e6d2" stroke="#c9b998" strokeWidth="0.7" />
+   732→      <path d="M2.5 10 a7.5 6.5 0 0 1 15 0 z" fill="#b0876a" stroke="#8a654c" strokeWidth="0.8" />
+   733→      <path d="M4.5 8.2 a6 5 0 0 1 8 -2.2" stroke="rgba(255,255,255,.45)" strokeWidth="1.1" fill="none" strokeLinecap="round" />
+   734→      <path d="M3.5 10 h13" stroke="#8a654c" strokeWidth="0.7" opacity="0.6" />
+   735→    </g>
+   736→  );
+   737→}
+   738→
+   739→export function PumpkinShape() {
+   740→  return (
+   741→    <g>
+   742→      <rect x="8.9" y="3.2" width="2.4" height="3.4" rx="1.1" fill="#7fae6a" stroke="#5d8a4c" strokeWidth="0.6" />
+   743→      <ellipse cx="10" cy="12" rx="7.2" ry="6" fill="#f0a04b" stroke="#c77b2e" strokeWidth="0.8" />
+   744→      <path d="M6.4 7.2 q-2.4 4.8 0 9.6 M13.6 7.2 q2.4 4.8 0 9.6" stroke="#c77b2e" strokeWidth="0.8" fill="none" opacity="0.7" />
+   745→      <path d="M10 6.2 v11.6" stroke="#c77b2e" strokeWidth="0.7" opacity="0.5" />
+   746→      <ellipse cx="7.4" cy="9.4" rx="2" ry="1.2" fill="rgba(255,255,255,.4)" />
+   747→    </g>
+   748→  );
+   749→}
+   750→
+   751→export function BuckwheatShape() {
+   752→  const grains: [number, number, number][] = [[6, 10.5, -14], [10, 8.6, 8], [14, 10.5, 18], [7.6, 13, 24], [12.4, 13, -20], [10, 11.4, 0]];
+   753→  return (
+   754→    <g>
+   755→      <ellipse cx="10" cy="13.4" rx="7.6" ry="4.4" fill="#b0876a" stroke="#8a654c" strokeWidth="0.7" />
+   756→      {grains.map(([x, y, r], i) => (
+   757→        <g key={i} transform={`rotate(${r} ${x} ${y})`}>
+   758→          <path d={`M${x - 2} ${y + 1.4} l2 -3 l2 3 z`} fill="#8a654c" stroke="#6b4a3a" strokeWidth="0.4" />
+   759→          <path d={`M${x - 2} ${y + 1.4} l2 -3 l0.7 3 z`} fill="#d9b98c" opacity="0.8" />
+   760→        </g>
+   761→      ))}
+   762→    </g>
+   763→  );
+   764→}
+   765→
+   766→export default function ProdGlyph({ id, emoji, size = 16 }: { id: string; emoji: string; size?: number }) {
+   767→  if (id === 'mushrooms' || id === 'pumpkin' || id === 'buckwheat') {
+   768→    return (
+   769→      <svg className="prod-glyph" width={size} height={size} viewBox="0 0 20 20" aria-hidden="true">
+   770→        {id === 'mushrooms' ? <MushroomShape /> : id === 'pumpkin' ? <PumpkinShape /> : <BuckwheatShape />}
+   771→      </svg>
+   772→    );
+   773→  }
+   774→  return <>{emoji}</>;
+   775→}
+   776→```
+   777→
+   778→## `src/components/Shader.tsx`
+   779→
+   780→```tsx
+   781→import { useEffect, useRef } from 'react';
+   782→
+   783→const VERT = `
+   784→attribute vec2 p;
+   785→void main(){ gl_Position = vec4(p, 0.0, 1.0); }
+   786→`;
+   787→
+   788→const FRAG = `
+   789→precision highp float;
+   790→uniform vec2 uRes;
+   791→uniform float uTime;
+   792→uniform float uSeed;
+   793→
+   794→float hash(vec2 p){
+   795→  p = fract(p * vec2(123.34, 456.21));
+   796→  p += dot(p, p + 45.32);
+   797→  return fract(p.x * p.y);
+   798→}
+   799→float noise(vec2 p){
+   800→  vec2 i = floor(p), f = fract(p);
+   801→  f = f * f * (3.0 - 2.0 * f);
+   802→  float a = hash(i), b = hash(i + vec2(1,0));
+   803→  float c = hash(i + vec2(0,1)), d = hash(i + vec2(1,1));
+   804→  return mix(mix(a,b,f.x), mix(c,d,f.x), f.y);
+   805→}
+   806→float fbm(vec2 p){
+   807→  float v = 0.0, a = 0.5;
+   808→  mat2 r = mat2(0.8, 0.6, -0.6, 0.8);
+   809→  for(int i = 0; i < 5; i++){
+   810→    v += a * noise(p);
+   811→    p = r * p * 2.02;
+   812→    a *= 0.5;
+   813→  }
+   814→  return v;
+   815→}
+   816→void main(){
+   817→  vec2 uv = gl_FragCoord.xy / uRes.xy;
+   818→  vec2 q = uv * vec2(uRes.x / uRes.y, 1.0);
+   819→  float t = uTime * 0.05 + uSeed;
+   820→  float n1 = fbm(q * 1.6 + vec2(t, -t * 0.7));
+   821→  float n2 = fbm(q * 2.4 - vec2(t * 0.6, t * 0.4) + n1);
+   822→  float n3 = fbm(q * 3.2 + vec2(-t * 0.3, t * 0.5) + n2 * 0.8);
+   823→
+   824→  vec3 cream  = vec3(0.980, 0.965, 0.937);
+   825→  vec3 peach  = vec3(1.000, 0.780, 0.600);
+   826→  vec3 apricot= vec3(0.992, 0.620, 0.420);
+   827→  vec3 leaf   = vec3(0.420, 0.680, 0.500);
+   828→  vec3 deep   = vec3(0.180, 0.420, 0.310);
+   829→
+   830→  vec3 col = cream;
+   831→  col = mix(col, peach, smoothstep(0.35, 0.85, n1) * 0.75);
+   832→  col = mix(col, apricot, smoothstep(0.55, 0.95, n2) * 0.45);
+   833→  col = mix(col, leaf, smoothstep(0.52, 0.92, n3) * 0.55);
+   834→  col = mix(col, deep, smoothstep(0.72, 1.0, n1 * n3 * 1.6) * 0.35);
+   835→
+   836→  float grain = hash(gl_FragCoord.xy + uTime) * 0.035;
+   837→  col += grain - 0.0175;
+   838→  float vig = smoothstep(1.25, 0.35, length(uv - 0.5));
+   839→  col = mix(col * 0.96, col, vig);
+   840→  gl_FragColor = vec4(col, 1.0);
+   841→}
+   842→`;
+   843→
+   844→export default function Shader({ seed = 0, className = '' }: { seed?: number; className?: string }) {
+   845→  const ref = useRef<HTMLCanvasElement>(null);
+   846→
+   847→  useEffect(() => {
+   848→    const canvas = ref.current;
+   849→    if (!canvas) return;
+   850→    const gl = canvas.getContext('webgl', { antialias: false, alpha: false });
+   851→    if (!gl) return;
+   852→
+   853→    const compile = (type: number, src: string) => {
+   854→      const sh = gl.createShader(type)!;
+   855→      gl.shaderSource(sh, src);
+   856→      gl.compileShader(sh);
+   857→      return sh;
+   858→    };
+   859→    const prog = gl.createProgram()!;
+   860→    gl.attachShader(prog, compile(gl.VERTEX_SHADER, VERT));
+   861→    gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FRAG));
+   862→    gl.linkProgram(prog);
+   863→    gl.useProgram(prog);
+   864→
+   865→    const buf = gl.createBuffer();
+   866→    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+   867→    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+   868→    const loc = gl.getAttribLocation(prog, 'p');
+   869→    gl.enableVertexAttribArray(loc);
+   870→    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+   871→
+   872→    const uRes = gl.getUniformLocation(prog, 'uRes');
+   873→    const uTime = gl.getUniformLocation(prog, 'uTime');
+   874→    const uSeed = gl.getUniformLocation(prog, 'uSeed');
+   875→    gl.uniform1f(uSeed, seed);
+   876→
+   877→    let raf = 0;
+   878→    const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+   879→    const resize = () => {
+   880→      const r = canvas.getBoundingClientRect();
+   881→      canvas.width = Math.max(1, Math.round(r.width * dpr));
+   882→      canvas.height = Math.max(1, Math.round(r.height * dpr));
+   883→      gl.viewport(0, 0, canvas.width, canvas.height);
+   884→      gl.uniform2f(uRes, canvas.width, canvas.height);
+   885→    };
+   886→    resize();
+   887→    const ro = new ResizeObserver(resize);
+   888→    ro.observe(canvas);
+   889→
+   890→    const start = performance.now();
+   891→    const frame = (now: number) => {
+   892→      gl.uniform1f(uTime, (now - start) / 1000);
+   893→      gl.drawArrays(gl.TRIANGLES, 0, 3);
+   894→      raf = requestAnimationFrame(frame);
+   895→    };
+   896→    raf = requestAnimationFrame(frame);
+   897→
+   898→    const onVis = () => {
+   899→      cancelAnimationFrame(raf);
+   900→      if (!document.hidden) raf = requestAnimationFrame(frame);
+   901→    };
+   902→    document.addEventListener('visibilitychange', onVis);
+   903→
+   904→    return () => {
+   905→      cancelAnimationFrame(raf);
+   906→      document.removeEventListener('visibilitychange', onVis);
+   907→      ro.disconnect();
+   908→      // контекст не теряем принудительно: StrictMode перемонтирует эффект,
+   909→      // а getContext вернёт тот же (потерянный) контекст — шейдер погаснет
+   910→    };
+   911→  }, [seed]);
+   912→
+   913→  return <canvas ref={ref} className={'shader ' + className} aria-hidden="true" />;
+   914→}
+   915→```
+   916→
+   917→## `src/components/StepScene.tsx`
+   918→
+   919→```tsx
+   920→import type { Recipe } from '../lib/types';
+   921→import { PRODUCTS } from '../data/products';
+   922→import { hash, mulberry, paletteFor } from '../lib/dishArt';
+   923→import { MushroomShape, PumpkinShape, BuckwheatShape } from './ProdGlyph';
+   924→
+   925→export type SceneKind =
+   926→  | 'boil' | 'fry' | 'bake' | 'cut' | 'mix' | 'whisk' | 'pour' | 'add'
+   927→  | 'sprinkle' | 'rest' | 'blend' | 'form' | 'serve' | 'freeze' | 'wash' | 'roll' | 'prep';
+   928→
+   929→const RULES: [RegExp, SceneKind][] = [
+   930→  [/блендер|пробейте/i, 'blend'],
+   931→  [/запек|выпек|духовк|°C|сушите/i, 'bake'],
+   932→  [/жарь|обжар|пассер|сковород/i, 'fry'],
+   933→  [/варите|кипящ|кипен|томите|тушите|припуст|отвар|бульон|снимите пену/i, 'boil'],
+   934→  [/замороз|подмороз|размороз/i, 'freeze'],
+   935→  [/взбей|венчик/i, 'whisk'],
+   936→  [/нареж|кубик|соломк|кружоч|ломтик|нашинк|разреж|натрите|измельч|протрите|очистите|выпотрош|удалите сердцев/i, 'cut'],
+   937→  [/смеша|вмеша|перемеша|соедините|замесите/i, 'mix'],
+   938→  [/влейте|залейте|долейте/i, 'pour'],
+   939→  [/всыпьте|добавьте|введите|выложите|опустите|наполните/i, 'add'],
+   940→  [/посып|полейте|сбрызните|смажьте|посолите|поперчите/i, 'sprinkle'],
+   941→  [/сформиру|скатайте|слепите|разровняйте|отбейте/i, 'form'],
+   942→  [/заверните|раскатайте|колбаск|лаваш/i, 'roll'],
+   943→  [/настоя|постоять|отдохнуть|остудите|накройте|оставьте|замочите|расстойк/i, 'rest'],
+   944→  [/промойте|обсушите|обмакните|обваляйте/i, 'wash'],
+   945→  [/подавайте|разложите/i, 'serve'],
+   946→];
+   947→export function sceneFor(text: string): SceneKind {
+   948→  for (const [re, k] of RULES) if (re.test(text)) return k;
+   949→  return 'prep';
+   950→}
+   951→
+   952→const Steam = () => (
+   953→  <g className="ss-steam" stroke="rgba(28,27,24,.3)" strokeWidth="2.5" strokeLinecap="round" fill="none">
+   954→    <path d="M50 22 q3 -6 0 -11" /><path d="M60 20 q3 -6 0 -11" /><path d="M70 22 q3 -6 0 -11" />
+   955→  </g>
+   956→);
+   957→
+   958→export default function StepScene({ kind, text, recipe }: { kind: SceneKind; text: string; recipe: Recipe }) {
+   959→  const pal = paletteFor(recipe);
+   960→  const c = (i: number) => pal[i % pal.length];
+   961→  const seed = hash(recipe.id + kind);
+   962→  const rnd = mulberry(seed);
+   963→  // конкретный продукт, с которым выполняется действие
+   964→  const focal = recipe.ingredients.find((i) => {
+   965→    const name = PRODUCTS.find((p) => p.id === i.productId)?.name.toLowerCase() ?? '';
+   966→    return name.split(' ')[0] && text.toLowerCase().includes(name.split(' ')[0].slice(0, 5));
+   967→  });
+   968→  const focalId = (focal ?? recipe.ingredients[0]).productId;
+   969→  const focalEmoji = PRODUCTS.find((p) => p.id === focalId)?.emoji ?? '🥘';
+   970→  const nb = 2 + Math.floor(rnd() * 3);
+   971→
+   972→  return (
+   973→    <svg className="stepscene" viewBox="0 0 120 80" aria-hidden="true">
+   974→      {focalId === 'mushrooms' || focalId === 'pumpkin' || focalId === 'buckwheat' ? (
+   975→        <g transform="translate(101.5 3.5) scale(0.65)">
+   976→          {focalId === 'mushrooms' ? <MushroomShape /> : focalId === 'pumpkin' ? <PumpkinShape /> : <BuckwheatShape />}
+   977→        </g>
+   978→      ) : (
+   979→        <text x="108" y="16" fontSize="13" textAnchor="middle">{focalEmoji}</text>
+   980→      )}
+   981→      {kind === 'boil' && (<g>
+   982→        <Steam />
+   983→        <rect x="32" y="34" width="56" height="30" rx="7" fill="#9aa7b0" />
+   984→        <rect x="28" y="32" width="64" height="6" rx="3" fill="#7d8b94" />
+   985→        <ellipse cx="60" cy="40" rx="24" ry="4" fill={c(0)} opacity="0.7" />
+   986→        <g className="ss-bub" fill="#fff">
+   987→          {Array.from({ length: nb }, (_, i) => <circle key={i} cx={48 + i * 10} cy={56} r={2.5 + (i % 2)} />)}
+   988→        </g>
+   989→      </g>)}
+   990→      {kind === 'fry' && (<g>
+   991→        <rect x="88" y="52" width="24" height="5" rx="2.5" fill="#5a5a5a" />
+   992→        <ellipse cx="58" cy="56" rx="32" ry="8" fill="#4c4c4c" />
+   993→        <ellipse cx="58" cy="53" rx="28" ry="6" fill="#6b6b6b" />
+   994→        <circle className="ss-sizzle" cx="58" cy="51" r="9" fill={c(0)} />
+   995→        <g className="ss-spark" stroke="#f2c14e" strokeWidth="2" strokeLinecap="round"><path d="M40 44 l-4 -4" /><path d="M76 44 l4 -4" /><path d="M58 40 l0 -5" /></g>
+   996→      </g>)}
+   997→      {kind === 'bake' && (<g>
+   998→        <rect x="26" y="18" width="68" height="48" rx="7" fill="#4a4a4a" />
+   999→        <rect x="34" y="28" width="52" height="26" rx="4" fill="#2b2b2b" />
+  1000→        <rect className="ss-heat" x="34" y="28" width="52" height="26" rx="4" fill="#ff8a5c" />
+  1001→        <rect x="38" y="46" width="44" height="4" rx="2" fill="#8a8a8a" />
+  1002→        <circle cx="60" cy="42" r="6" fill={c(0)} />
+  1003→      </g>)}
+  1004→      {kind === 'cut' && (<g>
+  1005→        <rect x="26" y="56" width="68" height="9" rx="3" fill="#d9b98c" />
+  1006→        <circle cx="60" cy="48" r="10" fill={c(0)} />
+  1007→        <g className="ss-split" fill={c(0)}><path d="M50 48 a10 10 0 0 1 10 -10 l0 20 a10 10 0 0 1 -10 -10" /></g>
+  1008→        <g className="ss-chop"><rect x="58" y="14" width="4" height="18" rx="2" fill="#9aa7b0" /><path d="M56 30 h12 l-2 8 h-8 z" fill="#cfd8dd" /><rect x="59" y="8" width="6" height="8" rx="2" fill="#5a5a5a" /></g>
+  1009→      </g>)}
+  1010→      {(kind === 'mix' || kind === 'whisk') && (<g>
+  1011→        <path d="M32 40 a28 22 0 0 0 56 0 z" fill="#fff" stroke="rgba(28,27,24,.15)" strokeWidth="2" />
+  1012→        <ellipse cx="60" cy="42" rx="22" ry="5" fill={c(0)} />
+  1013→        <circle cx="52" cy="41" r="3" fill={c(1)} /><circle cx="66" cy="42" r="3" fill={c(2)} />
+  1014→        {kind === 'whisk'
+  1015→          ? <g className="ss-whisk" stroke="#9aa7b0" strokeWidth="2" fill="none"><path d="M60 16 v14" /><path d="M56 30 q4 10 8 0" /><path d="M58 30 q2 12 4 0" /></g>
+  1016→          : <g className="ss-stir"><rect x="58" y="14" width="4" height="26" rx="2" fill="#b0876a" /><ellipse cx="60" cy="42" rx="6" ry="3" fill="#b0876a" /></g>}
+  1017→      </g>)}
+  1018→      {kind === 'pour' && (<g>
+  1019→        <g className="ss-tilt"><rect x="20" y="14" width="18" height="16" rx="4" fill="#9aa7b0" /></g>
+  1020→        <path className="ss-flow" d="M38 26 q6 10 14 16" stroke={c(0)} strokeWidth="4" fill="none" strokeLinecap="round" />
+  1021→        <rect x="46" y="44" width="40" height="22" rx="6" fill="#7d8b94" />
+  1022→        <ellipse cx="66" cy="48" rx="16" ry="3" fill={c(0)} opacity="0.7" />
+  1023→      </g>)}
+  1024→      {kind === 'add' && (<g>
+  1025→        <path d="M34 44 a26 20 0 0 0 52 0 z" fill="#fff" stroke="rgba(28,27,24,.15)" strokeWidth="2" />
+  1026→        <g className="ss-drop" fill={c(0)}><circle cx="52" cy="20" r="4" /><circle cx="62" cy="14" r="4" fill={c(1)} /><circle cx="70" cy="22" r="4" fill={c(2)} /></g>
+  1027→      </g>)}
+  1028→      {kind === 'sprinkle' && (<g>
+  1029→        <ellipse cx="60" cy="58" rx="26" ry="7" fill="#fbf7ef" stroke="rgba(28,27,24,.12)" />
+  1030→        <circle cx="60" cy="52" r="10" fill={c(0)} />
+  1031→        <g className="ss-shake"><rect x="52" y="12" width="16" height="12" rx="3" fill="#9aa7b0" /></g>
+  1032→        <g className="ss-fall" fill={c(1)}><circle cx="52" cy="30" r="1.6" /><circle cx="60" cy="26" r="1.6" /><circle cx="68" cy="30" r="1.6" /></g>
+  1033→      </g>)}
+  1034→      {kind === 'rest' && (<g>
+  1035→        <ellipse cx="60" cy="60" rx="28" ry="6" fill="#fbf7ef" stroke="rgba(28,27,24,.12)" />
+  1036→        <path d="M36 58 a24 22 0 0 1 48 0 z" fill="#9aa7b0" />
+  1037→        <circle cx="60" cy="34" r="3" fill="#7d8b94" />
+  1038→        <circle cx="98" cy="20" r="8" fill="#fff" stroke="rgba(28,27,24,.2)" strokeWidth="2" />
+  1039→        <path className="ss-tick" d="M98 20 v-5" stroke="#2f7a4d" strokeWidth="2" strokeLinecap="round" />
+  1040→      </g>)}
+  1041→      {kind === 'blend' && (<g>
+  1042→        <rect x="44" y="16" width="32" height="36" rx="5" fill={c(0)} opacity="0.5" />
+  1043→        <rect x="40" y="52" width="40" height="12" rx="4" fill="#7d8b94" />
+  1044→        <g className="ss-spin" stroke="#5a5a5a" strokeWidth="3" strokeLinecap="round"><path d="M52 44 l16 -6" /><path d="M52 38 l16 6" /></g>
+  1045→        <ellipse className="ss-vortex" cx="60" cy="30" rx="12" ry="4" fill={c(1)} />
+  1046→      </g>)}
+  1047→      {kind === 'form' && (<g>
+  1048→        <rect x="26" y="56" width="68" height="9" rx="3" fill="#d9b98c" />
+  1049→        <g className="ss-pat" fill={c(0)}><circle cx="44" cy="50" r="8" /><circle cx="62" cy="50" r="8" /><circle cx="80" cy="50" r="8" /></g>
+  1050→      </g>)}
+  1051→      {kind === 'serve' && (<g>
+  1052→        <ellipse cx="60" cy="58" rx="30" ry="8" fill="#fff" stroke="rgba(28,27,24,.12)" />
+  1053→        <circle cx="60" cy="50" r="13" fill={c(0)} />
+  1054→        <circle cx="55" cy="46" r="4" fill={c(1)} /><circle cx="66" cy="48" r="4" fill={c(2)} />
+  1055→        <g className="ss-fall" fill="#3f7d4e"><circle cx="52" cy="26" r="1.6" /><circle cx="66" cy="22" r="1.6" /></g>
+  1056→        <Steam />
+  1057→      </g>)}
+  1058→      {kind === 'freeze' && (<g>
+  1059→        <circle cx="60" cy="48" r="12" fill={c(0)} />
+  1060→        <g className="ss-snow" stroke="#7fb2d9" strokeWidth="2" strokeLinecap="round"><path d="M40 24 v10 M35 29 h10" /><path d="M78 20 v10 M73 25 h10" /><path d="M60 12 v8 M56 16 h8" /></g>
+  1061→      </g>)}
+  1062→      {kind === 'wash' && (<g>
+  1063→        <circle cx="60" cy="50" r="12" fill={c(0)} />
+  1064→        <g className="ss-drip" fill="#7fb2d9"><path d="M46 22 q3 6 0 8 q-3 -2 0 -8" /><path d="M60 16 q3 6 0 8 q-3 -2 0 -8" /><path d="M74 22 q3 6 0 8 q-3 -2 0 -8" /></g>
+  1065→      </g>)}
+  1066→      {kind === 'roll' && (<g>
+  1067→        <ellipse cx="60" cy="54" rx="26" ry="8" fill="#f0e6d2" />
+  1068→        <g className="ss-roll"><rect x="40" y="38" width="40" height="8" rx="4" fill="#b0876a" /><rect x="34" y="40" width="6" height="4" rx="2" fill="#8a6547" /><rect x="80" y="40" width="6" height="4" rx="2" fill="#8a6547" /></g>
+  1069→      </g>)}
+  1070→      {kind === 'prep' && (<g>
+  1071→        <rect x="26" y="56" width="68" height="9" rx="3" fill="#d9b98c" />
+  1072→        <circle cx="56" cy="48" r="10" fill={c(0)} />
+  1073→        <g className="ss-chop"><rect x="70" y="20" width="4" height="16" rx="2" fill="#9aa7b0" /><path d="M68 34 h12 l-2 8 h-8 z" fill="#cfd8dd" /></g>
+  1074→      </g>)}
+  1075→    </svg>
+  1076→  );
+  1077→}
+  1078→```
+  1079→
+  1080→## `src/components/StepTimer.tsx`
+  1081→
+  1082→```tsx
+  1083→import { useEffect, useRef, useState } from 'react';
+  1084→import { useToast } from './ui';
+  1085→
+  1086→export function parseDuration(text: string): number | null {
+  1087→  const m = text.match(/(\d+(?:[.,]\d+)?)\s*(?:[–—-]\s*(\d+(?:[.,]\d+)?)\s*)?(минут|мин|часа|часов|час|секунд|сек)/i);
+  1088→  if (!m) return null;
+  1089→  const hi = parseFloat((m[2] ?? m[1]).replace(',', '.'));
+  1090→  const unit = m[3].toLowerCase();
+  1091→  if (unit.startsWith('час')) return Math.round(hi * 3600);
+  1092→  if (unit.startsWith('сек')) return Math.round(hi);
+  1093→  return Math.round(hi * 60);
+  1094→}
+  1095→
+  1096→function fmt(s: number): string {
+  1097→  const m = Math.floor(s / 60), sec = s % 60;
+  1098→  return `${m}:${String(sec).padStart(2, '0')}`;
+  1099→}
+  1100→
+  1101→export default function StepTimer({ seconds }: { seconds: number | null }) {
+  1102→  const toast = useToast();
+  1103→  const base = seconds ?? 300;
+  1104→  const [total, setTotal] = useState(base);
+  1105→  const [left, setLeft] = useState(base);
+  1106→  const [running, setRunning] = useState(false);
+  1107→  const ref = useRef<number | null>(null);
+  1108→
+  1109→  useEffect(() => {
+  1110→    if (!running) return;
+  1111→    ref.current = window.setInterval(() => {
+  1112→      setLeft((l) => {
+  1113→        if (l <= 1) {
+  1114→          setRunning(false);
+  1115→          toast('⏰ Этап готов — можно переходить к следующему');
+  1116→          return 0;
+  1117→        }
+  1118→        return l - 1;
+  1119→      });
+  1120→    }, 1000);
+  1121→    return () => { if (ref.current) clearInterval(ref.current); };
+  1122→  }, [running, toast]);
+  1123→
+  1124→  const adjust = (d: number) => {
+  1125→    if (running) return;
+  1126→    const t = Math.max(60, total + d);
+  1127→    setTotal(t); setLeft(t);
+  1128→  };
+  1129→  const reset = () => { setRunning(false); setLeft(total); };
+  1130→
+  1131→  const done = left === 0;
+  1132→  return (
+  1133→    <div className={'steptimer' + (running ? ' run' : '') + (done ? ' done' : '')}>
+  1134→      <button className="st-play" onClick={() => (done ? reset() : setRunning(!running))} aria-label={running ? 'Пауза' : 'Старт'}>
+  1135→        {done ? '⟲' : running ? '⏸' : '▶'}
+  1136→      </button>
+  1137→      <b className="st-time">{fmt(left)}</b>
+  1138→      <div className="st-adj">
+  1139→        <button onClick={() => adjust(-60)} disabled={running} aria-label="Меньше минуты">−</button>
+  1140→        <button onClick={() => adjust(60)} disabled={running} aria-label="Больше минуты">＋</button>
+  1141→      </div>
+  1142→      {!running && left !== total && (
+  1143→        <button className="st-reset" onClick={reset} aria-label="Сброс">⟲</button>
+  1144→      )}
+  1145→    </div>
+  1146→  );
+  1147→}
+  1148→```
+  1149→
+  1150→## `src/components/Tilt.tsx`
+  1151→
+  1152→```tsx
+  1153→import { useRef, type ReactNode, type CSSProperties } from 'react';
+  1154→
+  1155→export default function Tilt({ children, max = 7, style }: { children: ReactNode; max?: number; style?: CSSProperties }) {
+  1156→  const ref = useRef<HTMLDivElement>(null);
+  1157→
+  1158→  const onMove = (e: React.PointerEvent) => {
+  1159→    const el = ref.current; if (!el) return;
+  1160→    const r = el.getBoundingClientRect();
+  1161→    const px = (e.clientX - r.left) / r.width - 0.5;
+  1162→    const py = (e.clientY - r.top) / r.height - 0.5;
+  1163→    el.style.transform = `rotateY(${px * max}deg) rotateX(${ -py * max}deg) translateZ(6px)`;
+  1164→  };
+  1165→  const onLeave = () => { const el = ref.current; if (el) el.style.transform = 'rotateX(0) rotateY(0) translateZ(0)'; };
+  1166→
+  1167→  return (
+  1168→    <div className="tilt" style={style}>
+  1169→      <div ref={ref} className="tilt-inner" onPointerMove={onMove} onPointerLeave={onLeave}>
+  1170→        {children}
+  1171→      </div>
+  1172→    </div>
+  1173→  );
+  1174→}
+  1175→```
+  1176→
+  1177→## `src/components/ui.tsx`
+  1178→
+  1179→```tsx
+  1180→import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+  1181→import { createPortal } from 'react-dom';
+  1182→
+  1183→export function Ring({
+  1184→  value, max, size = 84, stroke = 8, color = 'var(--green)', label, sub,
+  1185→}: {
+  1186→  value: number; max: number; size?: number; stroke?: number;
+  1187→  color?: string; label?: string; sub?: string;
+  1188→}) {
+  1189→  const r = (size - stroke) / 2;
+  1190→  const c = 2 * Math.PI * r;
+  1191→  const frac = Math.min(1, max > 0 ? value / max : 0);
+  1192→  return (
+  1193→    <div className="ring" style={{ width: size, height: size }}>
+  1194→      <svg width={size} height={size}>
+  1195→        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(28,27,24,.08)" strokeWidth={stroke} />
+  1196→        <circle
+  1197→          cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={stroke}
+  1198→          strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - frac)}
+  1199→          transform={`rotate(-90 ${size / 2} ${size / 2})`}
+  1200→          style={{ transition: 'stroke-dashoffset .8s cubic-bezier(.22,1,.36,1)' }}
+  1201→        />
+  1202→      </svg>
+  1203→      <div className="ring-center">
+  1204→        {label && <b>{label}</b>}
+  1205→        {sub && <span>{sub}</span>}
+  1206→      </div>
+  1207→    </div>
+  1208→  );
+  1209→}
+  1210→
+  1211→export function MacroBar({ p, f, c }: { p: number; f: number; c: number }) {
+  1212→  const total = p * 4 + f * 9 + c * 4 || 1;
+  1213→  return (
+  1214→    <div className="macrobar">
+  1215→      <div className="macrobar-track">
+  1216→        <i style={{ width: `${((p * 4) / total) * 100}%`, background: 'var(--green)' }} />
+  1217→        <i style={{ width: `${((f * 9) / total) * 100}%`, background: 'var(--peach)' }} />
+  1218→        <i style={{ width: `${((c * 4) / total) * 100}%`, background: 'var(--gold)' }} />
+  1219→      </div>
+  1220→      <div className="macrobar-legend">
+  1221→        <span><i style={{ background: 'var(--green)' }} />Б {p} г</span>
+  1222→        <span><i style={{ background: 'var(--peach)' }} />Ж {f} г</span>
+  1223→        <span><i style={{ background: 'var(--gold)' }} />У {c} г</span>
+  1224→      </div>
+  1225→    </div>
+  1226→  );
+  1227→}
+  1228→
+  1229→export function Sheet({
+  1230→  open, onClose, title, children, tall,
+  1231→}: { open: boolean; onClose: () => void; title?: string; children: ReactNode; tall?: boolean }) {
+  1232→  useEffect(() => {
+  1233→    if (!open) return;
+  1234→    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+  1235→    document.addEventListener('keydown', onKey);
+  1236→    document.body.style.overflow = 'hidden';
+  1237→    return () => {
+  1238→      document.removeEventListener('keydown', onKey);
+  1239→      document.body.style.overflow = '';
+  1240→    };
+  1241→  }, [open, onClose]);
+  1242→  if (!open) return null;
+  1243→  // портал в body: анимированные предки создают containing block
+  1244→  // и ломают position:fixed внутри экрана
+  1245→  return createPortal(
+  1246→    <div className="sheet-backdrop" onClick={onClose}>
+  1247→      <div
+  1248→        className={'sheet' + (tall ? ' sheet-tall' : '')}
+  1249→        onClick={(e) => e.stopPropagation()}
+  1250→        role="dialog"
+  1251→        aria-modal="true"
+  1252→      >
+  1253→        <div className="sheet-grip" />
+  1254→        <div className="sheet-head">
+  1255→          <h3>{title ?? ''}</h3>
+  1256→          <button className="icon-btn" onClick={onClose} aria-label="Закрыть">✕</button>
+  1257→        </div>
+  1258→        <div className="sheet-body">{children}</div>
+  1259→      </div>
+  1260→    </div>,
+  1261→    document.body,
+  1262→  );
+  1263→}
+  1264→
+  1265→export function Chip({
+  1266→  active, children, onClick, tone,
+  1267→}: { active?: boolean; children: ReactNode; onClick?: () => void; tone?: 'warn' }) {
+  1268→  return (
+  1269→    <button
+  1270→      type="button"
+  1271→      className={'chip' + (active ? ' chip-on' : '') + (tone === 'warn' ? ' chip-warn' : '')}
+  1272→      onClick={onClick}
+  1273→    >
+  1274→      {children}
+  1275→    </button>
+  1276→  );
+  1277→}
+  1278→
+  1279→export function Segmented<T extends string>({
+  1280→  options, value, onChange,
+  1281→}: { options: { value: T; label: string }[]; value: T; onChange: (v: T) => void }) {
+  1282→  return (
+  1283→    <div className="segmented">
+  1284→      {options.map((o) => (
+  1285→        <button
+  1286→          key={o.value}
+  1287→          className={o.value === value ? 'seg-on' : ''}
+  1288→          onClick={() => onChange(o.value)}
+  1289→        >
+  1290→          {o.label}
+  1291→        </button>
+  1292→      ))}
+  1293→    </div>
+  1294→  );
+  1295→}
+  1296→
+  1297→export function Field({
+  1298→  label, children, hint,
+  1299→}: { label: string; children: ReactNode; hint?: string }) {
+  1300→  return (
+  1301→    <label className="field">
+  1302→      <span className="field-label">{label}</span>
+  1303→      {children}
+  1304→      {hint && <span className="field-hint">{hint}</span>}
+  1305→    </label>
+  1306→  );
+  1307→}
+  1308→
+  1309→const ToastCtx = createContext<(msg: string) => void>(() => {});
+  1310→export const useToast = () => useContext(ToastCtx);
+  1311→
+  1312→export function ToastProvider({ children }: { children: ReactNode }) {
+  1313→  const [toasts, setToasts] = useState<{ id: number; msg: string }[]>([]);
+  1314→  const push = (msg: string) => {
+  1315→    const id = Date.now() + Math.random();
+  1316→    setToasts((t) => [...t, { id, msg }]);
+  1317→    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 2600);
+  1318→  };
+  1319→  return (
+  1320→    <ToastCtx.Provider value={push}>
+  1321→      {children}
+  1322→      <div className="toasts">
+  1323→        {toasts.map((t) => (
+  1324→          <div key={t.id} className="toast">{t.msg}</div>
+  1325→        ))}
+  1326→      </div>
+  1327→    </ToastCtx.Provider>
+  1328→  );
+  1329→}
+  1330→
+  1331→export function Empty({ emoji, title, sub, action }: { emoji: string; title: string; sub?: string; action?: ReactNode }) {
+  1332→  return (
+  1333→    <div className="empty">
+  1334→      <div className="empty-emoji">{emoji}</div>
+  1335→      <b>{title}</b>
+  1336→      {sub && <p>{sub}</p>}
+  1337→      {action}
+  1338→    </div>
+  1339→  );
+  1340→}
+  1341→```
+  1342→
+  1343→## `src/data/dishPhotos.ts`
+  1344→
+  1345→```ts
+  1346→// Реальные фото блюд: Wikimedia Commons и Openverse, лицензии в public/dishes/CREDITS.md
+  1347→export const DISH_PHOTOS: Record<string, string> = {
+  1348→  "oat-banana": "/dishes/oat-banana.jpg",
+  1349→  "syrniki": "/dishes/syrniki.jpg",
+  1350→  "omelet": "/dishes/omelet.jpg",
+  1351→  "buck-milk": "/dishes/buck-milk.jpg",
+  1352→  "egg-toast": "/dishes/egg-toast.jpg",
+  1353→  "buck-chicken": "/dishes/buck-chicken.jpg",
+  1354→  "pasta-turkey": "/dishes/pasta-turkey.jpg",
+  1355→  "cod-potato": "/dishes/cod-potato.jpg",
+  1356→  "salmon-broccoli": "/dishes/salmon-broccoli.jpg",
+  1357→  "beef-stew": "/dishes/beef-stew.jpg",
+  1358→  "mush-buck": "/dishes/mush-buck.jpg",
+  1359→  "fit-bowl": "/dishes/fit-bowl.jpg",
+  1360→  "baked-apple": "/dishes/baked-apple.jpg",
+  1361→  "banana-smoothie": "/dishes/banana-smoothie.jpg",
+  1362→  "cheese-cucumber": "/dishes/cheese-cucumber.jpg",
+  1363→  "oven-omelet": "/dishes/oven-omelet.jpg",
+  1364→  "bliny": "/dishes/bliny.jpg",
+  1365→  "lazy-vareniki": "/dishes/lazy-vareniki.jpg",
+  1366→  "grenki": "/dishes/grenki.jpg",
+  1367→  "oat-pancake": "/dishes/oat-pancake.jpg",
+  1368→  "corn-pumpkin": "/dishes/corn-pumpkin.jpg",
+  1369→  "shchi": "/dishes/shchi.jpg",
+  1370→  "rassolnik": "/dishes/rassolnik.jpg",
+  1371→  "pea-soup": "/dishes/pea-soup.jpg",
+  1372→  "mushroom-barley-soup": "/dishes/mushroom-barley-soup.jpg",
+  1373→  "plov-chicken": "/dishes/plov-chicken.jpg",
+  1374→  "lazy-golubtsy": "/dishes/lazy-golubtsy.jpg",
+  1375→  "grechka-kupecheski": "/dishes/grechka-kupecheski.jpg",
+  1376→  "azu": "/dishes/azu.jpg",
+  1377→  "chicken-cutlets": "/dishes/chicken-cutlets.jpg",
+  1378→  "tefteli": "/dishes/tefteli.jpg",
+  1379→  "golubtsy": "/dishes/golubtsy.jpg",
+  1380→  "potato-casserole": "/dishes/potato-casserole.jpg",
+  1381→  "braised-cabbage": "/dishes/braised-cabbage.jpg",
+  1382→  "veg-ragu": "/dishes/veg-ragu.jpg",
+  1383→  "pollock-marinade": "/dishes/pollock-marinade.jpg",
+  1384→  "baked-chicken-veg": "/dishes/baked-chicken-veg.jpg",
+  1385→  "couscous-chickpea": "/dishes/couscous-chickpea.jpg",
+  1386→  "homemade-shawarma": "/dishes/homemade-shawarma.jpg",
+  1387→  "stuffed-zucchini": "/dishes/stuffed-zucchini.jpg",
+  1388→  "kefir-smoothie": "/dishes/kefir-smoothie.jpg",
+  1389→  "carrot-hummus": "/dishes/carrot-hummus.jpg",
+  1390→  "apple-chips": "/dishes/apple-chips.jpg",
+  1391→  "banana-icecream": "/dishes/banana-icecream.jpg",
+  1392→  "baked-pumpkin": "/dishes/baked-pumpkin.jpg",
+  1393→  "chicken-soup": "/dishes/chicken-soup.jpg",
+  1394→  "lentil-soup": "/dishes/lentil-soup.jpg",
+  1395→  "turkey-zucchini": "/dishes/turkey-zucchini.jpg",
+  1396→  "curry-chickpea": "/dishes/curry-chickpea.jpg",
+  1397→  "yogurt-berries": "/dishes/yogurt-berries.jpg",
+  1398→  "kefir-oladyi": "/dishes/kefir-oladyi.jpg",
+  1399→  "borscht": "/dishes/borscht.jpg",
+  1400→  "pumpkin-cream": "/dishes/pumpkin-cream.jpg",
+  1401→  "ukha": "/dishes/ukha.jpg",
+  1402→  "befstroganov": "/dishes/befstroganov.jpg",
+  1403→  "fish-cakes": "/dishes/fish-cakes.jpg",
+  1404→  "meatball-soup": "/dishes/meatball-soup.jpg",
+  1405→  "stuffed-peppers": "/dishes/stuffed-peppers.jpg",
+  1406→  "baked-mackerel": "/dishes/baked-mackerel.jpg",
+  1407→  "turkey-bulgur": "/dishes/turkey-bulgur.jpg",
+  1408→  "veg-sticks": "/dishes/veg-sticks.jpg",
+  1409→  "fruit-salad": "/dishes/fruit-salad.jpg",
+  1410→  "cottage-zapekanka": "/dishes/cottage-zapekanka.jpg",
+  1411→  "rice-milk": "/dishes/rice-milk.jpg",
+  1412→  "semolina": "/dishes/semolina.jpg",
+  1413→  "pasta-bolognese": "/dishes/pasta-bolognese.jpg",
+  1414→  "barley-mushrooms": "/dishes/barley-mushrooms.jpg",
+  1415→  "cottage-berries": "/dishes/cottage-berries.jpg"
+  1416→};
+  1417→```
+  1418→
+  1419→## `src/data/products.ts`
+  1420→
+  1421→```ts
+  1422→import type { Product, Store } from '../lib/types';
+  1423→
+  1424→export const PRODUCTS: Product[] = [
+  1425→  { id: 'oats', name: 'Овсяные хлопья', emoji: '🌾', unit: 'г', basePrice: 90, tags: [] },
+  1426→  { id: 'milk', name: 'Молоко 2,5%', emoji: '🥛', unit: 'мл', basePrice: 80, tags: ['молочное'], fresh: true },
+  1427→  { id: 'eggs', name: 'Яйца С1 (≈10 шт / 550 г)', emoji: '🥚', unit: 'г', basePrice: 130, tags: ['яйца'], fresh: true },
+  1428→  { id: 'chicken', name: 'Куриное филе', emoji: '🍗', unit: 'г', basePrice: 330, tags: [], fresh: true },
+  1429→  { id: 'turkey', name: 'Филе индейки', emoji: '🍗', unit: 'г', basePrice: 420, tags: [], fresh: true },
+  1430→  { id: 'beef', name: 'Говядина (лопатка)', emoji: '🥩', unit: 'г', basePrice: 750, tags: [], fresh: true },
+  1431→  { id: 'salmon', name: 'Лосось (стейк)', emoji: '🐟', unit: 'г', basePrice: 1900, tags: ['рыба'], fresh: true },
+  1432→  { id: 'cod', name: 'Треска (филе)', emoji: '🐟', unit: 'г', basePrice: 850, tags: ['рыба'], fresh: true },
+  1433→  { id: 'rice', name: 'Рис басмати', emoji: '🍚', unit: 'г', basePrice: 120, tags: [] },
+  1434→  { id: 'buckwheat', name: 'Гречка', emoji: '🌰', unit: 'г', basePrice: 110, tags: [] },
+  1435→  { id: 'pasta', name: 'Паста из твёрдых сортов', emoji: '🍝', unit: 'г', basePrice: 160, tags: ['глютен'] },
+  1436→  { id: 'potato', name: 'Картофель', emoji: '🥔', unit: 'г', basePrice: 45, tags: [], fresh: true },
+  1437→  { id: 'broccoli', name: 'Брокколи', emoji: '🥦', unit: 'г', basePrice: 220, tags: ['брокколи'], fresh: true },
+  1438→  { id: 'carrot', name: 'Морковь', emoji: '🥕', unit: 'г', basePrice: 40, tags: [], fresh: true },
+  1439→  { id: 'onion', name: 'Лук репчатый', emoji: '🧅', unit: 'г', basePrice: 35, tags: ['лук'], fresh: true },
+  1440→  { id: 'tomato', name: 'Помидоры', emoji: '🍅', unit: 'г', basePrice: 180, tags: [], fresh: true },
+  1441→  { id: 'cucumber', name: 'Огурцы', emoji: '🥒', unit: 'г', basePrice: 140, tags: [], fresh: true },
+  1442→  { id: 'pepper', name: 'Перец болгарский', emoji: '🫑', unit: 'г', basePrice: 240, tags: [], fresh: true },
+  1443→  { id: 'zucchini', name: 'Кабачок', emoji: '🥬', unit: 'г', basePrice: 120, tags: [], fresh: true },
+  1444→  { id: 'mushrooms', name: 'Шампиньоны', emoji: '🍄‍🟫', unit: 'г', basePrice: 280, tags: ['грибы'], fresh: true },
+  1445→  { id: 'spinach', name: 'Шпинат', emoji: '🌿', unit: 'г', basePrice: 400, tags: ['шпинат'], fresh: true },
+  1446→  { id: 'apple', name: 'Яблоки', emoji: '🍎', unit: 'г', basePrice: 110, tags: [], fresh: true },
+  1447→  { id: 'banana', name: 'Бананы', emoji: '🍌', unit: 'г', basePrice: 130, tags: [], fresh: true },
+  1448→  { id: 'berries', name: 'Ягоды (заморозка)', emoji: '🫐', unit: 'г', basePrice: 600, tags: [] },
+  1449→  { id: 'cottage', name: 'Творог 5%', emoji: '🥣', unit: 'г', basePrice: 320, tags: ['молочное', 'творог'], fresh: true },
+  1450→  { id: 'yogurt', name: 'Йогурт греческий', emoji: '🥛', unit: 'г', basePrice: 260, tags: ['молочное'], fresh: true },
+  1451→  { id: 'cheese', name: 'Сыр полутвёрдый', emoji: '🧀', unit: 'г', basePrice: 900, tags: ['молочное'], fresh: true },
+  1452→  { id: 'honey', name: 'Мёд', emoji: '🍯', unit: 'г', basePrice: 700, tags: ['мёд'] },
+  1453→  { id: 'walnut', name: 'Грецкий орех', emoji: '🌰', unit: 'г', basePrice: 1200, tags: ['орехи'] },
+  1454→  { id: 'oil', name: 'Масло оливковое', emoji: '🫒', unit: 'мл', basePrice: 900, tags: [] },
+  1455→  { id: 'butter', name: 'Масло сливочное', emoji: '🧈', unit: 'г', basePrice: 1100, tags: ['молочное'], fresh: true },
+  1456→  { id: 'bread', name: 'Хлеб цельнозерновой', emoji: '🍞', unit: 'г', basePrice: 220, tags: ['глютен'], fresh: true },
+  1457→  { id: 'chocolate', name: 'Шоколад горький 70%', emoji: '🍫', unit: 'г', basePrice: 1400, tags: [] },
+  1458→  { id: 'lentil', name: 'Чечевица красная', emoji: '🫘', unit: 'г', basePrice: 180, tags: ['бобовые'] },
+  1459→  { id: 'chickpea', name: 'Нут', emoji: '🧆', unit: 'г', basePrice: 220, tags: ['бобовые'] },
+  1460→  { id: 'cream', name: 'Сливки 10%', emoji: '🥛', unit: 'мл', basePrice: 300, tags: ['молочное'], fresh: true },
+  1461→  { id: 'chili', name: 'Перец чили', emoji: '🌶️', unit: 'г', basePrice: 600, tags: ['острое'], fresh: true },
+  1462→  { id: 'beet', name: 'Свёкла', emoji: '🍠', unit: 'г', basePrice: 40, tags: [], fresh: true },
+  1463→  { id: 'cabbage', name: 'Капуста белокочанная', emoji: '🥬', unit: 'г', basePrice: 35, tags: ['капуста'], fresh: true },
+  1464→  { id: 'pumpkin', name: 'Тыква', emoji: '🎃', unit: 'г', basePrice: 60, tags: [], fresh: true },
+  1465→  { id: 'garlic', name: 'Чеснок', emoji: '🧄', unit: 'г', basePrice: 250, tags: [], fresh: true },
+  1466→  { id: 'herbs', name: 'Зелень (укроп/петрушка)', emoji: '🌿', unit: 'г', basePrice: 800, tags: [], fresh: true },
+  1467→  { id: 'lemon', name: 'Лимон', emoji: '🍋', unit: 'г', basePrice: 160, tags: ['цитрус'], fresh: true },
+  1468→  { id: 'sourcream', name: 'Сметана 15%', emoji: '🥄', unit: 'г', basePrice: 300, tags: ['молочное'], fresh: true },
+  1469→  { id: 'kefir', name: 'Кефир 2,5%', emoji: '🫙', unit: 'мл', basePrice: 90, tags: ['молочное'], fresh: true },
+  1470→  { id: 'flour', name: 'Мука пшеничная', emoji: '🌾', unit: 'г', basePrice: 70, tags: ['глютен'] },
+  1471→  { id: 'sugar', name: 'Сахар', emoji: '🍬', unit: 'г', basePrice: 80, tags: [] },
+  1472→  { id: 'semolina', name: 'Манная крупа', emoji: '🌾', unit: 'г', basePrice: 90, tags: ['глютен'] },
+  1473→  { id: 'barley', name: 'Перловка', emoji: '🌾', unit: 'г', basePrice: 80, tags: ['глютен'] },
+  1474→  { id: 'peas', name: 'Горох колотый', emoji: '🫘', unit: 'г', basePrice: 90, tags: ['бобовые'] },
+  1475→  { id: 'pickles', name: 'Огурцы солёные', emoji: '🥒', unit: 'г', basePrice: 250, tags: [], fresh: true },
+  1476→  { id: 'mackerel', name: 'Скумбрия', emoji: '🐟', unit: 'г', basePrice: 450, tags: ['рыба'], fresh: true },
+  1477→  { id: 'pollock', name: 'Минтай', emoji: '🐟', unit: 'г', basePrice: 320, tags: ['рыба'], fresh: true },
+  1478→  { id: 'corngrits', name: 'Кукурузная крупа', emoji: '🌽', unit: 'г', basePrice: 90, tags: [] },
+  1479→  { id: 'bulgur', name: 'Булгур', emoji: '🌾', unit: 'г', basePrice: 160, tags: ['глютен'] },
+  1480→  { id: 'couscous', name: 'Кускус', emoji: '🌾', unit: 'г', basePrice: 200, tags: ['глютен'] },
+  1481→  { id: 'lavash', name: 'Лаваш тонкий', emoji: '🫓', unit: 'г', basePrice: 250, tags: ['глютен'], fresh: true },
+  1482→  { id: 'tpaste', name: 'Томатная паста', emoji: '🥫', unit: 'г', basePrice: 350, tags: [] },
+  1483→];
+  1484→
+  1485→export const STORES: Store[] = [
+  1486→  {
+  1487→    id: 'magnit', name: 'Магнит', emoji: '🧲', kind: 'ООО',
+  1488→    factor: 0.96, freshFactor: 1.0, delivery: 149, freeFrom: 3000,
+  1489→    cashback: 3, commission: 9, eta: '60–90 мин',
+  1490→    slots: ['Сегодня, 18:00–20:00', 'Завтра, 10:00–12:00', 'Завтра, 18:00–20:00'],
+  1491→  },
+  1492→  {
+  1493→    id: 'lenta', name: 'Лента', emoji: '🛒', kind: 'Сеть',
+  1494→    factor: 0.9, freshFactor: 1.0, delivery: 199, freeFrom: 4000,
+  1495→    cashback: 4, commission: 8, eta: '90–120 мин',
+  1496→    slots: ['Сегодня, 19:00–21:00', 'Завтра, 09:00–11:00', 'Завтра, 17:00–19:00'],
+  1497→  },
+  1498→  {
+  1499→    id: 'perek', name: 'Перекрёсток', emoji: '✳️', kind: 'Сеть',
+  1500→    factor: 1.08, freshFactor: 0.98, delivery: 249, freeFrom: 5000,
+  1501→    cashback: 4, commission: 7, eta: '60 мин',
+  1502→    slots: ['Сегодня, 17:00–18:00', 'Сегодня, 20:00–21:00', 'Завтра, 11:00–13:00'],
+  1503→  },
+  1504→  {
+  1505→    id: 'vill', name: 'ВкусВилл', emoji: '🌿', kind: 'ООО',
+  1506→    factor: 1.22, freshFactor: 1.1, delivery: 0, freeFrom: 2000,
+  1507→    cashback: 5, commission: 9, eta: '45–60 мин',
+  1508→    slots: ['Сегодня, 16:00–17:00', 'Сегодня, 19:00–20:00', 'Завтра, 10:00–11:00'],
+  1509→  },
+  1510→  {
+  1511→    id: 'market', name: 'Фермерский рынок', emoji: '🧺', kind: 'ИП',
+  1512→    factor: 1.05, freshFactor: 0.8, delivery: 299, freeFrom: 6000,
+  1513→    cashback: 8, commission: 12, eta: 'завтра до 12:00',
+  1514→    slots: ['Завтра, 08:00–10:00', 'Завтра, 10:00–12:00', 'Послезавтра, 08:00–10:00'],
+  1515→  },
+  1516→];
+  1517→
+  1518→function hash(s: string): number {
+  1519→  let h = 2166136261;
+  1520→  for (let i = 0; i < s.length; i++) {
+  1521→    h ^= s.charCodeAt(i);
+  1522→    h = Math.imul(h, 16777619);
+  1523→  }
+  1524→  return (h >>> 0) / 4294967296;
+  1525→}
+  1526→
+  1527→export function priceFor(productId: string, storeId: string): number {
+  1528→  const p = PRODUCTS.find((x) => x.id === productId)!;
+  1529→  const s = STORES.find((x) => x.id === storeId)!;
+  1530→  const jitter = 0.94 + hash(productId + storeId) * 0.12;
+  1531→  const factor = p.fresh ? s.freshFactor : s.factor;
+  1532→  return Math.round(p.basePrice * factor * jitter);
+  1533→}
+  1534→
+  1535→export function itemCost(productId: string, grams: number, storeId: string): number {
+  1536→  return (priceFor(productId, storeId) * grams) / 1000;
+  1537→}
+  1538→
+  1539→export function cartTotal(items: { productId: string; grams: number }[], storeId: string): number {
+  1540→  return Math.round(items.reduce((s, i) => s + itemCost(i.productId, i.grams, storeId), 0));
+  1541→}
+  1542→
+  1543→export function deliveryFor(items: { productId: string; grams: number }[], storeId: string): number {
+  1544→  const s = STORES.find((x) => x.id === storeId)!;
+  1545→  return cartTotal(items, storeId) >= s.freeFrom ? 0 : s.delivery;
+  1546→}
+  1547→
+  1548→export const POINTS_RATE = 0.02; // баллы = 2% от заказа, фондируются платформой из комиссии
+  1549→export const POINTS_SPEND_CAP = 0.3; // баллами можно оплатить до 30% заказа
+  1550→
+  1551→export const DISLIKE_TAGS = ['рыба', 'грибы', 'лук', 'острое', 'брокколи', 'творог', 'шпинат', 'бобовые', 'капуста'];
+  1552→export const ALLERGY_TAGS = ['орехи', 'молочное', 'глютен', 'яйца', 'мёд', 'рыба', 'цитрус'];
+  1553→```
+  1554→
+  1555→## `src/data/recipes.ts`
+  1556→
+  1557→```ts
+  1558→import type { Recipe } from '../lib/types';
+  1559→
+  1560→export const RECIPES: Recipe[] = [
+  1561→  {
+  1562→    id: 'oat-banana', title: 'Овсянка с бананом и мёдом', emoji: '🥣', slot: 'breakfast',
+  1563→    time: 12, kcal100: 95, p100: 3, f100: 2.5, c100: 16, baseGrams: 500,
+  1564→    tags: ['быстро', 'детское', 'вегетарианское'],
+  1565→    ingredients: [
+  1566→      { productId: 'oats', grams: 120 }, { productId: 'milk', grams: 400 },
+  1567→      { productId: 'banana', grams: 200 }, { productId: 'honey', grams: 30 },
+  1568→    ],
+  1569→    steps: [
+  1570→      'Молоко доведите до кипения в сотейнике на среднем огне.',
+  1571→      'Всыпьте хлопья, убавьте огонь и варите 5–7 минут, помешивая.',
+  1572→      'Банан разомните вилкой и вмешайте в кашу, прогрейте ещё минуту.',
+  1573→      'Снимите с огня, накройте крышкой и дайте постоять 3 минуты.',
+  1574→      'Разложите по тарелкам и полейте мёдом.',
+  1575→    ],
+  1576→  },
+  1577→  {
+  1578→    id: 'syrniki', title: 'Сырники с йогуртом', emoji: '🥞', slot: 'breakfast',
+  1579→    time: 25, kcal100: 180, p100: 14, f100: 7, c100: 14, baseGrams: 600,
+  1580→    tags: ['детское', 'вегетарианское'],
+  1581→    ingredients: [
+  1582→      { productId: 'cottage', grams: 400 }, { productId: 'eggs', grams: 110 },
+  1583→      { productId: 'oats', grams: 60 }, { productId: 'honey', grams: 40 },
+  1584→      { productId: 'oil', grams: 15 }, { productId: 'yogurt', grams: 150 },
+  1585→    ],
+  1586→    steps: [
+  1587→      'Хлопья измельчите в блендере в муку.',
+  1588→      'Творог разомните с яйцом и мёдом, вмешайте овсяную муку. Дайте тесту постоять 10 минут.',
+  1589→      'Сформируйте сырники толщиной 1,5 см, обваляйте в овсяной муке.',
+  1590→      'Жарьте на разогретом масле по 3–4 минуты с каждой стороны до золотистой корочки.',
+  1591→      'Доведите до готовности под крышкой на слабом огне 3 минуты. Подавайте с йогуртом.',
+  1592→    ],
+  1593→  },
+  1594→  {
+  1595→    id: 'omelet', title: 'Омлет с томатами и шпинатом', emoji: '🍳', slot: 'breakfast',
+  1596→    time: 15, kcal100: 120, p100: 9, f100: 8, c100: 3, baseGrams: 650,
+  1597→    tags: ['фитнес', 'быстро', 'вегетарианское'],
+  1598→    ingredients: [
+  1599→      { productId: 'eggs', grams: 330 }, { productId: 'milk', grams: 100 },
+  1600→      { productId: 'tomato', grams: 150 }, { productId: 'spinach', grams: 50 },
+  1601→      { productId: 'cheese', grams: 40 }, { productId: 'oil', grams: 10 },
+  1602→    ],
+  1603→    steps: [
+  1604→      'Яйца взбейте с молоком и щепоткой соли до однородности.',
+  1605→      'Помидоры нарежьте кубиком, обжарьте на масле 2 минуты.',
+  1606→      'Добавьте шпинат и прогрейте, пока он не осядет.',
+  1607→      'Влейте яичную смесь, готовьте под крышкой на слабом огне 6–7 минут.',
+  1608→      'Посыпьте тёртым сыром и дайте ему расплавиться.',
+  1609→    ],
+  1610→  },
+  1611→  {
+  1612→    id: 'buck-milk', title: 'Гречневая каша на молоке', emoji: '🥛', slot: 'breakfast',
+  1613→    time: 25, kcal100: 110, p100: 4, f100: 3, c100: 17, baseGrams: 700,
+  1614→    tags: ['детское', 'вегетарианское'],
+  1615→    ingredients: [
+  1616→      { productId: 'buckwheat', grams: 150 }, { productId: 'milk', grams: 450 },
+  1617→      { productId: 'butter', grams: 20 }, { productId: 'apple', grams: 150 },
+  1618→    ],
+  1619→    steps: [
+  1620→      'Гречку промойте, залейте 200 мл воды и варите 10 минут до впитывания.',
+  1621→      'Влейте горячее молоко, варите ещё 8–10 минут на слабом огне.',
+  1622→      'Яблоко нарежьте кубиком и добавьте в кашу, прогрейте 2 минуты.',
+  1623→      'Снимите с огня, добавьте масло и дайте настояться под крышкой 5 минут.',
+  1624→    ],
+  1625→  },
+  1626→  {
+  1627→    id: 'egg-toast', title: 'Тосты с яйцом и сыром', emoji: '🥪', slot: 'breakfast',
+  1628→    time: 10, kcal100: 210, p100: 11, f100: 11, c100: 17, baseGrams: 500,
+  1629→    tags: ['быстро'],
+  1630→    ingredients: [
+  1631→      { productId: 'bread', grams: 120 }, { productId: 'eggs', grams: 220 },
+  1632→      { productId: 'cheese', grams: 60 }, { productId: 'tomato', grams: 100 },
+  1633→    ],
+  1634→    steps: [
+  1635→      'Хлеб подсушите в тостере или на сухой сковороде.',
+  1636→      'Яйца приготовьте пашот или глазунью — 3–4 минуты.',
+  1637→      'Сыр нарежьте тонкими ломтиками и выложите на горячий хлеб.',
+  1638→      'Сверху — яйцо и кружочки помидора. Поперчите по вкусу.',
+  1639→    ],
+  1640→  },
+  1641→  {
+  1642→    id: 'chicken-soup', title: 'Куриный суп с лапшой', emoji: '🍲', slot: 'lunch',
+  1643→    time: 45, kcal100: 65, p100: 5, f100: 1.5, c100: 7, baseGrams: 1400,
+  1644→    tags: ['детское'],
+  1645→    ingredients: [
+  1646→      { productId: 'chicken', grams: 300 }, { productId: 'potato', grams: 250 },
+  1647→      { productId: 'carrot', grams: 100 }, { productId: 'onion', grams: 80 },
+  1648→      { productId: 'pasta', grams: 80 }, { productId: 'oil', grams: 10 },
+  1649→    ],
+  1650→    steps: [
+  1651→      'Филе залейте 1,5 л холодной воды, доведите до кипения и снимите пену. Варите 20 минут.',
+  1652→      'Картофель нарежьте кубиком, добавьте в бульон.',
+  1653→      'Лук и морковь мелко нарежьте, пассеруйте на масле 5 минут и отправьте в суп.',
+  1654→      'Через 10 минут всыпьте лапшу, варите до готовности 6–8 минут.',
+  1655→      'Посолите, дайте супу настояться 10 минут под крышкой.',
+  1656→    ],
+  1657→  },
+  1658→  {
+  1659→    id: 'buck-chicken', title: 'Гречка с курицей и овощами', emoji: '🍛', slot: 'lunch',
+  1660→    time: 35, kcal100: 130, p100: 10, f100: 3.5, c100: 15, baseGrams: 1000,
+  1661→    tags: ['фитнес'],
+  1662→    ingredients: [
+  1663→      { productId: 'buckwheat', grams: 200 }, { productId: 'chicken', grams: 350 },
+  1664→      { productId: 'carrot', grams: 100 }, { productId: 'onion', grams: 60 },
+  1665→      { productId: 'oil', grams: 15 },
+  1666→    ],
+  1667→    steps: [
+  1668→      'Гречку отварите в подсоленной воде 15 минут (1 часть крупы к 2 частям воды).',
+  1669→      'Курицу нарежьте кубиком и обжарьте на сильном огне до корочки, 5 минут.',
+  1670→      'Добавьте лук и морковь, жарьте ещё 5 минут на среднем огне.',
+  1671→      'Соедините с гречкой, влейте 100 мл воды и томите под крышкой 7 минут.',
+  1672→    ],
+  1673→  },
+  1674→  {
+  1675→    id: 'lentil-soup', title: 'Чечевичный суп-пюре', emoji: '🫘', slot: 'lunch',
+  1676→    time: 35, kcal100: 85, p100: 5, f100: 2.5, c100: 11, baseGrams: 1300,
+  1677→    tags: ['вегетарианское', 'фитнес'],
+  1678→    ingredients: [
+  1679→      { productId: 'lentil', grams: 250 }, { productId: 'potato', grams: 200 },
+  1680→      { productId: 'carrot', grams: 100 }, { productId: 'onion', grams: 80 },
+  1681→      { productId: 'oil', grams: 20 }, { productId: 'cream', grams: 100 },
+  1682→    ],
+  1683→    steps: [
+  1684→      'Чечевицу промойте, залейте 1,2 л воды и варите 15 минут.',
+  1685→      'Лук и морковь обжарьте на масле до мягкости.',
+  1686→      'Добавьте картофель кубиком и зажарку в кастрюлю, варите ещё 10 минут.',
+  1687→      'Пробейте суп блендером до кремовой текстуры, влейте сливки.',
+  1688→      'Прогрейте 2 минуты, не доводя до кипения. Посолите и подавайте.',
+  1689→    ],
+  1690→  },
+  1691→  {
+  1692→    id: 'pasta-turkey', title: 'Паста с индейкой в сливочном соусе', emoji: '🍝', slot: 'lunch',
+  1693→    time: 30, kcal100: 165, p100: 10, f100: 6, c100: 18, baseGrams: 1100,
+  1694→    tags: ['детское'],
+  1695→    ingredients: [
+  1696→      { productId: 'pasta', grams: 250 }, { productId: 'turkey', grams: 350 },
+  1697→      { productId: 'cream', grams: 150 }, { productId: 'onion', grams: 60 },
+  1698→      { productId: 'cheese', grams: 50 }, { productId: 'oil', grams: 10 },
+  1699→    ],
+  1700→    steps: [
+  1701→      'Пасту отварите в подсоленной воде до аль денте, сохраните стакан воды от варки.',
+  1702→      'Индейку нарежьте полосками, обжарьте на сильном огне 5–6 минут.',
+  1703→      'Добавьте мелко нарезанный лук, жарьте 3 минуты.',
+  1704→      'Влейте сливки, томите на слабом огне 4 минуты, посолите.',
+  1705→      'Соедините с пастой, при необходимости добавьте немного воды от варки. Посыпьте сыром.',
+  1706→    ],
+  1707→  },
+  1708→  {
+  1709→    id: 'cod-potato', title: 'Треска с картофелем по-деревенски', emoji: '🐟', slot: 'lunch',
+  1710→    time: 40, kcal100: 110, p100: 8, f100: 3, c100: 13, baseGrams: 1000,
+  1711→    tags: ['фитнес'],
+  1712→    ingredients: [
+  1713→      { productId: 'cod', grams: 400 }, { productId: 'potato', grams: 500 },
+  1714→      { productId: 'oil', grams: 25 },
+  1715→    ],
+  1716→    steps: [
+  1717→      'Картофель нарежьте дольками, смешайте с половиной масла и солью.',
+  1718→      'Запекайте при 200 °C 25 минут до золотистой корочки.',
+  1719→      'Треску посолите, сбрызните оставшимся маслом.',
+  1720→      'Выложите рыбу к картофелю и запекайте ещё 12–15 минут.',
+  1721→      'Подавайте с долькой лимона и зеленью.',
+  1722→    ],
+  1723→  },
+  1724→  {
+  1725→    id: 'salmon-broccoli', title: 'Лосось на пару с брокколи', emoji: '🐟', slot: 'dinner',
+  1726→    time: 25, kcal100: 145, p100: 12, f100: 8, c100: 7, baseGrams: 900,
+  1727→    tags: ['фитнес'],
+  1728→    ingredients: [
+  1729→      { productId: 'salmon', grams: 400 }, { productId: 'broccoli', grams: 300 },
+  1730→      { productId: 'rice', grams: 150 }, { productId: 'oil', grams: 10 },
+  1731→    ],
+  1732→    steps: [
+  1733→      'Рис отварите до готовности, 12–15 минут.',
+  1734→      'Лосось посолите и готовьте на пару 10–12 минут.',
+  1735→      'Брокколи разберите на соцветия, готовьте на пару 5–6 минут — она должна остаться хрустящей.',
+  1736→      'Овощи сбрызните маслом, рыбу подавайте на подушке из риса.',
+  1737→    ],
+  1738→  },
+  1739→  {
+  1740→    id: 'turkey-zucchini', title: 'Индейка, тушённая с кабачком', emoji: '🍗', slot: 'dinner',
+  1741→    time: 35, kcal100: 95, p100: 10, f100: 3.5, c100: 5, baseGrams: 1000,
+  1742→    tags: ['фитнес'],
+  1743→    ingredients: [
+  1744→      { productId: 'turkey', grams: 400 }, { productId: 'zucchini', grams: 300 },
+  1745→      { productId: 'tomato', grams: 150 }, { productId: 'onion', grams: 60 },
+  1746→      { productId: 'oil', grams: 15 },
+  1747→    ],
+  1748→    steps: [
+  1749→      'Индейку нарежьте кубиком, обжарьте на масле 5 минут до лёгкой корочки.',
+  1750→      'Добавьте лук, жарьте 3 минуты.',
+  1751→      'Введите кабачок кубиком и помидоры, посолите.',
+  1752→      'Тушите под крышкой на слабом огне 20 минут, помешивая.',
+  1753→      'В конце добавьте чеснок и зелень по желанию.',
+  1754→    ],
+  1755→  },
+  1756→  {
+  1757→    id: 'beef-stew', title: 'Говядина, томлённая с овощами', emoji: '🥩', slot: 'dinner',
+  1758→    time: 90, kcal100: 120, p100: 9, f100: 5, c100: 9, baseGrams: 1100,
+  1759→    tags: [],
+  1760→    ingredients: [
+  1761→      { productId: 'beef', grams: 400 }, { productId: 'potato', grams: 300 },
+  1762→      { productId: 'carrot', grams: 120 }, { productId: 'onion', grams: 80 },
+  1763→      { productId: 'tomato', grams: 150 }, { productId: 'oil', grams: 15 },
+  1764→    ],
+  1765→    steps: [
+  1766→      'Говядину нарежьте кубиком 3 см, обжарьте порциями на сильном огне до корочки.',
+  1767→      'Добавьте лук и морковь, жарьте 5 минут.',
+  1768→      'Введите помидоры и 300 мл горячей воды, тушите под крышкой 50 минут.',
+  1769→      'Добавьте картофель, готовьте ещё 20 минут до мягкости.',
+  1770→      'Посолите, поперчите и дайте блюду отдохнуть 10 минут.',
+  1771→    ],
+  1772→  },
+  1773→  {
+  1774→    id: 'mush-buck', title: 'Гречка с грибами в сливках', emoji: '🥘', slot: 'dinner',
+  1775→    time: 35, kcal100: 125, p100: 5, f100: 5, c100: 15, baseGrams: 900,
+  1776→    tags: ['вегетарианское'],
+  1777→    ingredients: [
+  1778→      { productId: 'buckwheat', grams: 200 }, { productId: 'mushrooms', grams: 350 },
+  1779→      { productId: 'onion', grams: 80 }, { productId: 'cream', grams: 100 },
+  1780→      { productId: 'oil', grams: 15 },
+  1781→    ],
+  1782→    steps: [
+  1783→      'Гречку отварите 15 минут в подсоленной воде.',
+  1784→      'Грибы нарежьте пластинами, обжарьте на сильном огне до румяности, 7 минут.',
+  1785→      'Добавьте лук, жарьте ещё 3 минуты.',
+  1786→      'Влейте сливки, томите 4 минуты на слабом огне.',
+  1787→      'Соедините с гречкой и прогрейте вместе 2 минуты.',
+  1788→    ],
+  1789→  },
+  1790→  {
+  1791→    id: 'fit-bowl', title: 'Фитнес-боул с курицей', emoji: '🥗', slot: 'dinner',
+  1792→    time: 25, kcal100: 125, p100: 11, f100: 4, c100: 12, baseGrams: 1000,
+  1793→    tags: ['фитнес', 'быстро'],
+  1794→    ingredients: [
+  1795→      { productId: 'chicken', grams: 350 }, { productId: 'rice', grams: 150 },
+  1796→      { productId: 'cucumber', grams: 150 }, { productId: 'tomato', grams: 150 },
+  1797→      { productId: 'pepper', grams: 100 }, { productId: 'spinach', grams: 40 },
+  1798→      { productId: 'oil', grams: 15 },
+  1799→    ],
+  1800→    steps: [
+  1801→      'Рис отварите и остудите до тёплого.',
+  1802→      'Курицу нарежьте полосками, обжарьте на масле 6–7 минут, посолите.',
+  1803→      'Овощи нарежьте кубиком, шпинат промойте.',
+  1804→      'Соберите боул: рис, курица, овощи секторами.',
+  1805→      'Заправьте маслом и лимонным соком.',
+  1806→    ],
+  1807→  },
+  1808→  {
+  1809→    id: 'curry-chickpea', title: 'Курица карри с нутом', emoji: '🌶️', slot: 'dinner',
+  1810→    time: 40, kcal100: 140, p100: 10, f100: 5, c100: 13, baseGrams: 1000,
+  1811→    tags: [],
+  1812→    ingredients: [
+  1813→      { productId: 'chicken', grams: 300 }, { productId: 'chickpea', grams: 250 },
+  1814→      { productId: 'chili', grams: 15 }, { productId: 'onion', grams: 80 },
+  1815→      { productId: 'tomato', grams: 200 }, { productId: 'cream', grams: 100 },
+  1816→    ],
+  1817→    steps: [
+  1818→      'Нут заранее отварите до мягкости (или возьмите готовый).',
+  1819→      'Курицу обжарьте кубиком 5 минут, добавьте лук и измельчённый чили.',
+  1820→      'Введите помидоры, тушите 10 минут.',
+  1821→      'Добавьте нут и сливки, томите под крышкой 12 минут.',
+  1822→      'Подавайте с рисом или лепёшкой.',
+  1823→    ],
+  1824→  },
+  1825→  {
+  1826→    id: 'yogurt-berries', title: 'Йогурт с ягодами и орехами', emoji: '🫐', slot: 'snack',
+  1827→    time: 5, kcal100: 110, p100: 6, f100: 4.5, c100: 11, baseGrams: 500,
+  1828→    tags: ['быстро', 'детское', 'вегетарианское'],
+  1829→    ingredients: [
+  1830→      { productId: 'yogurt', grams: 300 }, { productId: 'berries', grams: 150 },
+  1831→      { productId: 'walnut', grams: 30 }, { productId: 'honey', grams: 20 },
+  1832→    ],
+  1833→    steps: [
+  1834→      'Ягоды разморозьте или возьмите свежие.',
+  1835→      'Орехи порубите ножом.',
+  1836→      'Выложите йогурт, сверху ягоды и орехи.',
+  1837→      'Полейте мёдом.',
+  1838→    ],
+  1839→  },
+  1840→  {
+  1841→    id: 'baked-apple', title: 'Яблоко, запечённое с творогом', emoji: '🍎', slot: 'snack',
+  1842→    time: 25, kcal100: 105, p100: 6, f100: 2.5, c100: 14, baseGrams: 650,
+  1843→    tags: ['детское', 'вегетарианское'],
+  1844→    ingredients: [
+  1845→      { productId: 'apple', grams: 400 }, { productId: 'cottage', grams: 200 },
+  1846→      { productId: 'honey', grams: 30 }, { productId: 'walnut', grams: 20 },
+  1847→    ],
+  1848→    steps: [
+  1849→      'У яблок срежьте крышечку и удалите сердцевину ложкой.',
+  1850→      'Творог смешайте с мёдом и рублеными орехами.',
+  1851→      'Наполните яблоки начинкой.',
+  1852→      'Запекайте при 180 °C 15–18 минут до мягкости.',
+  1853→    ],
+  1854→  },
+  1855→  {
+  1856→    id: 'banana-smoothie', title: 'Банановый смузи', emoji: '🍌', slot: 'snack',
+  1857→    time: 5, kcal100: 90, p100: 3, f100: 2, c100: 15, baseGrams: 600,
+  1858→    tags: ['быстро', 'детское', 'вегетарианское'],
+  1859→    ingredients: [
+  1860→      { productId: 'banana', grams: 250 }, { productId: 'milk', grams: 300 },
+  1861→      { productId: 'oats', grams: 40 }, { productId: 'honey', grams: 15 },
+  1862→    ],
+  1863→    steps: [
+  1864→      'Банан очистите и поломайте на кусочки.',
+  1865→      'Сложите все ингредиенты в блендер.',
+  1866→      'Взбейте 40–60 секунд до однородности.',
+  1867→      'Разлейте по стаканам и подавайте сразу.',
+  1868→    ],
+  1869→  },
+  1870→  {
+  1871→    id: 'cheese-cucumber', title: 'Тост с сыром и огурцом', emoji: '🥒', slot: 'snack',
+  1872→    time: 5, kcal100: 190, p100: 9, f100: 9, c100: 18, baseGrams: 330,
+  1873→    tags: ['быстро', 'вегетарианское'],
+  1874→    ingredients: [
+  1875→      { productId: 'bread', grams: 100 }, { productId: 'cheese', grams: 80 },
+  1876→      { productId: 'cucumber', grams: 150 },
+  1877→    ],
+  1878→    steps: [
+  1879→      'Хлеб подсушите в тостере.',
+  1880→      'Сыр нарежьте ломтиками, огурец — кружочками.',
+  1881→      'Выложите сыр и огурец на хлеб, поперчите.',
+  1882→    ],
+  1883→  },
+  1884→  {
+  1885→    id: 'cottage-zapekanka', title: 'Творожная запеканка как в детском саду', emoji: '🍮', slot: 'breakfast',
+  1886→    time: 50, kcal100: 165, p100: 12, f100: 6, c100: 15, baseGrams: 800,
+  1887→    tags: ['детское', 'вегетарианское'],
+  1888→    ingredients: [
+  1889→      { productId: 'cottage', grams: 500 }, { productId: 'eggs', grams: 110 },
+  1890→      { productId: 'semolina', grams: 60 }, { productId: 'sugar', grams: 30 },
+  1891→      { productId: 'butter', grams: 20 }, { productId: 'sourcream', grams: 80 },
+  1892→    ],
+  1893→    steps: [
+  1894→      'Творог протрите через сито или пробейте блендером — это даёт нежную однородную текстуру.',
+  1895→      'Вмешайте яйца, сахар и манку, оставьте на 15 минут, чтобы манка набухла.',
+  1896→      'Форму смажьте маслом, выложите массу и разровняйте, смажьте верх сметаной.',
+  1897→      'Выпекайте при 180 °C 35–40 минут до золотистой корочки.',
+  1898→      'Остудите в форме 15 минут — так запеканка не осядет и будет держать форму.',
+  1899→    ],
+  1900→  },
+  1901→  {
+  1902→    id: 'rice-milk', title: 'Рисовая каша на молоке', emoji: '🍚', slot: 'breakfast',
+  1903→    time: 30, kcal100: 105, p100: 3, f100: 2.5, c100: 18, baseGrams: 750,
+  1904→    tags: ['детское', 'вегетарианское'],
+  1905→    ingredients: [
+  1906→      { productId: 'rice', grams: 150 }, { productId: 'milk', grams: 500 },
+  1907→      { productId: 'butter', grams: 20 }, { productId: 'sugar', grams: 15 },
+  1908→    ],
+  1909→    steps: [
+  1910→      'Рис промойте, залейте 250 мл воды и варите 10 минут до впитывания.',
+  1911→      'Влейте горячее молоко, добавьте сахар и соль.',
+  1912→      'Варите на слабом огне 15 минут, помешивая, до кремовой текстуры.',
+  1913→      'Снимите с огня, добавьте масло и дайте настояться под крышкой 5 минут.',
+  1914→    ],
+  1915→  },
+  1916→  {
+  1917→    id: 'semolina', title: 'Манная каша с ягодами', emoji: '🥣', slot: 'breakfast',
+  1918→    time: 15, kcal100: 95, p100: 3, f100: 2, c100: 16, baseGrams: 750,
+  1919→    tags: ['детское', 'быстро', 'вегетарианское'],
+  1920→    ingredients: [
+  1921→      { productId: 'semolina', grams: 100 }, { productId: 'milk', grams: 500 },
+  1922→      { productId: 'butter', grams: 15 }, { productId: 'sugar', grams: 15 },
+  1923→      { productId: 'berries', grams: 100 },
+  1924→    ],
+  1925→    steps: [
+  1926→      'Молоко доведите до кипения в сотейнике.',
+  1927→      'Всыпьте манку тонкой струйкой, непрерывно помешивая венчиком, чтобы не было комков.',
+  1928→      'Варите 3–4 минуты на слабом огне до загустения.',
+  1929→      'Добавьте сахар и масло, подавайте с ягодами.',
+  1930→    ],
+  1931→  },
+  1932→  {
+  1933→    id: 'oven-omelet', title: 'Омлет в духовке с овощами', emoji: '🍳', slot: 'breakfast',
+  1934→    time: 30, kcal100: 110, p100: 8, f100: 7, c100: 4, baseGrams: 750,
+  1935→    tags: ['фитнес', 'вегетарианское'],
+  1936→    ingredients: [
+  1937→      { productId: 'eggs', grams: 330 }, { productId: 'milk', grams: 150 },
+  1938→      { productId: 'tomato', grams: 150 }, { productId: 'pepper', grams: 100 },
+  1939→      { productId: 'cheese', grams: 50 },
+  1940→    ],
+  1941→    steps: [
+  1942→      'Овощи нарежьте кубиком и выложите в смазанную форму.',
+  1943→      'Яйца взбейте с молоком и солью, залейте овощи.',
+  1944→      'Выпекайте при 180 °C 20 минут до устойчивого центра.',
+  1945→      'Посыпьте сыром и верните в духовку на 3 минуты.',
+  1946→    ],
+  1947→  },
+  1948→  {
+  1949→    id: 'bliny', title: 'Блины тонкие на молоке', emoji: '🥞', slot: 'breakfast',
+  1950→    time: 40, kcal100: 190, p100: 6, f100: 7, c100: 26, baseGrams: 900,
+  1951→    tags: ['детское', 'вегетарианское'],
+  1952→    ingredients: [
+  1953→      { productId: 'flour', grams: 250 }, { productId: 'milk', grams: 500 },
+  1954→      { productId: 'eggs', grams: 110 }, { productId: 'sugar', grams: 25 },
+  1955→      { productId: 'oil', grams: 30 }, { productId: 'butter', grams: 20 },
+  1956→    ],
+  1957→    steps: [
+  1958→      'Яйца взбейте с сахаром и солью, влейте половину молока.',
+  1959→      'Всыпьте просеянную муку, размешайте до однородности, влейте остальное молоко и масло.',
+  1960→      'Дайте тесту постоять 15 минут — блины будут эластичнее.',
+  1961→      'Жарьте на хорошо разогретой сковороде по 40–60 секунд с каждой стороны.',
+  1962→      'Готовые блины складывайте стопкой, смазывая маслом.',
+  1963→    ],
+  1964→  },
+  1965→  {
+  1966→    id: 'kefir-oladyi', title: 'Оладьи на кефире', emoji: '🥞', slot: 'breakfast',
+  1967→    time: 25, kcal100: 210, p100: 6, f100: 8, c100: 29, baseGrams: 900,
+  1968→    tags: ['детское', 'вегетарианское'],
+  1969→    ingredients: [
+  1970→      { productId: 'kefir', grams: 500 }, { productId: 'flour', grams: 300 },
+  1971→      { productId: 'eggs', grams: 55 }, { productId: 'sugar', grams: 25 },
+  1972→      { productId: 'oil', grams: 40 },
+  1973→    ],
+  1974→    steps: [
+  1975→      'Кефир комнатной температуры смешайте с яйцом, сахаром и солью.',
+  1976→      'Всыпьте муку с содой (½ ч. л.), замесите густое тесто и оставьте на 10 минут.',
+  1977→      'Не перемешивайте тесто после расстойки — черпайте ложкой с края.',
+  1978→      'Жарьте на среднем огне в масле по 2–3 минуты с каждой стороны под крышкой.',
+  1979→    ],
+  1980→  },
+  1981→  {
+  1982→    id: 'lazy-vareniki', title: 'Ленивые вареники', emoji: '🥟', slot: 'breakfast',
+  1983→    time: 25, kcal100: 190, p100: 12, f100: 7, c100: 20, baseGrams: 800,
+  1984→    tags: ['детское', 'вегетарианское'],
+  1985→    ingredients: [
+  1986→      { productId: 'cottage', grams: 500 }, { productId: 'eggs', grams: 55 },
+  1987→      { productId: 'flour', grams: 90 }, { productId: 'sugar', grams: 25 },
+  1988→      { productId: 'butter', grams: 30 }, { productId: 'sourcream', grams: 100 },
+  1989→    ],
+  1990→    steps: [
+  1991→      'Творог разомните с яйцом, сахаром и солью.',
+  1992→      'Вмешайте муку, замесите мягкое тесто.',
+  1993→      'Скатайте колбаски толщиной 2 см, нарежьте кусочками 2 см.',
+  1994→      'Отварите в кипящей подсоленной воде 2–3 минуты после всплытия.',
+  1995→      'Подавайте с маслом и сметаной.',
+  1996→    ],
+  1997→  },
+  1998→  {
+  1999→    id: 'grenki', title: 'Гренки с яйцом и молоком', emoji: '🍞', slot: 'breakfast',
+  2000→    time: 10, kcal100: 200, p100: 8, f100: 9, c100: 22, baseGrams: 550,
+
+[showing lines 1-2000 of 7887; use offset=2001 with limit to continue reading]

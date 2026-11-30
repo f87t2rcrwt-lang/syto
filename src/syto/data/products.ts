@@ -1,0 +1,131 @@
+import type { Product, Store } from '../lib/types';
+
+export const PRODUCTS: Product[] = [
+  { id: 'oats', name: 'Овсяные хлопья', emoji: '🌾', unit: 'г', basePrice: 90, tags: [] },
+  { id: 'milk', name: 'Молоко 2,5%', emoji: '🥛', unit: 'мл', basePrice: 80, tags: ['молочное'], fresh: true },
+  { id: 'eggs', name: 'Яйца С1 (≈10 шт / 550 г)', emoji: '🥚', unit: 'г', basePrice: 130, tags: ['яйца'], fresh: true },
+  { id: 'chicken', name: 'Куриное филе', emoji: '🍗', unit: 'г', basePrice: 330, tags: [], fresh: true },
+  { id: 'turkey', name: 'Филе индейки', emoji: '🍗', unit: 'г', basePrice: 420, tags: [], fresh: true },
+  { id: 'beef', name: 'Говядина (лопатка)', emoji: '🥩', unit: 'г', basePrice: 750, tags: [], fresh: true },
+  { id: 'salmon', name: 'Лосось (стейк)', emoji: '🐟', unit: 'г', basePrice: 1900, tags: ['рыба'], fresh: true },
+  { id: 'cod', name: 'Треска (филе)', emoji: '🐟', unit: 'г', basePrice: 850, tags: ['рыба'], fresh: true },
+  { id: 'rice', name: 'Рис басмати', emoji: '🍚', unit: 'г', basePrice: 120, tags: [] },
+  { id: 'buckwheat', name: 'Гречка', emoji: '🌰', unit: 'г', basePrice: 110, tags: [] },
+  { id: 'pasta', name: 'Паста из твёрдых сортов', emoji: '🍝', unit: 'г', basePrice: 160, tags: ['глютен'] },
+  { id: 'potato', name: 'Картофель', emoji: '🥔', unit: 'г', basePrice: 45, tags: [], fresh: true },
+  { id: 'broccoli', name: 'Брокколи', emoji: '🥦', unit: 'г', basePrice: 220, tags: ['брокколи'], fresh: true },
+  { id: 'carrot', name: 'Морковь', emoji: '🥕', unit: 'г', basePrice: 40, tags: [], fresh: true },
+  { id: 'onion', name: 'Лук репчатый', emoji: '🧅', unit: 'г', basePrice: 35, tags: ['лук'], fresh: true },
+  { id: 'tomato', name: 'Помидоры', emoji: '🍅', unit: 'г', basePrice: 180, tags: [], fresh: true },
+  { id: 'cucumber', name: 'Огурцы', emoji: '🥒', unit: 'г', basePrice: 140, tags: [], fresh: true },
+  { id: 'pepper', name: 'Перец болгарский', emoji: '🫑', unit: 'г', basePrice: 240, tags: [], fresh: true },
+  { id: 'zucchini', name: 'Кабачок', emoji: '🥬', unit: 'г', basePrice: 120, tags: [], fresh: true },
+  { id: 'mushrooms', name: 'Шампиньоны', emoji: '🍄‍🟫', unit: 'г', basePrice: 280, tags: ['грибы'], fresh: true },
+  { id: 'spinach', name: 'Шпинат', emoji: '🌿', unit: 'г', basePrice: 400, tags: ['шпинат'], fresh: true },
+  { id: 'apple', name: 'Яблоки', emoji: '🍎', unit: 'г', basePrice: 110, tags: [], fresh: true },
+  { id: 'banana', name: 'Бананы', emoji: '🍌', unit: 'г', basePrice: 130, tags: [], fresh: true },
+  { id: 'berries', name: 'Ягоды (заморозка)', emoji: '🫐', unit: 'г', basePrice: 600, tags: [] },
+  { id: 'cottage', name: 'Творог 5%', emoji: '🥣', unit: 'г', basePrice: 320, tags: ['молочное', 'творог'], fresh: true },
+  { id: 'yogurt', name: 'Йогурт греческий', emoji: '🥛', unit: 'г', basePrice: 260, tags: ['молочное'], fresh: true },
+  { id: 'cheese', name: 'Сыр полутвёрдый', emoji: '🧀', unit: 'г', basePrice: 900, tags: ['молочное'], fresh: true },
+  { id: 'honey', name: 'Мёд', emoji: '🍯', unit: 'г', basePrice: 700, tags: ['мёд'] },
+  { id: 'walnut', name: 'Грецкий орех', emoji: '🌰', unit: 'г', basePrice: 1200, tags: ['орехи'] },
+  { id: 'oil', name: 'Масло оливковое', emoji: '🫒', unit: 'мл', basePrice: 900, tags: [] },
+  { id: 'butter', name: 'Масло сливочное', emoji: '🧈', unit: 'г', basePrice: 1100, tags: ['молочное'], fresh: true },
+  { id: 'bread', name: 'Хлеб цельнозерновой', emoji: '🍞', unit: 'г', basePrice: 220, tags: ['глютен'], fresh: true },
+  { id: 'chocolate', name: 'Шоколад горький 70%', emoji: '🍫', unit: 'г', basePrice: 1400, tags: [] },
+  { id: 'lentil', name: 'Чечевица красная', emoji: '🫘', unit: 'г', basePrice: 180, tags: ['бобовые'] },
+  { id: 'chickpea', name: 'Нут', emoji: '🧆', unit: 'г', basePrice: 220, tags: ['бобовые'] },
+  { id: 'cream', name: 'Сливки 10%', emoji: '🥛', unit: 'мл', basePrice: 300, tags: ['молочное'], fresh: true },
+  { id: 'chili', name: 'Перец чили', emoji: '🌶️', unit: 'г', basePrice: 600, tags: ['острое'], fresh: true },
+  { id: 'beet', name: 'Свёкла', emoji: '🍠', unit: 'г', basePrice: 40, tags: [], fresh: true },
+  { id: 'cabbage', name: 'Капуста белокочанная', emoji: '🥬', unit: 'г', basePrice: 35, tags: ['капуста'], fresh: true },
+  { id: 'pumpkin', name: 'Тыква', emoji: '🎃', unit: 'г', basePrice: 60, tags: [], fresh: true },
+  { id: 'garlic', name: 'Чеснок', emoji: '🧄', unit: 'г', basePrice: 250, tags: [], fresh: true },
+  { id: 'herbs', name: 'Зелень (укроп/петрушка)', emoji: '🌿', unit: 'г', basePrice: 800, tags: [], fresh: true },
+  { id: 'lemon', name: 'Лимон', emoji: '🍋', unit: 'г', basePrice: 160, tags: ['цитрус'], fresh: true },
+  { id: 'sourcream', name: 'Сметана 15%', emoji: '🥄', unit: 'г', basePrice: 300, tags: ['молочное'], fresh: true },
+  { id: 'kefir', name: 'Кефир 2,5%', emoji: '🫙', unit: 'мл', basePrice: 90, tags: ['молочное'], fresh: true },
+  { id: 'flour', name: 'Мука пшеничная', emoji: '🌾', unit: 'г', basePrice: 70, tags: ['глютен'] },
+  { id: 'sugar', name: 'Сахар', emoji: '🍬', unit: 'г', basePrice: 80, tags: [] },
+  { id: 'semolina', name: 'Манная крупа', emoji: '🌾', unit: 'г', basePrice: 90, tags: ['глютен'] },
+  { id: 'barley', name: 'Перловка', emoji: '🌾', unit: 'г', basePrice: 80, tags: ['глютен'] },
+  { id: 'peas', name: 'Горох колотый', emoji: '🫘', unit: 'г', basePrice: 90, tags: ['бобовые'] },
+  { id: 'pickles', name: 'Огурцы солёные', emoji: '🥒', unit: 'г', basePrice: 250, tags: [], fresh: true },
+  { id: 'mackerel', name: 'Скумбрия', emoji: '🐟', unit: 'г', basePrice: 450, tags: ['рыба'], fresh: true },
+  { id: 'pollock', name: 'Минтай', emoji: '🐟', unit: 'г', basePrice: 320, tags: ['рыба'], fresh: true },
+  { id: 'corngrits', name: 'Кукурузная крупа', emoji: '🌽', unit: 'г', basePrice: 90, tags: [] },
+  { id: 'bulgur', name: 'Булгур', emoji: '🌾', unit: 'г', basePrice: 160, tags: ['глютен'] },
+  { id: 'couscous', name: 'Кускус', emoji: '🌾', unit: 'г', basePrice: 200, tags: ['глютен'] },
+  { id: 'lavash', name: 'Лаваш тонкий', emoji: '🫓', unit: 'г', basePrice: 250, tags: ['глютен'], fresh: true },
+  { id: 'tpaste', name: 'Томатная паста', emoji: '🥫', unit: 'г', basePrice: 350, tags: [] },
+];
+
+export const STORES: Store[] = [
+  {
+    id: 'magnit', name: 'Магнит', emoji: '🧲', kind: 'ООО',
+    factor: 0.96, freshFactor: 1.0, delivery: 149, freeFrom: 3000,
+    cashback: 3, commission: 9, eta: '60–90 мин',
+    slots: ['Сегодня, 18:00–20:00', 'Завтра, 10:00–12:00', 'Завтра, 18:00–20:00'],
+  },
+  {
+    id: 'lenta', name: 'Лента', emoji: '🛒', kind: 'Сеть',
+    factor: 0.9, freshFactor: 1.0, delivery: 199, freeFrom: 4000,
+    cashback: 4, commission: 8, eta: '90–120 мин',
+    slots: ['Сегодня, 19:00–21:00', 'Завтра, 09:00–11:00', 'Завтра, 17:00–19:00'],
+  },
+  {
+    id: 'perek', name: 'Перекрёсток', emoji: '✳️', kind: 'Сеть',
+    factor: 1.08, freshFactor: 0.98, delivery: 249, freeFrom: 5000,
+    cashback: 4, commission: 7, eta: '60 мин',
+    slots: ['Сегодня, 17:00–18:00', 'Сегодня, 20:00–21:00', 'Завтра, 11:00–13:00'],
+  },
+  {
+    id: 'vill', name: 'ВкусВилл', emoji: '🌿', kind: 'ООО',
+    factor: 1.22, freshFactor: 1.1, delivery: 0, freeFrom: 2000,
+    cashback: 5, commission: 9, eta: '45–60 мин',
+    slots: ['Сегодня, 16:00–17:00', 'Сегодня, 19:00–20:00', 'Завтра, 10:00–11:00'],
+  },
+  {
+    id: 'market', name: 'Фермерский рынок', emoji: '🧺', kind: 'ИП',
+    factor: 1.05, freshFactor: 0.8, delivery: 299, freeFrom: 6000,
+    cashback: 8, commission: 12, eta: 'завтра до 12:00',
+    slots: ['Завтра, 08:00–10:00', 'Завтра, 10:00–12:00', 'Послезавтра, 08:00–10:00'],
+  },
+];
+
+function hash(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0) / 4294967296;
+}
+
+export function priceFor(productId: string, storeId: string): number {
+  const p = PRODUCTS.find((x) => x.id === productId)!;
+  const s = STORES.find((x) => x.id === storeId)!;
+  const jitter = 0.94 + hash(productId + storeId) * 0.12;
+  const factor = p.fresh ? s.freshFactor : s.factor;
+  return Math.round(p.basePrice * factor * jitter);
+}
+
+export function itemCost(productId: string, grams: number, storeId: string): number {
+  return (priceFor(productId, storeId) * grams) / 1000;
+}
+
+export function cartTotal(items: { productId: string; grams: number }[], storeId: string): number {
+  return Math.round(items.reduce((s, i) => s + itemCost(i.productId, i.grams, storeId), 0));
+}
+
+export function deliveryFor(items: { productId: string; grams: number }[], storeId: string): number {
+  const s = STORES.find((x) => x.id === storeId)!;
+  return cartTotal(items, storeId) >= s.freeFrom ? 0 : s.delivery;
+}
+
+export const POINTS_RATE = 0.02; // баллы = 2% от заказа, фондируются платформой из комиссии
+export const POINTS_SPEND_CAP = 0.3; // баллами можно оплатить до 30% заказа
+
+export const DISLIKE_TAGS = ['рыба', 'грибы', 'лук', 'острое', 'брокколи', 'творог', 'шпинат', 'бобовые', 'капуста'];
+export const ALLERGY_TAGS = ['орехи', 'молочное', 'глютен', 'яйца', 'мёд', 'рыба', 'цитрус'];
