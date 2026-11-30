@@ -1,0 +1,478 @@
+{
+  "oat-banana": {
+    "path": "/dishes/oat-banana.jpg",
+    "author": "Bajinra",
+    "license": "CC0",
+    "source": "File:Fruit and Honey French Oatmeal 2.jpg",
+    "pick": "File:Fruit and Honey French Oatmeal 2.jpg"
+  },
+  "syrniki": {
+    "path": "/dishes/syrniki.jpg",
+    "author": "Kunetskiy",
+    "license": "CC BY-SA 3.0",
+    "source": "File:RusSyrnikiKissel.JPG",
+    "pick": "File:RusSyrnikiKissel.JPG"
+  },
+  "omelet": {
+    "path": "/dishes/omelet.jpg",
+    "author": "Wikipedia lead image",
+    "license": "see file page",
+    "source": "ru:Омлет",
+    "pick": "wiki:ru:Омлет"
+  },
+  "buck-milk": {
+    "path": "/dishes/buck-milk.jpg",
+    "author": "Petar Milošević",
+    "license": "CC BY-SA 3.0",
+    "source": "File:Гречневая каша с молоком.jpg",
+    "pick": "File:Гречневая каша с молоком.jpg"
+  },
+  "egg-toast": {
+    "path": "/dishes/egg-toast.jpg",
+    "author": "Acabashi",
+    "license": "CC BY-SA 4.0",
+    "source": "File:Egg on toast Cafe Liya Ranelagh Gardens Fulham London England.jpg",
+    "pick": "File:Egg on toast Cafe Liya Ranelagh Gardens Fulham London England.jpg"
+  },
+  "buck-chicken": {
+    "path": "/dishes/buck-chicken.jpg",
+    "author": "Messir",
+    "license": "CC BY-SA 4.0",
+    "source": "File:Греч-каш.jpg",
+    "pick": "File:Греч-каш.jpg"
+  },
+  "pasta-turkey": {
+    "path": "/dishes/pasta-turkey.jpg",
+    "author": "diettogo1",
+    "license": "CC BY-SA 2.0",
+    "source": "https://www.flickr.com/photos/92766653@N07/8547583812",
+    "pick": "ov:f9286ee3-ad3a-4f48-be93-46eca0922695"
+  },
+  "cod-potato": {
+    "path": "/dishes/cod-potato.jpg",
+    "author": "Gerda Arendt",
+    "license": "CC BY-SA 4.0",
+    "source": "File:Cod dish, Porto Moniz, Madeira.jpg",
+    "pick": "File:Cod dish, Porto Moniz, Madeira.jpg"
+  },
+  "salmon-broccoli": {
+    "path": "/dishes/salmon-broccoli.jpg",
+    "author": "Famartin",
+    "license": "CC BY-SA 4.0",
+    "source": "File:2020-02-21 20 20 10 A serving of salmon, mashed potatoes and broccoli at the Olive Garden in Fair Lakes, Fairfax County, Virginia.jpg",
+    "pick": "File:2020-02-21 20 20 10 A serving of salmon, mashed potatoes and broccoli at the Olive Garden in Fair Lakes, Fairfax County, Virginia.jpg"
+  },
+  "beef-stew": {
+    "path": "/dishes/beef-stew.jpg",
+    "author": "Muesse",
+    "license": "CC BY-SA 4.0",
+    "source": "File:Pot-au-feu SAM 2724.JPG",
+    "pick": "File:Pot-au-feu SAM 2724.JPG"
+  },
+  "mush-buck": {
+    "path": "/dishes/mush-buck.jpg",
+    "author": "nvarchar",
+    "license": "CC BY-SA 2.0",
+    "source": "https://www.flickr.com/photos/104166365@N06/11890942515",
+    "pick": "ov:92148866-690f-426c-bbb6-d5066093d456"
+  },
+  "fit-bowl": {
+    "path": "/dishes/fit-bowl.jpg",
+    "author": "Wikipedia lead image",
+    "license": "see file page",
+    "source": "en:Buddha bowl",
+    "pick": "wiki:en:Buddha bowl"
+  },
+  "baked-apple": {
+    "path": "/dishes/baked-apple.jpg",
+    "author": "Bearas",
+    "license": "CC BY 3.0",
+    "source": "File:Stuffed Apple.jpg",
+    "pick": "File:Stuffed Apple.jpg"
+  },
+  "banana-smoothie": {
+    "path": "/dishes/banana-smoothie.jpg",
+    "author": "Amit154",
+    "license": "CC BY-SA 4.0",
+    "source": "File:Banana smoothie.jpg",
+    "pick": "File:Banana smoothie.jpg"
+  },
+  "cheese-cucumber": {
+    "path": "/dishes/cheese-cucumber.jpg",
+    "author": "Flygklubben",
+    "license": "CC BY-SA 4.0",
+    "source": "File:Sandwich with cucumber and cheese.jpg",
+    "pick": "File:Sandwich with cucumber and cheese.jpg"
+  },
+  "oven-omelet": {
+    "path": "/dishes/oven-omelet.jpg",
+    "author": "cogdogblog",
+    "license": "CC BY 2.0",
+    "source": "File:2014-365-67 Special Omelette Randall House (13005188685).jpg",
+    "pick": "File:2014-365-67 Special Omelette Randall House (13005188685).jpg"
+  },
+  "bliny": {
+    "path": "/dishes/bliny.jpg",
+    "author": "Tess Mattew",
+    "license": "CC BY-SA 4.0",
+    "source": "File:Belarusian Cuisine Bliny 2021.02.07.jpg",
+    "pick": "File:Belarusian Cuisine Bliny 2021.02.07.jpg"
+  },
+  "lazy-vareniki": {
+    "path": "/dishes/lazy-vareniki.jpg",
+    "author": "Maksym Kozlenko",
+    "license": "CC BY-SA 4.0",
+    "source": "File:2019-07-06 Pierogi ruskie.jpg",
+    "pick": "File:2019-07-06 Pierogi ruskie.jpg"
+  },
+  "grenki": {
+    "path": "/dishes/grenki.jpg",
+    "author": "Ocdp",
+    "license": "CC0",
+    "source": "File:French toast 001.jpg",
+    "pick": "File:French toast 001.jpg"
+  },
+  "oat-pancake": {
+    "path": "/dishes/oat-pancake.jpg",
+    "author": "Rathfelder",
+    "license": "CC0",
+    "source": "File:Staffordshire oatcakes.jpg",
+    "pick": "File:Staffordshire oatcakes.jpg"
+  },
+  "corn-pumpkin": {
+    "path": "/dishes/corn-pumpkin.jpg",
+    "author": "Wikipedia lead image",
+    "license": "see file page",
+    "source": "en:Cornmeal mush",
+    "pick": "wiki:en:Cornmeal mush"
+  },
+  "shchi": {
+    "path": "/dishes/shchi.jpg",
+    "author": "Victoria Vasilieva",
+    "license": "CC BY-SA 2.0",
+    "source": "File:Shchi.jpg",
+    "pick": "File:Shchi.jpg"
+  },
+  "rassolnik": {
+    "path": "/dishes/rassolnik.jpg",
+    "author": "A.Savin",
+    "license": "CC BY-SA 3.0",
+    "source": "File:Rassolnik.jpg",
+    "pick": "File:Rassolnik.jpg"
+  },
+  "pea-soup": {
+    "path": "/dishes/pea-soup.jpg",
+    "author": "Yonkeltron at en.wikipedia",
+    "license": "CC BY 3.0",
+    "source": "File:Pea-soup-with-tortilla.jpg",
+    "pick": "File:Pea-soup-with-tortilla.jpg"
+  },
+  "mushroom-barley-soup": {
+    "path": "/dishes/mushroom-barley-soup.jpg",
+    "author": "Wikipedia lead image",
+    "license": "see file page",
+    "source": "ru:Грибной суп",
+    "pick": "wiki:ru:Грибной суп"
+  },
+  "plov-chicken": {
+    "path": "/dishes/plov-chicken.jpg",
+    "author": "MirfayzbekAbdullayev",
+    "license": "CC0",
+    "source": "File:Azerbaijan plow.jpg",
+    "pick": "File:Azerbaijan plow.jpg"
+  },
+  "lazy-golubtsy": {
+    "path": "/dishes/lazy-golubtsy.jpg",
+    "author": "Silar",
+    "license": "CC BY-SA 4.0",
+    "source": "File:02023 1140 Kohlrouladen mit der geriebenen Kartoffel.jpg",
+    "pick": "File:02023 1140 Kohlrouladen mit der geriebenen Kartoffel.jpg"
+  },
+  "grechka-kupecheski": {
+    "path": "/dishes/grechka-kupecheski.jpg",
+    "author": "at8eqeq3",
+    "license": "CC BY 2.0",
+    "source": "https://www.flickr.com/photos/7853140@N07/9325780495",
+    "pick": "ov:7452c85b-cfe1-46de-a8cf-a5683a9d24c4"
+  },
+  "azu": {
+    "path": "/dishes/azu.jpg",
+    "author": "Wikipedia lead image",
+    "license": "see file page",
+    "source": "ru:Азу",
+    "pick": "wiki:ru:Азу"
+  },
+  "chicken-cutlets": {
+    "path": "/dishes/chicken-cutlets.jpg",
+    "author": "nayeli @ nyam.ru",
+    "license": "CC BY 3.0",
+    "source": "File:Chicken cutlets.jpg",
+    "pick": "File:Chicken cutlets.jpg"
+  },
+  "tefteli": {
+    "path": "/dishes/tefteli.jpg",
+    "author": "Horacio Cambeiro",
+    "license": "CC BY-SA 4.0",
+    "source": "File:Albóndigas con puré de papas y salsa.jpg",
+    "pick": "File:Albóndigas con puré de papas y salsa.jpg"
+  },
+  "golubtsy": {
+    "path": "/dishes/golubtsy.jpg",
+    "author": "Marsilar",
+    "license": "CC BY-SA 4.0",
+    "source": "File:020251214 0008 cabbage rolls.jpg",
+    "pick": "File:020251214 0008 cabbage rolls.jpg"
+  },
+  "potato-casserole": {
+    "path": "/dishes/potato-casserole.jpg",
+    "author": "Wikipedia lead image",
+    "license": "see file page",
+    "source": "en:Shepherd's pie",
+    "pick": "wiki:en:Shepherd's pie"
+  },
+  "braised-cabbage": {
+    "path": "/dishes/braised-cabbage.jpg",
+    "author": "Nillerdk",
+    "license": "CC BY 3.0",
+    "source": "File:Brunkål.jpg",
+    "pick": "File:Brunkål.jpg"
+  },
+  "veg-ragu": {
+    "path": "/dishes/veg-ragu.jpg",
+    "author": "André Loconte",
+    "license": "CC BY-SA 4.0",
+    "source": "File:20170329 ratatouille-fin-cuisson.jpg",
+    "pick": "File:20170329 ratatouille-fin-cuisson.jpg"
+  },
+  "pollock-marinade": {
+    "path": "/dishes/pollock-marinade.jpg",
+    "author": "Wikipedia lead image",
+    "license": "see file page",
+    "source": "en:Escabeche",
+    "pick": "wiki:en:Escabeche"
+  },
+  "baked-chicken-veg": {
+    "path": "/dishes/baked-chicken-veg.jpg",
+    "author": "Daderot",
+    "license": "CC0",
+    "source": "File:Butterfly chicken with roasted vegetables - Massachusetts.jpg",
+    "pick": "File:Butterfly chicken with roasted vegetables - Massachusetts.jpg"
+  },
+  "couscous-chickpea": {
+    "path": "/dishes/couscous-chickpea.jpg",
+    "author": "avlxyz",
+    "license": "CC BY-SA 2.0",
+    "source": "https://www.flickr.com/photos/10559879@N00/1222352178",
+    "pick": "ov:7bc5dc34-2638-4e17-9152-6584544b137e"
+  },
+  "homemade-shawarma": {
+    "path": "/dishes/homemade-shawarma.jpg",
+    "author": "Andy Li",
+    "license": "CC0",
+    "source": "File:Handmade Chicken Shawarma Wrap - Lavash.jpg",
+    "pick": "File:Handmade Chicken Shawarma Wrap - Lavash.jpg"
+  },
+  "stuffed-zucchini": {
+    "path": "/dishes/stuffed-zucchini.jpg",
+    "author": "The Boreka Diary",
+    "license": "CC BY-SA 2.0",
+    "source": "File:Stuffed Zucchini 1 2010.jpg",
+    "pick": "File:Stuffed Zucchini 1 2010.jpg"
+  },
+  "kefir-smoothie": {
+    "path": "/dishes/kefir-smoothie.jpg",
+    "author": "Wikipedia lead image",
+    "license": "see file page",
+    "source": "en:Smoothie",
+    "pick": "wiki:en:Smoothie"
+  },
+  "carrot-hummus": {
+    "path": "/dishes/carrot-hummus.jpg",
+    "author": "israel zeller ישראל זלר",
+    "license": "CC BY 2.5",
+    "source": "File:95872 jaffa dish of hummus PikiWiki Israel.jpg",
+    "pick": "File:95872 jaffa dish of hummus PikiWiki Israel.jpg"
+  },
+  "apple-chips": {
+    "path": "/dishes/apple-chips.jpg",
+    "author": "Fumikas Sagisavas",
+    "license": "CC0",
+    "source": "File:Dried apple slices.jpg",
+    "pick": "File:Dried apple slices.jpg"
+  },
+  "banana-icecream": {
+    "path": "/dishes/banana-icecream.jpg",
+    "author": "Lablascovegmenu from London",
+    "license": "CC BY 2.0",
+    "source": "File:Homemade raw vegan banana ice cream (7440234274).jpg",
+    "pick": "File:Homemade raw vegan banana ice cream (7440234274).jpg"
+  },
+  "baked-pumpkin": {
+    "path": "/dishes/baked-pumpkin.jpg",
+    "author": "Sentimentalna",
+    "license": "CC BY-SA 4.0",
+    "source": "File:Печена тиква печарка.jpg",
+    "pick": "File:Печена тиква печарка.jpg"
+  },
+  "chicken-soup": {
+    "path": "/dishes/chicken-soup.jpg",
+    "author": "Wikipedia lead image",
+    "license": "see file page",
+    "source": "en:Chicken noodle soup",
+    "pick": "wiki:en:Chicken noodle soup"
+  },
+  "lentil-soup": {
+    "path": "/dishes/lentil-soup.jpg",
+    "author": "Wikipedia lead image",
+    "license": "see file page",
+    "source": "en:Lentil soup",
+    "pick": "wiki:en:Lentil soup"
+  },
+  "turkey-zucchini": {
+    "path": "/dishes/turkey-zucchini.jpg",
+    "author": "E4024",
+    "license": "CC BY-SA 4.0",
+    "source": "File:Etli türlü.jpg",
+    "pick": "File:Etli türlü.jpg"
+  },
+  "curry-chickpea": {
+    "path": "/dishes/curry-chickpea.jpg",
+    "author": "Alpha from Melbourne, Australia",
+    "license": "CC BY-SA 2.0",
+    "source": "File:Butter Chicken, Lamb Korma, Chickpea Curry - Little India AUD10.20 2 meat, 1 veg (4570354815).jpg",
+    "pick": "File:Butter Chicken, Lamb Korma, Chickpea Curry - Little India AUD10.20 2 meat, 1 veg (4570354815).jpg"
+  },
+  "yogurt-berries": {
+    "path": "/dishes/yogurt-berries.jpg",
+    "author": "Wikipedia lead image",
+    "license": "see file page",
+    "source": "en:Parfait",
+    "pick": "wiki:en:Parfait"
+  },
+  "kefir-oladyi": {
+    "path": "/dishes/kefir-oladyi.jpg",
+    "author": "Wikipedia lead image",
+    "license": "see file page",
+    "source": "ru:Оладьи",
+    "pick": "wiki:ru:Оладьи"
+  },
+  "borscht": {
+    "path": "/dishes/borscht.jpg",
+    "author": "Maksym Kozlenko",
+    "license": "CC BY-SA 4.0",
+    "source": "File:2023-01-02 Borscht.jpg",
+    "pick": "File:2023-01-02 Borscht.jpg"
+  },
+  "pumpkin-cream": {
+    "path": "/dishes/pumpkin-cream.jpg",
+    "author": "Wikipedia lead image",
+    "license": "see file page",
+    "source": "ru:Тыквенный суп",
+    "pick": "wiki:ru:Тыквенный суп"
+  },
+  "ukha": {
+    "path": "/dishes/ukha.jpg",
+    "author": "JIP",
+    "license": "CC BY-SA 4.0",
+    "source": "File:Finnish salmon soup.jpg",
+    "pick": "File:Finnish salmon soup.jpg"
+  },
+  "befstroganov": {
+    "path": "/dishes/befstroganov.jpg",
+    "author": "Wikipedia lead image",
+    "license": "see file page",
+    "source": "ru:Бефстроганов",
+    "pick": "wiki:ru:Бефстроганов"
+  },
+  "fish-cakes": {
+    "path": "/dishes/fish-cakes.jpg",
+    "author": "Wikipedia lead image",
+    "license": "see file page",
+    "source": "en:Fish cake",
+    "pick": "wiki:en:Fish cake"
+  },
+  "meatball-soup": {
+    "path": "/dishes/meatball-soup.jpg",
+    "author": "jeffreyw",
+    "license": "CC BY 2.0",
+    "source": "https://www.flickr.com/photos/7927684@N03/6170168515",
+    "pick": "ov:da8f015d-b53e-4b55-9937-fbee1f216168"
+  },
+  "stuffed-peppers": {
+    "path": "/dishes/stuffed-peppers.jpg",
+    "author": "Alice Wiegand",
+    "license": "CC BY-SA 4.0",
+    "source": "File:Gefüllte Paprika Nahansicht 2026.jpg",
+    "pick": "File:Gefüllte Paprika Nahansicht 2026.jpg"
+  },
+  "baked-mackerel": {
+    "path": "/dishes/baked-mackerel.jpg",
+    "author": "E4024",
+    "license": "CC BY-SA 4.0",
+    "source": "File:Uskumru (grilled).jpg",
+    "pick": "File:Uskumru (grilled).jpg"
+  },
+  "turkey-bulgur": {
+    "path": "/dishes/turkey-bulgur.jpg",
+    "author": "heymrleej",
+    "license": "CC BY-SA 2.0",
+    "source": "https://www.flickr.com/photos/18362614@N00/18406578392",
+    "pick": "ov:e93a190e-8f4f-4d34-b9c7-562bb7593c5d"
+  },
+  "veg-sticks": {
+    "path": "/dishes/veg-sticks.jpg",
+    "author": "Marianne Casamance",
+    "license": "CC BY-SA 3.0",
+    "source": "File:Assiette de crudité.jpg",
+    "pick": "File:Assiette de crudité.jpg"
+  },
+  "fruit-salad": {
+    "path": "/dishes/fruit-salad.jpg",
+    "author": "Wikipedia lead image",
+    "license": "see file page",
+    "source": "ru:Фруктовый салат",
+    "pick": "wiki:ru:Фруктовый салат"
+  },
+  "cottage-zapekanka": {
+    "path": "/dishes/cottage-zapekanka.jpg",
+    "author": "Mr Thinktank",
+    "license": "CC BY 2.0",
+    "source": "https://www.flickr.com/photos/34621580@N00/48288594142",
+    "pick": "ov:0b0ddaed-1dbb-4b48-bf85-677a26b53a8b"
+  },
+  "rice-milk": {
+    "path": "/dishes/rice-milk.jpg",
+    "author": "Wikipedia lead image",
+    "license": "see file page",
+    "source": "ru:Рисовая каша",
+    "pick": "wiki:ru:Рисовая каша"
+  },
+  "semolina": {
+    "path": "/dishes/semolina.jpg",
+    "author": "Wikipedia lead image",
+    "license": "see file page",
+    "source": "ru:Манная каша",
+    "pick": "wiki:ru:Манная каша"
+  },
+  "pasta-bolognese": {
+    "path": "/dishes/pasta-bolognese.jpg",
+    "author": "Wikipedia lead image",
+    "license": "see file page",
+    "source": "en:Bolognese sauce",
+    "pick": "wiki:en:Bolognese sauce"
+  },
+  "barley-mushrooms": {
+    "path": "/dishes/barley-mushrooms.jpg",
+    "author": "Lablascovegmenu",
+    "license": "CC BY 2.0",
+    "source": "https://www.flickr.com/photos/35022955@N06/8050816259",
+    "pick": "ov:9c9cbaa1-dc24-4273-87c0-8e5977928edc"
+  },
+  "cottage-berries": {
+    "path": "/dishes/cottage-berries.jpg",
+    "author": "jules (Jules Clancy)",
+    "license": "CC BY 2.0",
+    "source": "File:10. cottage cheese with blackberries & cashews (6902905454).jpg",
+    "pick": "File:10. cottage cheese with blackberries & cashews (6902905454).jpg"
+  }
+}

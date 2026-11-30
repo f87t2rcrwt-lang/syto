@@ -1,0 +1,70 @@
+# Фото блюд — Wikimedia Commons и Openverse
+
+- oat-banana.jpg — File:Fruit and Honey French Oatmeal 2.jpg · Bajinra · CC0
+- syrniki.jpg — File:RusSyrnikiKissel.JPG · Kunetskiy · CC BY-SA 3.0
+- omelet.jpg — ru:Омлет · Wikipedia lead image · see file page
+- buck-milk.jpg — File:Гречневая каша с молоком.jpg · Petar Milošević · CC BY-SA 3.0
+- egg-toast.jpg — File:Egg on toast Cafe Liya Ranelagh Gardens Fulham London England.jpg · Acabashi · CC BY-SA 4.0
+- buck-chicken.jpg — File:Греч-каш.jpg · Messir · CC BY-SA 4.0
+- pasta-turkey.jpg — https://www.flickr.com/photos/92766653@N07/8547583812 · diettogo1 · CC BY-SA 2.0
+- cod-potato.jpg — File:Cod dish, Porto Moniz, Madeira.jpg · Gerda Arendt · CC BY-SA 4.0
+- salmon-broccoli.jpg — File:2020-02-21 20 20 10 A serving of salmon, mashed potatoes and broccoli at the Olive Garden in Fair Lakes, Fairfax County, Virginia.jpg · Famartin · CC BY-SA 4.0
+- beef-stew.jpg — File:Pot-au-feu SAM 2724.JPG · Muesse · CC BY-SA 4.0
+- mush-buck.jpg — https://www.flickr.com/photos/104166365@N06/11890942515 · nvarchar · CC BY-SA 2.0
+- fit-bowl.jpg — en:Buddha bowl · Wikipedia lead image · see file page
+- baked-apple.jpg — File:Stuffed Apple.jpg · Bearas · CC BY 3.0
+- banana-smoothie.jpg — File:Banana smoothie.jpg · Amit154 · CC BY-SA 4.0
+- cheese-cucumber.jpg — File:Sandwich with cucumber and cheese.jpg · Flygklubben · CC BY-SA 4.0
+- oven-omelet.jpg — File:2014-365-67 Special Omelette Randall House (13005188685).jpg · cogdogblog · CC BY 2.0
+- bliny.jpg — File:Belarusian Cuisine Bliny 2021.02.07.jpg · Tess Mattew · CC BY-SA 4.0
+- lazy-vareniki.jpg — File:2019-07-06 Pierogi ruskie.jpg · Maksym Kozlenko · CC BY-SA 4.0
+- grenki.jpg — File:French toast 001.jpg · Ocdp · CC0
+- oat-pancake.jpg — File:Staffordshire oatcakes.jpg · Rathfelder · CC0
+- corn-pumpkin.jpg — en:Cornmeal mush · Wikipedia lead image · see file page
+- shchi.jpg — File:Shchi.jpg · Victoria Vasilieva · CC BY-SA 2.0
+- rassolnik.jpg — File:Rassolnik.jpg · A.Savin · CC BY-SA 3.0
+- pea-soup.jpg — File:Pea-soup-with-tortilla.jpg · Yonkeltron at en.wikipedia · CC BY 3.0
+- mushroom-barley-soup.jpg — ru:Грибной суп · Wikipedia lead image · see file page
+- plov-chicken.jpg — File:Azerbaijan plow.jpg · MirfayzbekAbdullayev · CC0
+- lazy-golubtsy.jpg — File:02023 1140 Kohlrouladen mit der geriebenen Kartoffel.jpg · Silar · CC BY-SA 4.0
+- grechka-kupecheski.jpg — https://www.flickr.com/photos/7853140@N07/9325780495 · at8eqeq3 · CC BY 2.0
+- azu.jpg — ru:Азу · Wikipedia lead image · see file page
+- chicken-cutlets.jpg — File:Chicken cutlets.jpg · nayeli @ nyam.ru · CC BY 3.0
+- tefteli.jpg — File:Albóndigas con puré de papas y salsa.jpg · Horacio Cambeiro · CC BY-SA 4.0
+- golubtsy.jpg — File:020251214 0008 cabbage rolls.jpg · Marsilar · CC BY-SA 4.0
+- potato-casserole.jpg — en:Shepherd's pie · Wikipedia lead image · see file page
+- braised-cabbage.jpg — File:Brunkål.jpg · Nillerdk · CC BY 3.0
+- veg-ragu.jpg — File:20170329 ratatouille-fin-cuisson.jpg · André Loconte · CC BY-SA 4.0
+- pollock-marinade.jpg — en:Escabeche · Wikipedia lead image · see file page
+- baked-chicken-veg.jpg — File:Butterfly chicken with roasted vegetables - Massachusetts.jpg · Daderot · CC0
+- couscous-chickpea.jpg — https://www.flickr.com/photos/10559879@N00/1222352178 · avlxyz · CC BY-SA 2.0
+- homemade-shawarma.jpg — File:Handmade Chicken Shawarma Wrap - Lavash.jpg · Andy Li · CC0
+- stuffed-zucchini.jpg — File:Stuffed Zucchini 1 2010.jpg · The Boreka Diary · CC BY-SA 2.0
+- kefir-smoothie.jpg — en:Smoothie · Wikipedia lead image · see file page
+- carrot-hummus.jpg — File:95872 jaffa dish of hummus PikiWiki Israel.jpg · israel zeller ישראל זלר · CC BY 2.5
+- apple-chips.jpg — File:Dried apple slices.jpg · Fumikas Sagisavas · CC0
+- banana-icecream.jpg — File:Homemade raw vegan banana ice cream (7440234274).jpg · Lablascovegmenu from London · CC BY 2.0
+- baked-pumpkin.jpg — File:Печена тиква печарка.jpg · Sentimentalna · CC BY-SA 4.0
+- chicken-soup.jpg — en:Chicken noodle soup · Wikipedia lead image · see file page
+- lentil-soup.jpg — en:Lentil soup · Wikipedia lead image · see file page
+- turkey-zucchini.jpg — File:Etli türlü.jpg · E4024 · CC BY-SA 4.0
+- curry-chickpea.jpg — File:Butter Chicken, Lamb Korma, Chickpea Curry - Little India AUD10.20 2 meat, 1 veg (4570354815).jpg · Alpha from Melbourne, Australia · CC BY-SA 2.0
+- yogurt-berries.jpg — en:Parfait · Wikipedia lead image · see file page
+- kefir-oladyi.jpg — ru:Оладьи · Wikipedia lead image · see file page
+- borscht.jpg — File:2023-01-02 Borscht.jpg · Maksym Kozlenko · CC BY-SA 4.0
+- pumpkin-cream.jpg — ru:Тыквенный суп · Wikipedia lead image · see file page
+- ukha.jpg — File:Finnish salmon soup.jpg · JIP · CC BY-SA 4.0
+- befstroganov.jpg — ru:Бефстроганов · Wikipedia lead image · see file page
+- fish-cakes.jpg — en:Fish cake · Wikipedia lead image · see file page
+- meatball-soup.jpg — https://www.flickr.com/photos/7927684@N03/6170168515 · jeffreyw · CC BY 2.0
+- stuffed-peppers.jpg — File:Gefüllte Paprika Nahansicht 2026.jpg · Alice Wiegand · CC BY-SA 4.0
+- baked-mackerel.jpg — File:Uskumru (grilled).jpg · E4024 · CC BY-SA 4.0
+- turkey-bulgur.jpg — https://www.flickr.com/photos/18362614@N00/18406578392 · heymrleej · CC BY-SA 2.0
+- veg-sticks.jpg — File:Assiette de crudité.jpg · Marianne Casamance · CC BY-SA 3.0
+- fruit-salad.jpg — ru:Фруктовый салат · Wikipedia lead image · see file page
+- cottage-zapekanka.jpg — https://www.flickr.com/photos/34621580@N00/48288594142 · Mr Thinktank · CC BY 2.0
+- rice-milk.jpg — ru:Рисовая каша · Wikipedia lead image · see file page
+- semolina.jpg — ru:Манная каша · Wikipedia lead image · see file page
+- pasta-bolognese.jpg — en:Bolognese sauce · Wikipedia lead image · see file page
+- barley-mushrooms.jpg — https://www.flickr.com/photos/35022955@N06/8050816259 · Lablascovegmenu · CC BY 2.0
+- cottage-berries.jpg — File:10. cottage cheese with blackberries & cashews (6902905454).jpg · jules (Jules Clancy) · CC BY 2.0
