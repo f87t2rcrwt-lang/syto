@@ -30,3 +30,11 @@ model Post {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
+
+/// Семья для синхронизации между устройствами: код SYTO-XXXX -> снапшот состояния
+model Family {
+  code      String   @id // "SYTO-1234"
+  snapshot  String // сериализованный JSON состояния приложения
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

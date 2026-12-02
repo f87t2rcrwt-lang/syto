@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Sheet, Chip, MacroBar, useToast } from '../components/ui';
 import DishVisual from '../components/DishVisual';
 import ProdGlyph from '../components/ProdGlyph';
 import Tilt from '../components/Tilt';
 import StepScene, { sceneFor } from '../components/StepScene';
 import StepTimer, { parseDuration } from '../components/StepTimer';
+import CookMode from '../components/CookMode';
 import { kcalFor, colorFor } from '../lib/dishArt';
 import { useStore } from '../state/store';
 import { RECIPES, recipeById } from '../data/recipes';
@@ -12,7 +13,11 @@ import {
   PRODUCTS, ALLERGEN_CATALOG, ALLERGEN_SOURCE_LABELS,
   DEMO_ALLERGEN_SOURCE, DEMO_ALLERGEN_CHECKED_AT,
 } from '../data/products';
-import { memberKcal, recipeToCart, recipeSafeForFamily, recipeAllergenStatus, SLOT_LABEL, SLOT_SHARE, blockedFor, softHitFor } from '../lib/nutrition';
+import {
+  memberKcal, recipeToCart, recipeSafeForFamily, recipeAllergenStatus, SLOT_LABEL, SLOT_SHARE,
+  blockedFor, softHitFor, buildWeek, cookDeduction,
+} from '../lib/nutrition';
+import { resizeImageFile } from '../lib/photoResize';
 import type { MealSlot, Recipe } from '../lib/types';
 
 const FILTERS = ['все', 'фитнес', 'детское', 'быстро', 'вегетарианское'];
@@ -150,10 +155,49 @@ export function AllergenSummary({ recipe }: { recipe: Recipe }) {
 export function RecipeSheet({ recipeId, onClose }: { recipeId: string | null; onClose: () => void }) {
   const { state, dispatch } = useStore();
   const toast = useToast();
+  const [cookOpen, setCookOpen] = useState(false);
+  const photoRef = useRef<HTMLInputElement>(null);
+
+  // Хуки до раннего возврата (правила React): неделя нужна для списания «приготовили»
+  const week = useMemo(
+    () => buildWeek(state.members, state.weekSeed, state.swaps, state.planMode),
+    [state.members, state.weekSeed, state.swaps, state.planMode],
+  );
+
   if (!recipeId) return null;
   const r = recipeById(recipeId);
   const done = state.doneSteps[r.id] ?? [];
   const progress = done.length / r.steps.length;
+  const familyPhoto = state.familyDishPhotos[r.id];
+
+  const onFamilyPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    if (f.size > 8 * 1024 * 1024) { toast('Фото до 8 МБ — сожмите его'); return; }
+    try {
+      const small = await resizeImageFile(f);
+      dispatch({ type: 'dishphoto-set', recipeId: r.id, photo: small });
+      toast('Наше фото сохранено 📸');
+    } catch {
+      toast('Не удалось обработать фото');
+    }
+    if (photoRef.current) photoRef.current.value = '';
+  };
+
+  const handleCooked = () => {
+    const dayIndex = (new Date().getDay() + 6) % 7;
+    let items = cookDeduction(r.id, week, dayIndex, r.slot);
+    let fallback = false;
+    if (items.length === 0) {
+      // Блюдо не запланировано на сегодня — списываем одну базовую порцию рецепта
+      items = r.ingredients.map((i) => ({ productId: i.productId, grams: Math.ceil(i.grams / 50) * 50 }));
+      fallback = true;
+    }
+    dispatch({ type: 'cart-cooked', items });
+    toast(fallback
+      ? 'Списана базовая порция — продукты вычтены из корзины 🧾'
+      : 'Приготовили! Продукты вычтены из корзины ✓');
+  };
 
   const portions = state.members.map((m) => {
     const grams = Math.round(((memberKcal(m) * SLOT_SHARE[r.slot]) / r.kcal100) * 100);
@@ -179,7 +223,26 @@ export function RecipeSheet({ recipeId, onClose }: { recipeId: string | null; on
   return (
     <Sheet open onClose={onClose} tall>
       <div className="recipe-detail">
+        {familyPhoto ? (
+          <div className="family-photo">
+            <img src={familyPhoto} alt={`Наше фото: ${r.title}`} />
+            <span className="family-photo-tag">📸 наше фото</span>
+          </div>
+        ) : null}
         <DishVisual recipe={r} grams={gramsByProduct} progress={progress} interactive size={260} />
+        <div className="family-photo-actions">
+          <input ref={photoRef} type="file" accept="image/*" onChange={onFamilyPhoto} hidden />
+          <button className="btn btn-ghost btn-sm" onClick={() => photoRef.current?.click()}>
+            {familyPhoto ? '📷 Заменить наше фото' : '📸 Добавить наше фото'}
+          </button>
+          {familyPhoto && (
+            <button
+              className="btn btn-ghost btn-sm"
+              onClick={() => { dispatch({ type: 'dishphoto-remove', recipeId: r.id }); toast('Фото удалено'); }}
+            >Удалить</button>
+          )}
+        </div>
+        <p className="hint">Фото хранится только у вас (и в облачной синхронизации семьи) — покажите, как получилось!</p>
         <div className="recipe-hero">
           <div>
             <h3>{r.title}</h3>
@@ -273,10 +336,19 @@ export function RecipeSheet({ recipeId, onClose }: { recipeId: string | null; on
           ))}
         </ol>
         {progress === 1 && <div className="done-banner">Готово! Приятного аппетита 🎉</div>}
+        <button className="btn btn-green btn-block" onClick={() => setCookOpen(true)}>
+          👨‍🍳 Режим готовки · крупный шрифт и таймер
+        </button>
+        <button className="btn btn-ghost btn-block" onClick={handleCooked}>
+          🍽 Приготовили — вычесть продукты из корзины
+        </button>
         <button className="btn btn-dark btn-block" onClick={addCart}>
           🧺 Добавить всё в корзину
         </button>
       </div>
+      {cookOpen && (
+        <CookMode recipe={r} onClose={() => setCookOpen(false)} onCooked={handleCooked} />
+      )}
     </Sheet>
   );
 }

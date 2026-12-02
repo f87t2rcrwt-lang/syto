@@ -255,6 +255,19 @@ export interface Invite {
   status: 'pending' | 'joined';
 }
 
+/**
+ * Любимая неделя: сохранённый seed + замены + режим плана.
+ * «Нравилась неделя → сохранить как любимую» и повторить её позже.
+ */
+export interface FavWeek {
+  id: string;
+  name: string;
+  seed: number;
+  swaps: Record<string, string>;
+  planMode: PlanMode;
+  savedAt: string;
+}
+
 export interface AppState {
   onboarded: boolean;
   role: Role;
@@ -270,6 +283,19 @@ export interface AppState {
    */
   swaps: Record<string, string>;
   cart: CartItem[];
+  /**
+   * «Есть дома»: productId продуктов, которые уже есть — они остаются в списке
+   * корзины (чек-лист остатков), но исключаются из итогов и из заказа.
+   */
+  pantry: string[];
+  /** Любимые недели для повторного использования. */
+  favWeeks: FavWeek[];
+  /** Фото готовых блюд от семьи: recipeId -> data URL («наше фото»). */
+  familyDishPhotos: Record<string, string>;
+  /** Код семьи (SYTO-XXXX) для синхронизации между устройствами. */
+  familyCode?: string;
+  /** Время последней успешной синхронизации с облаком (ISO). */
+  cloudSyncedAt?: string;
   storeId: string;
   balance: number;
   points: number;

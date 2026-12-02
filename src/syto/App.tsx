@@ -4,6 +4,8 @@ import { StoreProvider, useStore } from './state/store';
 import { ToastProvider, useToast } from './components/ui';
 import Shader from './components/Shader';
 import { DISH_PHOTOS } from './data/dishPhotos';
+import { pullFamily } from './lib/familySync';
+import { activeCartItems } from './lib/nutrition';
 import Today from './screens/Today';
 import Week from './screens/Week';
 import Recipes from './screens/Recipes';
@@ -23,8 +25,25 @@ function Welcome() {
   const toast = useToast();
   const [slide, setSlide] = useState(0);
   const [code, setCode] = useState('');
-  const start = () => {
-    const valid = /^SYTO-\d{4,}$/.test(code.trim());
+  const start = async () => {
+    const trimmed = code.trim();
+    const valid = /^SYTO-\d{4,6}$/.test(trimmed);
+    // Вход по коду семьи: если на сервере есть данные — загружаем их на это устройство
+    if (valid) {
+      try {
+        const r = await pullFamily(trimmed);
+        if (r.exists && r.snapshot) {
+          dispatch({ type: 'cloud-merge', snapshot: r.snapshot });
+          dispatch({ type: 'cloud-synced', at: new Date().toISOString() });
+          toast('Семья найдена — данные загружены ✓');
+        } else {
+          dispatch({ type: 'family-code-set', code: trimmed });
+          toast('Код закреплён за вами — синхронизируйте в кабинете');
+        }
+      } catch {
+        dispatch({ type: 'family-code-set', code: trimmed });
+      }
+    }
     dispatch({ type: 'onboard', code });
     if (valid) toast('+300 баллов за вход по приглашению 🎁');
   };
@@ -61,7 +80,7 @@ function Welcome() {
             className="welcome-code"
             value={code}
             onChange={(e) => setCode(e.target.value)}
-            placeholder="Код приглашения, например SYTO-1000 (необязательно)"
+            placeholder="Код семьи / приглашения: SYTO-1000 (необязательно)"
           />
         )}
         {slide < slides.length - 1 ? (
@@ -95,14 +114,16 @@ function Shell() {
         {tab === 'week' && <Week go={go} />}
         {tab === 'recipes' && <Recipes />}
         {tab === 'market' && <Market go={go} />}
-        {tab === 'cabinet' && <Cabinet />}
+        {tab === 'cabinet' && <Cabinet go={go} />}
       </main>
       <nav className="tabbar">
         {TABS.map((t) => (
           <button key={t.id} className={'tab' + (tab === t.id ? ' tab-on' : '')} onClick={() => go(t.id)}>
             <span className="tab-icon">
               {t.icon}
-              {t.id === 'market' && state.cart.length > 0 && <i className="tab-badge">{state.cart.length}</i>}
+              {t.id === 'market' && state.cart.length > 0 && (
+                <i className="tab-badge">{activeCartItems(state.cart, state.pantry).length || '🏠'}</i>
+              )}
             </span>
             <span className="tab-label">{t.label}</span>
           </button>

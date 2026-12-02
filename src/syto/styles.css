@@ -1252,3 +1252,147 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .allergen-details[open] summary::before { content: '▾ '; }
 .allergen-details .hint { margin-top: 6px; }
 
+
+/* ==================== РЕЖИМ ГОТОВКИ (CookMode) ==================== */
+.cookmode {
+  position: fixed; inset: 0; z-index: 200;
+  background: var(--bg);
+  display: flex; flex-direction: column;
+  padding: max(14px, env(safe-area-inset-top)) 18px max(18px, env(safe-area-inset-bottom));
+  max-width: 520px; margin: 0 auto;
+  overflow-y: auto;
+}
+.cookmode-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.cookmode-title { font-weight: 900; font-size: 15px; display: inline-flex; gap: 6px; align-items: center; }
+.cookmode-close {
+  width: 44px; height: 44px; border-radius: 14px; border: 1px solid var(--line);
+  background: var(--card); font-size: 16px;
+}
+.cookmode-progress { display: flex; gap: 5px; margin-top: 14px; }
+.cookmode-progress i { flex: 1; height: 5px; border-radius: 3px; background: rgba(28,27,24,.08); }
+.cookmode-progress i.on { background: var(--green); }
+.cookmode-stepnum {
+  margin-top: 22px; font-size: 13px; font-weight: 900; color: var(--muted);
+  letter-spacing: .06em; text-transform: uppercase;
+}
+.cookmode-text {
+  font-size: 27px; line-height: 1.32; font-weight: 700; margin: 10px 0 18px;
+}
+.cookmode-timer {
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  background: var(--card); border: 1.5px solid var(--line); border-radius: var(--r-md);
+  padding: 14px 16px;
+}
+.cookmode-timer b { font-size: 44px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.cookmode-timer.run b { color: var(--green); }
+.cookmode-timer.done b { color: var(--peach); }
+.cookmode-timer-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.cookmode-timer-btns button {
+  border: 1px solid var(--line); background: var(--bg); border-radius: 12px;
+  padding: 10px 13px; font-weight: 800; font-size: 13px; min-height: 44px;
+}
+.cookmode-nav { display: flex; gap: 10px; margin-top: auto; padding-top: 22px; }
+.cookmode-back {
+  border: 1px solid var(--line); background: var(--card); border-radius: 16px;
+  font-weight: 800; font-size: 15px; min-height: 58px; padding: 0 18px;
+}
+.cookmode-next {
+  flex: 1; border: none; background: var(--green); color: #fff; border-radius: 16px;
+  font-weight: 900; font-size: 19px; min-height: 64px;
+}
+.cookmode-next:active { transform: scale(0.98); }
+.cookmode-final { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; flex: 1; text-align: center; }
+.cookmode-emoji { font-size: 64px; }
+.cookmode-final .cookmode-next { min-height: 60px; }
+.cookmode-final-hint { color: var(--muted); font-size: 14px; max-width: 320px; }
+
+/* ==================== НАШЕ ФОТО БЛЮДА ==================== */
+.family-photo { position: relative; margin-bottom: 10px; }
+.family-photo img {
+  width: 100%; border-radius: var(--r-md); display: block; max-height: 300px; object-fit: cover;
+}
+.family-photo-tag {
+  position: absolute; top: 10px; left: 10px;
+  background: rgba(28, 27, 24, 0.78); color: #fff; border-radius: 999px;
+  font-size: 11px; font-weight: 800; padding: 5px 10px;
+}
+.family-photo-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 2px; }
+
+/* ==================== КОРЗИНА: «ЕСТЬ ДОМА» ==================== */
+.pantry-toggle {
+  width: 42px; height: 42px; border-radius: 12px; border: 1.5px solid var(--line);
+  background: var(--bg); font-size: 17px; flex-shrink: 0;
+  display: grid; place-items: center; filter: grayscale(1); opacity: .55;
+}
+.pantry-toggle.on { filter: none; opacity: 1; background: rgba(47, 122, 77, 0.12); border-color: rgba(47, 122, 77, 0.5); }
+.cart-item-home { opacity: .68; }
+.cart-item-home .cart-info b { text-decoration: line-through; text-decoration-color: rgba(28,27,24,.4); }
+
+/* ==================== ЭКСПОРТ СПИСКА ПОКУПОК ==================== */
+.export-textarea {
+  width: 100%; border: 1.5px solid var(--line); border-radius: var(--r-sm);
+  background: var(--bg); padding: 12px; font-size: 13.5px; line-height: 1.5;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  resize: vertical; white-space: pre; color: var(--ink);
+}
+
+/* ==================== СИНХРОНИЗАЦИЯ СЕМЬИ ==================== */
+.sync-card {
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md);
+  padding: 14px 16px; display: flex; flex-direction: column; gap: 11px;
+}
+.sync-head { display: flex; align-items: center; gap: 10px; }
+.sync-head span { font-size: 26px; }
+.sync-head div { display: flex; flex-direction: column; gap: 2px; }
+.sync-head b { font-size: 14.5px; }
+.sync-head span:not(.sync-emoji) { color: var(--muted); font-size: 12.5px; }
+.sync-join { display: flex; gap: 8px; }
+.sync-join input {
+  flex: 1; border: 1.5px solid var(--line); border-radius: 14px; padding: 12px 14px;
+  font-weight: 800; letter-spacing: .04em; text-transform: uppercase; min-width: 0;
+}
+.sync-join .btn { min-width: 104px; }
+.sync-code {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  background: rgba(47, 122, 77, 0.08); border: 1.5px dashed rgba(47, 122, 77, 0.45);
+  border-radius: 14px; padding: 14px 16px;
+  font-size: 24px; font-weight: 900; letter-spacing: .08em; color: var(--green-deep);
+}
+.sync-code i { font-style: normal; font-size: 11px; font-weight: 800; color: var(--muted); letter-spacing: 0; }
+.sync-card .link { align-self: flex-start; color: var(--muted); }
+
+/* ==================== КАБИНЕТ: семья и любимые недели ==================== */
+.cabinet-family { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.cabinet-family-chip {
+  display: flex; align-items: center; gap: 8px;
+  background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 6px 12px 6px 6px;
+}
+.cabinet-family-chip div { display: flex; flex-direction: column; }
+.cabinet-family-chip b { font-size: 13px; }
+.cabinet-family-chip span { font-size: 11px; color: var(--muted); }
+.favweeks { margin-top: 12px; }
+.favweek-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--r-sm);
+  padding: 10px 12px; margin-bottom: 8px;
+}
+.favweek-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.favweek-info b { font-size: 13.5px; }
+.favweek-info span { font-size: 11.5px; color: var(--muted); }
+.favweek-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+/* ==================== Мини-график в кабинетах партнёров ==================== */
+.mini-bars {
+  display: flex; align-items: flex-end; gap: 10px;
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md);
+  padding: 16px 14px 10px; margin-top: 10px; height: 120px;
+}
+.mini-bar {
+  flex: 1; border-radius: 8px 8px 4px 4px;
+  background: linear-gradient(180deg, var(--green) 0%, rgba(47, 122, 77, 0.55) 100%);
+  position: relative; min-height: 14%;
+}
+.mini-bar span {
+  position: absolute; top: -18px; left: 50%; transform: translateX(-50%);
+  font-size: 10px; font-weight: 800; color: var(--muted); white-space: nowrap;
+}

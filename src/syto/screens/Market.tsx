@@ -10,8 +10,9 @@ import {
   type CitySearchRow,
 } from '../data/products';
 import {
-  fmtRub, cartSafetyAudit, aggregateCart, buildWeek, cartPerMember,
+  fmtRub, cartSafetyAudit, aggregateCart, buildWeek, cartPerMember, activeCartItems,
 } from '../lib/nutrition';
+import { buildShoppingListText, downloadTextFile } from '../lib/shoppingList';
 import type { Order } from '../lib/types';
 
 /* ==================== Выбор города: красивый поиск ==================== */
@@ -110,6 +111,10 @@ export default function Market({ go }: { go: (tab: string) => void }) {
     [regionStores, state.storeId],
   );
 
+  // «Есть дома»: эти товары остаются в списке (чек-лист остатков), но не покупаются
+  const active = useMemo(() => activeCartItems(cart, state.pantry), [cart, state.pantry]);
+  const [exportOpen, setExportOpen] = useState(false);
+
   // Неделя и РАЗБИВКА корзины по людям: одна корзина «в целом»,
   // но каждый продукт посчитан из личного меню каждого участника
   const week = useMemo(
@@ -120,18 +125,30 @@ export default function Market({ go }: { go: (tab: string) => void }) {
 
   const comparison = useMemo(() => {
     const rows = regionStores.map((s) => {
-      const items = cartTotal(cart, s.id, region.id);
-      const delivery = deliveryFor(cart, s.id, region.id);
+      const items = cartTotal(active, s.id, region.id);
+      const delivery = deliveryFor(active, s.id, region.id);
       return { s, items, delivery, total: items + delivery, cashback: Math.round(((items + delivery) * s.cashback) / 100) };
     });
     const min = Math.min(...rows.map((r) => r.total));
     const max = Math.max(...rows.map((r) => r.total));
     return { rows, min, max };
-  }, [cart, region.id, regionStores]);
+  }, [active, region.id, regionStores]);
 
   // ПОВТОРНАЯ аллергенная проверка корзины против АКТУАЛЬНЫХ профилей (ТЗ п.18):
   // профиль или состав могли измениться после добавления товаров.
-  const cartConflicts = useMemo(() => cartSafetyAudit(cart, state.members), [cart, state.members]);
+  const cartConflicts = useMemo(() => cartSafetyAudit(active, state.members), [active, state.members]);
+
+  const listText = useMemo(
+    () => buildShoppingListText({
+      storeName: store.name,
+      regionName: region.name,
+      slot: slot ?? store.slots[0],
+      items: cart,
+      pantry: state.pantry,
+      total: cartTotal(active, store.id, region.id),
+    }),
+    [cart, state.pantry, store, region, active, slot],
+  );
 
   const pickCity = (row: CitySearchRow) => {
     dispatch({ type: 'region-set', id: row.id });
@@ -158,6 +175,8 @@ export default function Market({ go }: { go: (tab: string) => void }) {
     );
   }
 
+  const allHome = active.length === 0;
+
   const sel = comparison.rows.find((r) => r.s.id === store.id)!;
   const pointsCap = Math.floor(sel.total * POINTS_SPEND_CAP);
   const pointsSpent = usePoints ? Math.min(state.points, pointsCap) : 0;
@@ -175,7 +194,7 @@ export default function Market({ go }: { go: (tab: string) => void }) {
       id: 'S-' + (1043 + state.orders.length),
       date: new Date().toISOString(),
       storeId: store.id,
-      items: cart,
+      items: active, // покупаем только то, чего нет дома
       itemsTotal: sel.items,
       delivery: sel.delivery,
       pointsSpent,
@@ -234,11 +253,19 @@ export default function Market({ go }: { go: (tab: string) => void }) {
       <section className="section">
         <div className="section-head">
           <h2>Корзина · {cart.length} позиций</h2>
-          <button className="link" onClick={resyncCart}>Пересобрать из меню</button>
+          <span className="hint">
+            <button className="link" onClick={resyncCart}>Пересобрать</button> · <button className="link" onClick={() => setExportOpen(true)}>⬇️ Экспорт</button>
+          </span>
         </div>
         <p className="hint" style={{ marginTop: -6, marginBottom: 10 }}>
           Одна корзина на всю семью: продукты посчитаны из меню <b>каждого</b> — под карточкой видно, кому и сколько.
+          Кнопка «🏠 есть дома» исключает товар из оплаты (чек-лист остатков).
         </p>
+        {allHome && (
+          <div className="week-info">
+            🏠 Вся корзина уже дома — покупки не нужны. Отметьте «есть дома» обратно, если что-то всё-таки нужно купить.
+          </div>
+        )}
         {cartConflicts.length > 0 && (
           <div className="reliability reliability-specialist cart-conflict">
             <b>⚠ {cartConflicts.length} позиция(и) корзины противоречат ограничениям участников</b>
@@ -248,6 +275,11 @@ export default function Market({ go }: { go: (tab: string) => void }) {
             <p className="hint">Товары семейной корзины могут быть нужны одному человеку и запрещены другому. Состав — демо-каталог; перед покупкой проверьте этикетку. Приложение не гарантирует отсутствие аллергенов.</p>
           </div>
         )}
+        {state.pantry.length > 0 && (
+          <button className="link" style={{ fontSize: 13 }} onClick={() => dispatch({ type: 'pantry-clear' })}>
+            Снять отметки «есть дома» ({state.pantry.length})
+          </button>
+        )}
         <ul className="cart-list">
           {cart.map((i) => {
             const p = PRODUCTS.find((x) => x.id === i.productId)!;
@@ -255,12 +287,17 @@ export default function Market({ go }: { go: (tab: string) => void }) {
             const who = breakdown
               ? state.members.filter((m) => breakdown[m.id] > 0)
               : [];
+            const atHome = state.pantry.includes(i.productId);
             return (
-              <li key={i.productId} className="cart-item">
+              <li key={i.productId} className={'cart-item' + (atHome ? ' cart-item-home' : '')}>
                 <span className="cart-emoji"><ProdGlyph id={p.id} emoji={p.emoji} size={22} /></span>
                 <div className="cart-info">
                   <b>{p.name}</b>
-                  <span>{fmtRub(Math.round(itemCost(i.productId, i.grams, store.id, region.id)))} в {store.name}</span>
+                  <span>
+                    {atHome
+                      ? '🏠 есть дома — не покупаем'
+                      : `${fmtRub(Math.round(itemCost(i.productId, i.grams, store.id, region.id)))} в ${store.name}`}
+                  </span>
                   {who.length > 0 && (
                     <span className="cart-who">
                       {who.map((m) => (
@@ -278,6 +315,12 @@ export default function Market({ go }: { go: (tab: string) => void }) {
                   <span>{i.grams} {p.unit}</span>
                   <button onClick={() => dispatch({ type: 'cart-grams', productId: i.productId, grams: i.grams + 50 })}>＋</button>
                 </div>
+                <button
+                  className={'pantry-toggle' + (atHome ? ' on' : '')}
+                  onClick={() => dispatch({ type: 'pantry-toggle', productId: i.productId })}
+                  aria-pressed={atHome}
+                  title={atHome ? 'Уже не нужно — есть дома' : 'Есть дома? Тогда не покупаем'}
+                >🏠</button>
                 <button className="icon-btn" onClick={() => dispatch({ type: 'cart-remove', productId: i.productId })} aria-label="Убрать">✕</button>
               </li>
             );
@@ -334,10 +377,23 @@ export default function Market({ go }: { go: (tab: string) => void }) {
 
       <div className="checkout-bar">
         <div>
-          <b>{fmtRub(sel.total)}</b>
-          <span>с доставкой · кэшбэк +{fmtRub(sel.cashback)}</span>
+          {allHome ? (
+            <>
+              <b>0 ₽</b>
+              <span>всё есть дома</span>
+            </>
+          ) : (
+            <>
+              <b>{fmtRub(sel.total)}</b>
+              <span>с доставкой · кэшбэк +{fmtRub(sel.cashback)}</span>
+            </>
+          )}
         </div>
-        <button className="btn btn-dark" onClick={() => setCheckoutOpen(true)}>Оформить</button>
+        <button
+          className="btn btn-dark"
+          disabled={allHome}
+          onClick={() => setCheckoutOpen(true)}
+        >Оформить</button>
       </div>
 
       <Sheet open={checkoutOpen} onClose={() => setCheckoutOpen(false)} title={`Оплата · ${store.name}`}>
@@ -376,6 +432,33 @@ export default function Market({ go }: { go: (tab: string) => void }) {
           {method === 'sbp' ? 'Оплатить через СБП' : method === 'card' ? 'Оплатить картой' : 'Оплатить с баланса'} · {fmtRub(paid)}
         </button>
         <p className="hint">Демо-оплата: деньги не списываются. В продакшн здесь ЮKassa/СБП и фискальный чек ОФД.</p>
+      </Sheet>
+
+      <Sheet open={exportOpen} onClose={() => setExportOpen(false)} title="Список покупок офлайн">
+        <p className="hint">Для похода в магазин без доставки: скопируйте текст в заметки или скачайте файл.</p>
+        <textarea
+          className="export-textarea"
+          readOnly
+          value={listText}
+          rows={12}
+          onFocus={(e) => e.currentTarget.select()}
+        />
+        <div className="btn-row">
+          <button
+            className="btn btn-green btn-block"
+            onClick={async () => {
+              try { await navigator.clipboard.writeText(listText); toast('Список скопирован ✓'); }
+              catch { toast('Скопируйте текст вручную'); }
+            }}
+          >📋 Копировать</button>
+          <button
+            className="btn btn-dark btn-block"
+            onClick={() => {
+              downloadTextFile(`syto-list-${new Date().toISOString().slice(0, 10)}.txt`, listText);
+              toast('Файл списка сохранён ✓');
+            }}
+          >⬇️ Скачать .txt</button>
+        </div>
       </Sheet>
 
       <RegionSheet

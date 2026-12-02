@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import Shader from '../components/Shader';
+import SyncCard from '../components/SyncCard';
+import Avatar from '../components/Avatar';
 import { Sheet, Segmented, Field, Chip, useToast } from '../components/ui';
 import { useStore } from '../state/store';
-import { STORES } from '../data/products';
+import { STORES, regionNameById } from '../data/products';
 import { fmtRub } from '../lib/nutrition';
 import type { PartnerApp } from '../lib/types';
 
@@ -13,18 +15,18 @@ const STORE_PLANS = [
 ];
 const BLOGGER_PLAN = { id: 'author', name: 'Автор', price: 990, features: ['Публикация рецептов со ссылками на магазины', 'До 12% с продаж по вашим ссылкам', 'Бейдж «Проверенный автор»', 'Статистика кликов и заказов'] };
 
-export default function Cabinet() {
+export default function Cabinet({ go }: { go?: (tab: string) => void }) {
   const { state } = useStore();
   useEffect(() => { window.scrollTo({ top: 0 }); }, [state.role]);
   const app = state.partners.find((p) => p.role === state.role && p.status === 'approved');
   if (state.role === 'store' && app) return <StoreCabinet app={app} />;
   if (state.role === 'blogger' && app) return <BloggerCabinet app={app} />;
-  return <ClientCabinet />;
+  return <ClientCabinet go={go} />;
 }
 
 /* ---------------- клиент ---------------- */
 
-function ClientCabinet() {
+function ClientCabinet({ go }: { go?: (tab: string) => void }) {
   const { state, dispatch } = useStore();
   const toast = useToast();
   const [topupOpen, setTopupOpen] = useState(false);
@@ -32,10 +34,11 @@ function ClientCabinet() {
   const [partnerOpen, setPartnerOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState<string | null>(null);
   const approved = state.partners.find((p) => p.status === 'approved');
+  const favorites = state.favWeeks;
 
   return (
     <div className="screen">
-      <div className="page-head"><h1>Кабинет</h1><p>Ваш кошелёк и заказы</p></div>
+      <div className="page-head"><h1>Кабинет</h1><p>Семья, кошелёк и заказы</p></div>
 
       <section className="wallet">
         <Shader seed={5} />
@@ -73,6 +76,35 @@ function ClientCabinet() {
       </section>
 
       <section className="section">
+        <div className="section-head"><h2>Семья на всех устройствах</h2></div>
+        <SyncCard />
+      </section>
+
+      <section className="section">
+        <div className="section-head">
+          <h2>Моя семья</h2>
+          <button className="link" onClick={() => go?.('today')}>Профили →</button>
+        </div>
+        <div className="cabinet-family">
+          {state.members.map((m) => (
+            <div key={m.id} className="cabinet-family-chip">
+              <Avatar member={m} size={36} />
+              <div>
+                <b>{m.name}</b>
+                <span>{m.age} лет · {m.weight} кг</span>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="info-card">
+          <div className="info-row"><span>Режим плана</span><b>{state.planMode === 'personal' ? 'каждому своё' : 'одно на всех'}</b></div>
+          <div className="info-row"><span>Город</span><b>{regionNameById(state.regionId)}</b></div>
+          <div className="info-row"><span>Любимых недель</span><b>{favorites.length}</b></div>
+          <div className="info-row"><span>Человек в семье</span><b>{state.members.length}</b></div>
+        </div>
+      </section>
+
+      <section className="section">
         <div className="section-head"><h2>Заказы</h2></div>
         {state.orders.length === 0 && <p className="hint">Заказов пока нет — соберите корзину из меню.</p>}
         <div className="order-list">
@@ -95,7 +127,34 @@ function ClientCabinet() {
             );
           })}
         </div>
+        <button className="btn btn-ghost btn-block" style={{ marginTop: 10 }} onClick={() => go?.('market')}>
+          🧺 В корзину
+        </button>
       </section>
+
+      {favorites.length > 0 && (
+        <section className="section">
+          <div className="section-head">
+            <h2>Любимые недели</h2>
+            <button className="link" onClick={() => go?.('week')}>К неделе →</button>
+          </div>
+          {favorites.map((w) => (
+            <div key={w.id} className="favweek-row">
+              <div className="favweek-info">
+                <b>♡ {w.name}</b>
+                <span>{new Date(w.savedAt).toLocaleDateString('ru-RU')}</span>
+              </div>
+              <button
+                className="btn btn-green btn-sm"
+                onClick={() => {
+                  dispatch({ type: 'favweek-apply', id: w.id });
+                  toast(`Повторяем «${w.name}» ✓ Смотрите вкладку «Неделя»`);
+                }}
+              >Повторить</button>
+            </div>
+          ))}
+        </section>
+      )}
 
       <section className="section">
         <div className="section-head"><h2>История баланса</h2></div>
@@ -142,6 +201,10 @@ function ClientCabinet() {
       <section className="section">
         <div className="section-head"><h2>Полезное</h2></div>
         {[
+          { id: 'sync', t: '🔗 Один вход для всей семьи', body: 'Создайте код семьи (SYTO-XXXX) в кабинете — на другом телефоне введите его и нажмите «Загрузить». Меню, корзина, любимые недели и фото блюд будут одинаковыми на всех устройствах семьи.' },
+          { id: 'fridge', t: '🏠 Что в холодильнике', body: 'На экране «Маркет» у каждого товара есть кнопка «есть дома» — товар остаётся в списке, но не входит в оплату. Так корзина превращается в чек-лист остатков.' },
+          { id: 'cook', t: '👨‍🍳 Режим готовки', body: 'Откройте блюдо и нажмите «Режим готовки»: один шаг на весь экран, крупный шрифт, таймер и кнопка «Далее». После готовки «Приготовили» вычтет продукты из корзины.' },
+          { id: 'weeks', t: '♡ Любимые недели', body: 'Понравилась неделя? Нажмите «Сохранить как любимую» на экране «Неделя» — её можно повторить в любой момент одним касанием.' },
           { id: 'menu', t: '🗓 Как собрать меню на неделю', body: 'Нажмите «Собрать корзину на неделю» на главном экране — СЫТО посчитает ингредиенты по всем блюдам и нормам каждого члена семьи. Любое блюдо можно заменить кнопкой ⇄, а всю неделю пересобрать кнопкой 🎲.' },
           { id: 'cash', t: '⭐ Кэшбэк и баллы', body: 'Кэшбэк за каждый заказ приходит в баланс после доставки — им можно оплачивать следующие заказы. Баллы начисляются за заказы и приглашения: 1 балл = 1 ₽, баллами покрывается до 30% корзины.' },
           { id: 'delivery', t: '🚚 Доставка и оплата', body: 'Выбирайте магазин и удобный слот на экране «Маркет». Оплата — СБП, картой или с баланса. Чек придёт от магазина на вашу почту.' },
@@ -265,6 +328,22 @@ function StoreCabinet({ app }: { app: PartnerApp }) {
           <div><b>{fmtRub(412300)}</b><span>выручка</span></div>
           <div><b className="green">{fmtRub(32984)}</b><span>комиссия {plan.commission}%</span></div>
         </div>
+        <div className="mini-bars" aria-hidden>
+          {[42, 55, 38, 61].map((v, i) => (
+            <div key={i} className="mini-bar" style={{ height: `${v}%` }} title={`Неделя ${i + 1}: ${v} заказов`}>
+              <span>{v}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="section">
+        <div className="section-head"><h2>Выплаты</h2></div>
+        <div className="info-card">
+          <div className="info-row"><span>Следующая выплата</span><b>в понедельник</b></div>
+          <div className="info-row"><span>К выплате</span><b className="green">{fmtRub(78400)}</b></div>
+          <div className="info-row"><span>Схема</span><b>раз в неделю · р/с</b></div>
+        </div>
       </section>
 
       <section className="section">
@@ -341,6 +420,13 @@ function BloggerCabinet({ app }: { app: PartnerApp }) {
           <div><b>4 210</b><span>кликов по ссылкам</span></div>
           <div><b>86</b><span>заказов</span></div>
           <div><b className="green">{fmtRub(9540)}</b><span>заработок · до 12%</span></div>
+        </div>
+        <div className="mini-bars" aria-hidden>
+          {[35, 48, 60, 52, 72].map((v, i) => (
+            <div key={i} className="mini-bar" style={{ height: `${v}%` }} title={`Месяц ${i + 1}: ${v * 8} кликов`}>
+              <span>{v * 8}</span>
+            </div>
+          ))}
         </div>
       </section>
 

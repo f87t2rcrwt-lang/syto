@@ -122,6 +122,12 @@ export default function Today({ go }: { go: (tab: string) => void }) {
       </>
     );
 
+  // Наше фото блюда: если семья загрузила фото — показываем его вместо стокового
+  const photoFor = (s: ShowcaseSlide): string | undefined => {
+    const id = s.dishes[0]?.recipeId;
+    return (id && state.familyDishPhotos[id]) || s.photo;
+  };
+
   return (
     <div className="screen">
       <section className="hero">
@@ -176,19 +182,22 @@ export default function Today({ go }: { go: (tab: string) => void }) {
             {/* Фотографии едут в треке; подпись вынесена ОТДЕЛЬНЫМ слоем над тёмным
                 скримом (внутри трека её бы «утопил» stacking context от transform) */}
             <div className="showcase-track" style={{ transform: `translateX(-${activeIdx * 100}%)` }}>
-              {slides.map((s, i) => (
-                <div
-                  className="showcase-slide"
-                  key={s.slot}
-                  aria-hidden={i !== activeIdx}
-                >
-                  {s.photo && (
-                    <Tilt max={4}>
-                      <img className="showcase-photo" src={s.photo} alt={SLOT_LABEL[s.slot]} draggable={false} />
-                    </Tilt>
-                  )}
-                </div>
-              ))}
+              {slides.map((s, i) => {
+                const photo = photoFor(s);
+                return (
+                  <div
+                    className="showcase-slide"
+                    key={s.slot}
+                    aria-hidden={i !== activeIdx}
+                  >
+                    {photo && (
+                      <Tilt max={4}>
+                        <img className="showcase-photo" src={photo} alt={SLOT_LABEL[s.slot]} draggable={false} />
+                      </Tilt>
+                    )}
+                  </div>
+                );
+              })}
             </div>
             <div className="showcase-cap">
               <span className="meal-slot">{SLOT_LABEL[slides[activeIdx].slot]} · сегодня</span>

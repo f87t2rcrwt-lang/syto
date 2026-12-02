@@ -785,3 +785,39 @@ export function recipeToCartForMember(r: Recipe, m: Member, slot: MealSlot): Car
 export function fmtRub(n: number): string {
   return n.toLocaleString('ru-RU', { maximumFractionDigits: 0 }) + ' ₽';
 }
+
+/* ==================== «Есть дома» и «приготовили» ==================== */
+
+/** Товары, которые действительно нужно купить (без отмеченных «есть дома»). */
+export function activeCartItems(items: CartItem[], pantry: string[]): CartItem[] {
+  const set = new Set(pantry);
+  return items.filter((i) => !set.has(i.productId));
+}
+
+/**
+ * Сколько продуктов списать из корзины, когда блюдо приготовлено.
+ * Считается по запланированным порциям всех, кто ест это блюдо в слоте.
+ * Если блюдо не запланировано — возвращает [] (списывать нечего).
+ */
+export function cookDeduction(
+  recipeId: string,
+  week: PlannedMeal[][],
+  day: number,
+  slot: string,
+): CartItem[] {
+  const meal = week[day]?.find((m) => m.slot === slot);
+  if (!meal) return [];
+  let totalGrams = 0;
+  for (const [memberId, id] of Object.entries(meal.byMember)) {
+    if (id !== recipeId) continue;
+    totalGrams += meal.gramsByMember[memberId] ?? 0;
+  }
+  if (totalGrams <= 0) return [];
+  const r = RECIPES.find((x) => x.id === recipeId);
+  if (!r || !r.baseGrams) return [];
+  const scale = totalGrams / r.baseGrams;
+  return r.ingredients.map((i) => ({
+    productId: i.productId,
+    grams: Math.ceil((i.grams * scale) / 50) * 50,
+  }));
+}

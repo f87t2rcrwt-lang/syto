@@ -1,4 +1,5 @@
 import type { Product, Store, Region, AllergenStatus, AllergenSource } from '../lib/types';
+import { RF_CITIES, POPULAR_CITIES } from './rfCities';
 
 export const PRODUCTS: Product[] = [
   { id: 'oats', name: 'Овсяные хлопья', emoji: '🌾', unit: 'г', basePrice: 90, tags: [] },
@@ -115,21 +116,27 @@ export const REGIONS: Region[] = [
 
 /* ==================== Города: поиск и установка ==================== */
 
-/** Каталог популярных городов РФ для поиска в разделе «Регион». */
-export const CITY_CATALOG: string[] = [
-  'Москва', 'Санкт-Петербург', 'Казань', 'Екатеринбург', 'Новосибирск',
-  'Адлер', 'Архангельск', 'Астрахань', 'Барнаул', 'Белгород', 'Владивосток',
-  'Владимир', 'Волгоград', 'Вологда', 'Воронеж', 'Геленджик', 'Дербент',
-  'Иваново', 'Ижевск', 'Иркутск', 'Йошкар-Ола', 'Калининград', 'Калуга',
-  'Кемерово', 'Киров', 'Кострома', 'Краснодар', 'Красноярск', 'Курск',
-  'Липецк', 'Махачкала', 'Мурманск', 'Нижневартовск', 'Нижний Новгород',
-  'Нижнекамск', 'Новокузнецк', 'Омск', 'Орёл', 'Оренбург', 'Пенза', 'Пермь',
-  'Петрозаводск', 'Подольск', 'Псков', 'Пятигорск', 'Ростов-на-Дону', 'Рязань',
-  'Самара', 'Саранск', 'Саратов', 'Смоленск', 'Сочи', 'Ставрополь', 'Сургут',
-  'Сыктывкар', 'Тверь', 'Тольятти', 'Томск', 'Тула', 'Тюмень', 'Уфа',
-  'Ульяновск', 'Хабаровск', 'Химки', 'Чебоксары', 'Челябинск', 'Череповец',
-  'Чита', 'Южно-Сахалинск', 'Якутск', 'Ярославль',
-];
+/**
+ * ПОЛНЫЙ каталог городов РФ (~1100): официальный перечень + встроенные
+ * поддерживаемые регионы. Дедупликация (Советск/Киров/Никольск и др.
+ * однофамильцы в разных областях) и алфавитная сортировка.
+ */
+export const CITY_CATALOG: string[] = Array.from(
+  new Set<string>([...REGIONS.map((r) => r.name), ...RF_CITIES, ...POPULAR_CITIES]),
+).sort((a, b) => a.localeCompare(b, 'ru'));
+
+/** Витрина при пустом поиске: поддерживаемые сверху, затем крупные города. */
+const EMPTY_QUERY_ROWS: string[] = (() => {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const name of [...REGIONS.map((r) => r.name), ...POPULAR_CITIES, ...CITY_CATALOG]) {
+    if (!seen.has(name)) {
+      seen.add(name);
+      out.push(name);
+    }
+  }
+  return out;
+})();
 
 /** Префикс id пользовательского (добавленного вручную) региона. */
 export const CUSTOM_REGION_PREFIX = 'custom:';
@@ -169,7 +176,14 @@ export function searchCities(query: string): CitySearchRow[] {
     const builtin = REGIONS.find((r) => r.name === name);
     return { name, supported: !!builtin, id: builtin?.id ?? customRegionId(name) };
   });
-  if (!q) return rows.slice(0, 40);
+  if (!q) {
+    // Витрина: поддерживаемые регионы сверху, затем крупные города, затем весь каталог
+    const rank = (name: string): number => {
+      const i = EMPTY_QUERY_ROWS.indexOf(name);
+      return i === -1 ? EMPTY_QUERY_ROWS.length : i;
+    };
+    return [...rows].sort((a, b) => rank(a.name) - rank(b.name)).slice(0, 40);
+  }
   const scored = rows
     .map((row) => {
       const n = normalizeCity(row.name);

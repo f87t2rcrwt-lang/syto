@@ -125,7 +125,57 @@ export default function Week({ go }: { go: (tab: string) => void }) {
           🎲 Другое меню
         </button>
         <button className="btn btn-green" onClick={weekCart}>🧺 Корзина на неделю</button>
+        <button
+          className="btn btn-ghost"
+          onClick={() => {
+            const id = 'w' + Date.now();
+            dispatch({
+              type: 'favweek-save',
+              week: {
+                id,
+                name: `Неделя · ${new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })}`,
+                seed: state.weekSeed,
+                swaps: state.swaps,
+                planMode: state.planMode,
+                savedAt: new Date().toISOString(),
+              },
+            });
+            toast('Неделька сохранена в любимые ♡ — повторим её в любой момент');
+          }}
+        >
+          ♡ Сохранить как любимую
+        </button>
       </div>
+
+      {state.favWeeks.length > 0 && (
+        <section className="section favweeks">
+          <div className="section-head"><h2>Любимые недели</h2><span className="hint">нажмите «Повторить»</span></div>
+          {state.favWeeks.map((w) => (
+            <div key={w.id} className="favweek-row">
+              <div className="favweek-info">
+                <b>♡ {w.name}</b>
+                <span>
+                  {new Date(w.savedAt).toLocaleDateString('ru-RU')} · {w.planMode === 'personal' ? 'каждому своё' : 'одно на всех'}
+                </span>
+              </div>
+              <div className="favweek-actions">
+                <button
+                  className={'btn btn-sm ' + (w.seed === state.weekSeed && w.planMode === state.planMode ? 'btn-ghost' : 'btn-green')}
+                  onClick={() => {
+                    dispatch({ type: 'favweek-apply', id: w.id });
+                    toast(`Повторяем «${w.name}» — меню той же недели 🗓`);
+                    window.scrollTo({ top: 0 });
+                  }}
+                >
+                  Повторить
+                </button>
+                <button className="icon-btn" onClick={() => { dispatch({ type: 'favweek-remove', id: w.id }); toast('Удалено из любимых'); }} aria-label="Удалить">✕</button>
+              </div>
+            </div>
+          ))}
+          <p className="hint">Сохраняется seed + замены + режим. Если профили семьи изменились, СЫТО сама подберёт безопасные блюда под каждого.</p>
+        </section>
+      )}
 
       <div className="week-list">
         {week.map((meals, day) => {

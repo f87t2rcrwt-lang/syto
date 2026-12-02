@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useReducer, type ReactNode, type Dispatch } from 'react';
-import type { AppState, Member, CartItem, Order, Tx, PartnerApp, EatenRecord, ExtraFood, Restriction, SpecialState, Measurement, PlanMode } from '../lib/types';
+import type { AppState, Member, CartItem, Order, Tx, PartnerApp, EatenRecord, ExtraFood, Restriction, SpecialState, Measurement, PlanMode, FavWeek } from '../lib/types';
 import { isHardRestriction } from '../lib/types';
 import { STORES, cartTotal, deliveryFor, POINTS_RATE, REGIONS, regionById, storesInRegion } from '../data/products';
 
@@ -61,6 +61,9 @@ export function seedState(): AppState {
     weekSeed: 7,
     swaps: {},
     cart: [],
+    pantry: [],
+    favWeeks: [],
+    familyDishPhotos: {},
     storeId: 'lenta',
     balance: cashback,
     points: pointsEarned,
@@ -152,6 +155,14 @@ export function migrate(raw: any): AppState {
     orders,
     txs,
     swaps,
+    // v3: pantry (есть дома), любимые недели, семейные фото блюд
+    pantry: Array.isArray(p.pantry) ? p.pantry.filter((x) => typeof x === 'string') : [],
+    favWeeks: Array.isArray(p.favWeeks)
+      ? p.favWeeks.filter((w: any) => w && typeof w.id === 'string' && Number.isFinite(Number(w.seed)))
+      : [],
+    familyDishPhotos: p.familyDishPhotos && typeof p.familyDishPhotos === 'object' ? p.familyDishPhotos : {},
+    familyCode: typeof p.familyCode === 'string' && p.familyCode ? p.familyCode : undefined,
+    cloudSyncedAt: typeof p.cloudSyncedAt === 'string' ? p.cloudSyncedAt : undefined,
     eaten: p.eaten && typeof p.eaten === 'object' ? p.eaten : {},
     extraFoods: Array.isArray(p.extraFoods) ? p.extraFoods : [],
   };
@@ -178,6 +189,18 @@ export type Action =
   | { type: 'cart-grams'; productId: string; grams: number }
   | { type: 'cart-remove'; productId: string }
   | { type: 'cart-clear' }
+  | { type: 'pantry-toggle'; productId: string }
+  | { type: 'pantry-clear' }
+  | { type: 'cart-cooked'; items: CartItem[] }
+  | { type: 'favweek-save'; week: FavWeek }
+  | { type: 'favweek-apply'; id: string }
+  | { type: 'favweek-remove'; id: string }
+  | { type: 'dishphoto-set'; recipeId: string; photo: string }
+  | { type: 'dishphoto-remove'; recipeId: string }
+  | { type: 'family-code-set'; code: string }
+  | { type: 'family-unlink' }
+  | { type: 'cloud-synced'; at: string }
+  | { type: 'cloud-merge'; snapshot: unknown }
   | { type: 'store-set'; id: string }
   | { type: 'region-set'; id: string }
   | { type: 'checkout'; order: Order }
@@ -261,6 +284,53 @@ export function reducer(s: AppState, a: Action): AppState {
       return { ...s, cart: s.cart.filter((i) => i.productId !== a.productId) };
     case 'cart-clear':
       return { ...s, cart: [] };
+    case 'pantry-toggle':
+      return {
+        ...s,
+        pantry: s.pantry.includes(a.productId)
+          ? s.pantry.filter((x) => x !== a.productId)
+          : [...s.pantry, a.productId],
+      };
+    case 'pantry-clear':
+      return { ...s, pantry: [] };
+    case 'cart-cooked': {
+      // Петля «план → готовка → корзина»: приготовили — вычитаем из остатков
+      const acc = new Map(s.cart.map((i) => [i.productId, i.grams]));
+      for (const i of a.items) {
+        const next = (acc.get(i.productId) ?? 0) - i.grams;
+        acc.set(i.productId, next);
+      }
+      const cart: CartItem[] = [];
+      for (const [productId, grams] of acc) {
+        if (grams >= 50) cart.push({ productId, grams: Math.round(grams) });
+      }
+      return { ...s, cart };
+    }
+    case 'favweek-save':
+      return { ...s, favWeeks: [a.week, ...s.favWeeks].slice(0, 20) };
+    case 'favweek-apply': {
+      const w = s.favWeeks.find((x) => x.id === a.id);
+      if (!w) return s;
+      return { ...s, weekSeed: w.seed, swaps: { ...w.swaps }, planMode: w.planMode === 'personal' ? 'personal' : 'shared' };
+    }
+    case 'favweek-remove':
+      return { ...s, favWeeks: s.favWeeks.filter((x) => x.id !== a.id) };
+    case 'dishphoto-set':
+      return { ...s, familyDishPhotos: { ...s.familyDishPhotos, [a.recipeId]: a.photo } };
+    case 'dishphoto-remove': {
+      const familyDishPhotos = { ...s.familyDishPhotos };
+      delete familyDishPhotos[a.recipeId];
+      return { ...s, familyDishPhotos };
+    }
+    case 'family-code-set':
+      return { ...s, familyCode: a.code };
+    case 'family-unlink':
+      return { ...s, familyCode: undefined, cloudSyncedAt: undefined };
+    case 'cloud-synced':
+      return { ...s, cloudSyncedAt: a.at };
+    case 'cloud-merge':
+      // Снапшот с сервера мигрирует к текущей схеме; вход не сбрасываем
+      return { ...migrate(a.snapshot), onboarded: true };
     case 'store-set':
       return { ...s, storeId: a.id };
     case 'region-set': {
@@ -279,8 +349,14 @@ export function reducer(s: AppState, a: Action): AppState {
         txs.push({ id: 'p' + o.id, date: o.date, label: `Оплата · ${STORES.find((x) => x.id === o.storeId)?.name}${o.demo ? ' (демо)' : ''}`, amount: -o.paid, kind: 'payment', demo: o.demo });
       }
       return {
-        ...s, cart: [], balance, points: s.points - o.pointsSpent + o.pointsEarned,
-        orders: [o, ...s.orders], txs: [...txs, ...s.txs],
+        ...s,
+        // «Есть дома» не покупается: остаётся в корзине как чек-лист остатков;
+        // купленные товары удаляются
+        cart: s.cart.filter((i) => s.pantry.includes(i.productId)),
+        balance,
+        points: s.points - o.pointsSpent + o.pointsEarned,
+        orders: [o, ...s.orders],
+        txs: [...txs, ...s.txs],
       };
     }
     case 'topup':
