@@ -204,7 +204,7 @@ export function reducer(s: AppState, a: Action): AppState {
       const bodyChanged = !prev || prev.weight !== base.weight || prev.height !== base.height;
       const measurements: Measurement[] = bodyChanged
         ? [...(prev?.measurements ?? base.measurements ?? []), { date: new Date().toISOString().slice(0, 10), weight: base.weight, height: base.height }].slice(-50)
-        : (prev?.measurements ?? base.measurements);
+        : (prev?.measurements ?? base.measurements ?? []);
       const safe: Member = { ...base, ...derived, measurements };
       const members = exists
         ? s.members.map((m) => (m.id === safe.id ? safe : m))

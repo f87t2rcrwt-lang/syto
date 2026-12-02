@@ -140,7 +140,7 @@ describe('Avatar — обратная совместимость', () => {
     expect(m.avatarMode).toBe('illustration');
     expect(resolveAvatarMode(m)).toBe('illustration');
     // Если пользователь выбрал эмодзи — mode становится 'emoji' и аватар меняется
-    const afterClick = { ...m, avatarMode: 'emoji' };
+    const afterClick: Member = { ...m, avatarMode: 'emoji' };
     expect(resolveAvatarMode(afterClick)).toBe('emoji');
   });
 });
