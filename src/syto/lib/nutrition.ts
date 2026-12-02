@@ -393,24 +393,32 @@ function mulberry(seed: number) {
 }
 
 /**
- * Генерация недельного меню.
+ * Генерация недельного меню — ДВУХФАЗНАЯ СХЕМА (исправление жалобы пользователя
+ * «меняешь блюдо одному — меняется меню у всех»).
  *
- * Режим mode='shared' (по умолчанию, прежнее поведение):
- * Стратегия на каждый день/слот:
- * 1. Если есть семейство-безопасный пул (подходит всем по жёстким ограничениям и
- *    не бьёт мягкие) — одно блюдо на всех (общий режим, удобно готовить).
- * 2. Если общего безопасного нет — каждому подбирается личное блюдо из его
- *    жёстко-безопасного пула (сначала без мягких конфликтов).
- * 3. Человеку без безопасных вариантов — null (пустой слот), никакого случайного fallback.
- *    Неизвестный состав не считается безопасным (ТЗ п.17).
+ * Фаза A (buildBaseWeek): строится базовая неделя БЕЗ замен. Все потоки ГПСЧ
+ *   потребляются детерминированно и всегда одинаково. Ранее замена коротко
+ *   замыкала выбор (pickWithVariety пропускался), из-за чего последовательность
+ *   случайных чисел СДВИГАЛАСЬ и все последующие приёмы недели «перетасовывались»
+ *   — у одного человека в личном режиме и у всей семьи при общей замене.
  *
- * Режим mode='personal' («каждому своё»): общий шаг пропускается — каждому
- * участнику сразу подбирается личное блюдо из ЕГО безопасного пула.
- * Аллергены и ограничения учитываются у каждого независимо.
+ * Фаза B (applySwapsToWeek): замены накладываются поверх базовой недели как
+ *   чистые переопределения ячеек. Итоговая гарантия: любая замена меняет РОВНО
+ *   свою ячейку (день/слот/человек), все остальные ячейки недели байт-в-байт
+ *   совпадают с базовой неделей.
  *
- * Замены: ключ `day:slot:memberId` меняет блюдо конкретному человеку (если рецепт
- * входит в его жёстко-безопасный пул, иначе замена игнорируется — безопасность выше выбора).
- * Ключ `day:slot` (без memberId) задаёт общее блюдо слота для всех (только в режиме 'shared').
+ * Режим mode='shared' (по умолчанию): базовая неделя старается давать одно блюдо
+ *   на всех из семейно-безопасного пула; если общего безопасного нет — каждому
+ *   личное из его пула; человеку без безопасных вариантов — null (пустой слот).
+ *   Неизвестный состав не считается безопасным (ТЗ п.17).
+ *
+ * Режим mode='personal' («каждому своё»): каждому сразу личное блюдо из ЕГО пула.
+ *
+ * Безопасность замен (валидация в фазе B):
+ *  - `day:slot:memberId` — рецепт обязан быть в жёстко-безопасном пуле этого
+ *    человека, иначе замена игнорируется (безопасность выше выбора);
+ *  - `day:slot` (семейная, только в режиме 'shared') — рецепт обязан быть в
+ *    семейном жёстко-безопасном пуле; действует на тех, у кого нет личной замены.
  */
 export function buildWeek(
   members: Member[],
@@ -418,11 +426,15 @@ export function buildWeek(
   swaps: Record<string, string>,
   mode: PlanMode = 'shared',
 ): PlannedMeal[][] {
+  const base = buildBaseWeek(members, seed, mode);
+  return applySwapsToWeek(base, members, swaps, mode);
+}
+
+/** Фаза A: детерминированная базовая неделя БЕЗ замен (все ГПСЧ-потоки стабильны). */
+function buildBaseWeek(members: Member[], seed: number, mode: PlanMode): PlannedMeal[][] {
   const rand = mulberry(seed * 7919 + 13);
 
-  // Личный ГПСЧ на каждого человека: замена блюда ОДНОМУ участнику НЕ сдвигает
-  // случайный выбор у остальных (иначе смена блюда одному «перетасовывала» бы
-  // меню всей семьи — именно на это жаловался пользователь).
+  // Личный ГПСЧ на каждого человека: блюда разных людей независимы.
   const memberRandCache = new Map<string, () => number>();
   const memberRand = (m: Member): (() => number) => {
     let r = memberRandCache.get(m.id);
@@ -441,13 +453,8 @@ export function buildWeek(
     usedByMember[m.id] = { breakfast: [], lunch: [], dinner: [], snack: [] };
   }
 
-  /** Личное блюдо участника в слоте: swap (если валиден) → разнообразный выбор из его пула → null. */
-  const personalFor = (m: Member, slot: MealSlot, day: number): Recipe | undefined => {
-    const personalSwapId = swaps[`${day}:${slot}:${m.id}`];
-    if (personalSwapId) {
-      const personal = memberSlotPool(slot, m).find((r) => r.id === personalSwapId);
-      if (personal) return personal;
-    }
+  /** Личное блюдо участника в слоте: разнообразный выбор из его пула → null. */
+  const personalFor = (m: Member, slot: MealSlot): Recipe | undefined => {
     const pool = memberSlotPool(slot, m);
     const recent = usedByMember[m.id][slot];
     return pickWithVariety(pool, recent, memberRand(m));
@@ -462,40 +469,18 @@ export function buildWeek(
       const sharedPoolSoft = sharedPoolBase.filter((r) => members.every((m) => !softBlockedFor(r, m)));
       const sharedPool = sharedPoolSoft.length ? sharedPoolSoft : sharedPoolBase;
 
-      // Легаси-swap на весь слот: валиден, только если рецепт в семейном пуле
-      const legacySwapId = swaps[`${day}:${slot}`];
-      let sharedRecipe: Recipe | undefined;
-      if (legacySwapId) {
-        sharedRecipe = sharedPool.find((r) => r.id === legacySwapId);
-      }
-      if (!sharedRecipe) {
-        sharedRecipe = pickWithVariety(sharedPool, usedShared[slot], rand);
-      }
+      const sharedRecipe = pickWithVariety(sharedPool, usedShared[slot], rand);
 
       if (sharedRecipe) {
         const byMember: Record<string, string | null> = {};
         const gramsByMember: Record<string, number> = {};
         for (const m of members) {
-          // индивидуальная замена поверх общего блюда
-          const personalSwapId = swaps[`${day}:${slot}:${m.id}`];
-          let personal: Recipe | undefined = personalSwapId
-            ? memberSlotPool(slot, m).find((r) => r.id === personalSwapId)
-            : undefined;
-          if (!personal) personal = sharedRecipe;
-          byMember[m.id] = personal.id;
-          gramsByMember[m.id] = portionGrams(m, slot, personal);
-          if (personal.id === sharedRecipe.id) {
-            usedShared[slot].push(personal.id);
-            if (usedShared[slot].length > 3) usedShared[slot].shift();
-          }
+          byMember[m.id] = sharedRecipe.id;
+          gramsByMember[m.id] = portionGrams(m, slot, sharedRecipe);
         }
-        const allSame = members.every((m) => byMember[m.id] === sharedRecipe!.id);
-        meals.push({
-          slot,
-          byMember,
-          gramsByMember,
-          shared: allSame,
-        });
+        usedShared[slot].push(sharedRecipe.id);
+        if (usedShared[slot].length > 3) usedShared[slot].shift();
+        meals.push({ slot, byMember, gramsByMember, shared: true });
         continue;
       }
 
@@ -504,7 +489,7 @@ export function buildWeek(
       const gramsByMember: Record<string, number> = {};
       let anyDish = false;
       for (const m of members) {
-        const personal = personalFor(m, slot, day);
+        const personal = personalFor(m, slot);
         if (personal) {
           byMember[m.id] = personal.id;
           gramsByMember[m.id] = portionGrams(m, slot, personal);
@@ -531,6 +516,68 @@ export function buildWeek(
     }
     week.push(meals);
   }
+  return week;
+}
+
+/** Пересчитывает производные флаги слота после замен. */
+function recomputeMealFlags(meal: PlannedMeal, members: Member[]): void {
+  const anyDish = members.some((m) => !!meal.byMember[m.id]);
+  meal.empty = !anyDish;
+  const firstId = members[0]?.id;
+  meal.shared =
+    !!firstId && members.every((m) => meal.byMember[m.id] && meal.byMember[m.id] === meal.byMember[firstId]);
+}
+
+/** Фаза B: накладывает замены поверх базовой недели как чистые переопределения. */
+function applySwapsToWeek(
+  base: PlannedMeal[][],
+  members: Member[],
+  swaps: Record<string, string>,
+  mode: PlanMode,
+): PlannedMeal[][] {
+  const entries = Object.entries(swaps ?? {});
+  if (entries.length === 0) return base;
+
+  // Клонируем все слоты: базовая неделя остаётся нетронутой
+  const week: PlannedMeal[][] = base.map((day) => day.map((meal) => ({ ...meal })));
+  const mealAt = (day: number, slot: string): PlannedMeal | undefined => {
+    if (!Number.isInteger(day) || day < 0 || day > 6) return undefined;
+    return week[day]?.find((m) => m.slot === slot);
+  };
+
+  // 1) Семейные замены `day:slot` (легаси-ключ и «Всем» в shared-режиме)
+  for (const [key, recipeId] of entries) {
+    const parts = key.split(':');
+    if (parts.length !== 2) continue;
+    if (mode !== 'shared') continue; // в личном режиме общих блюд нет по определению
+    const day = Number(parts[0]);
+    const meal = mealAt(day, parts[1]);
+    if (!meal) continue;
+    const r = familySlotPool(meal.slot, members).find((x) => x.id === recipeId);
+    if (!r) continue; // безопасность выше выбора
+    for (const m of members) {
+      if (swaps[`${day}:${meal.slot}:${m.id}`]) continue; // личная замена сильнее семейной
+      meal.byMember[m.id] = r.id;
+      meal.gramsByMember[m.id] = portionGrams(m, meal.slot, r);
+    }
+    recomputeMealFlags(meal, members);
+  }
+
+  // 2) Личные замены `day:slot:memberId`
+  for (const [key, recipeId] of entries) {
+    const parts = key.split(':');
+    if (parts.length !== 3) continue;
+    const day = Number(parts[0]);
+    const meal = mealAt(day, parts[1]);
+    const m = members.find((x) => x.id === parts[2]);
+    if (!meal || !m) continue;
+    const r = memberSlotPool(meal.slot, m).find((x) => x.id === recipeId);
+    if (!r) continue; // безопасность выше выбора
+    meal.byMember[m.id] = r.id;
+    meal.gramsByMember[m.id] = portionGrams(m, meal.slot, r);
+    recomputeMealFlags(meal, members);
+  }
+
   return week;
 }
 
@@ -677,6 +724,39 @@ export function aggregateCart(week: PlannedMeal[][]): CartItem[] {
   return Object.entries(acc)
     .map(([productId, grams]) => ({ productId, grams: Math.ceil(grams / 50) * 50 }))
     .sort((a, b) => b.grams - a.grams);
+}
+
+/**
+ * РАЗБИВКА корзины по людям: productId -> memberId -> граммы.
+ * Одна семейная корзина собирается «в целом», но каждый продукт в ней
+ * посчитан из ЛИЧНОГО меню каждого участника (его блюда, его порции).
+ * Сумма по людям (с округлением вверх до 50 г на продукт) совпадает с aggregateCart.
+ */
+export function cartPerMember(week: PlannedMeal[][]): Record<string, Record<string, number>> {
+  const acc: Record<string, Record<string, number>> = {};
+  for (const day of week) {
+    for (const meal of day) {
+      for (const [memberId, recipeId] of Object.entries(meal.byMember)) {
+        if (!recipeId) continue;
+        const r = RECIPES.find((x) => x.id === recipeId);
+        if (!r) continue;
+        const grams = meal.gramsByMember[memberId] ?? 0;
+        if (grams <= 0 || !r.baseGrams) continue;
+        const scale = grams / r.baseGrams;
+        for (const ing of r.ingredients) {
+          (acc[ing.productId] ??= {});
+          acc[ing.productId][memberId] = (acc[ing.productId][memberId] ?? 0) + ing.grams * scale;
+        }
+      }
+    }
+  }
+  // округление вверх до 50 г на человека (как упаковка), чтобы сумма была честной
+  for (const byM of Object.values(acc)) {
+    for (const [mid, g] of Object.entries(byM)) {
+      byM[mid] = Math.ceil(g / 50) * 50;
+    }
+  }
+  return acc;
 }
 
 /** Корзина по рецепту на всю семью (добавление из общего каталога рецептов). */

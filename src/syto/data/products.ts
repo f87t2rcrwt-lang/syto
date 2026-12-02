@@ -100,9 +100,10 @@ export const STORES: Store[] = [
 ];
 
 /**
- * Регионы. Пока — Москва и Санкт-Петербург как демонстрация региональной архитектуры.
- * В продакшене список берётся из API регионов и пополняется по мере подключения магазинов.
- * priceFactor — региональный множитель цен (в Москве дороже, чем в регионах).
+ * Регионы с ПОДКЛЮЧЁННЫМИ магазинами (демо-покрытие). priceFactor — региональный
+ * множитель цен (в Москве дороже, чем в регионах). Остальные города РФ доступны
+ * через поиск (CITY_CATALOG) и создаются как «пользовательские регионы»
+ * с универсальным набором магазинов.
  */
 export const REGIONS: Region[] = [
   { id: 'moscow', name: 'Москва', storeIds: ['magnit', 'lenta', 'perek', 'vill', 'market'], priceFactor: 1.0 },
@@ -112,8 +113,96 @@ export const REGIONS: Region[] = [
   { id: 'nsk', name: 'Новосибирск', storeIds: ['magnit', 'lenta', 'market'], priceFactor: 0.92 },
 ];
 
+/* ==================== Города: поиск и установка ==================== */
+
+/** Каталог популярных городов РФ для поиска в разделе «Регион». */
+export const CITY_CATALOG: string[] = [
+  'Москва', 'Санкт-Петербург', 'Казань', 'Екатеринбург', 'Новосибирск',
+  'Адлер', 'Архангельск', 'Астрахань', 'Барнаул', 'Белгород', 'Владивосток',
+  'Владимир', 'Волгоград', 'Вологда', 'Воронеж', 'Геленджик', 'Дербент',
+  'Иваново', 'Ижевск', 'Иркутск', 'Йошкар-Ола', 'Калининград', 'Калуга',
+  'Кемерово', 'Киров', 'Кострома', 'Краснодар', 'Красноярск', 'Курск',
+  'Липецк', 'Махачкала', 'Мурманск', 'Нижневартовск', 'Нижний Новгород',
+  'Нижнекамск', 'Новокузнецк', 'Омск', 'Орёл', 'Оренбург', 'Пенза', 'Пермь',
+  'Петрозаводск', 'Подольск', 'Псков', 'Пятигорск', 'Ростов-на-Дону', 'Рязань',
+  'Самара', 'Саранск', 'Саратов', 'Смоленск', 'Сочи', 'Ставрополь', 'Сургут',
+  'Сыктывкар', 'Тверь', 'Тольятти', 'Томск', 'Тула', 'Тюмень', 'Уфа',
+  'Ульяновск', 'Хабаровск', 'Химки', 'Чебоксары', 'Челябинск', 'Череповец',
+  'Чита', 'Южно-Сахалинск', 'Якутск', 'Ярославль',
+];
+
+/** Префикс id пользовательского (добавленного вручную) региона. */
+export const CUSTOM_REGION_PREFIX = 'custom:';
+/** Множитель цен для пользовательских городов (типичная региональная скидка к Москве). */
+export const CUSTOM_REGION_PRICE_FACTOR = 0.9;
+
+export function customRegionId(name: string): string {
+  return CUSTOM_REGION_PREFIX + name;
+}
+
+/** Имя города из id пользовательского региона (или null, если id не пользовательский). */
+export function customRegionName(id: string): string | null {
+  return id.startsWith(CUSTOM_REGION_PREFIX) ? id.slice(CUSTOM_REGION_PREFIX.length) : null;
+}
+
+/** Нормализация поискового запроса города: ё→е, нижний регистр, схлопнутые пробелы. */
+export function normalizeCity(s: string): string {
+  return s.toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
+}
+
+export interface CitySearchRow {
+  name: string;
+  /** true — встроенный регион с подключёнными магазинами (демо-покрытие). */
+  supported: boolean;
+  /** id региона для dispatch('region-set'). */
+  id: string;
+}
+
+/**
+ * Поиск города: точное совпадение первым, затем поддерживаемые города,
+ * затем весь каталог по подстроке. Запрос короче 1 символа — весь каталог
+ * (поддерживаемые сверху). Максимум 40 строк — список остаётся лёгким.
+ */
+export function searchCities(query: string): CitySearchRow[] {
+  const q = normalizeCity(query);
+  const rows: CitySearchRow[] = CITY_CATALOG.map((name) => {
+    const builtin = REGIONS.find((r) => r.name === name);
+    return { name, supported: !!builtin, id: builtin?.id ?? customRegionId(name) };
+  });
+  if (!q) return rows.slice(0, 40);
+  const scored = rows
+    .map((row) => {
+      const n = normalizeCity(row.name);
+      let score = -1;
+      if (n === q) score = 0;
+      else if (n.startsWith(q)) score = 1;
+      else if (n.includes(q)) score = 2;
+      return { row, score };
+    })
+    .filter((x) => x.score >= 0)
+    .sort((a, b) => a.score - b.score || a.row.name.localeCompare(b.row.name, 'ru'))
+    .map((x) => x.row);
+  return scored.slice(0, 40);
+}
+
 export function regionById(id: string): Region | undefined {
-  return REGIONS.find((r) => r.id === id);
+  const builtin = REGIONS.find((r) => r.id === id);
+  if (builtin) return builtin;
+  const custom = customRegionName(id);
+  if (custom) {
+    return {
+      id,
+      name: custom,
+      storeIds: STORES.map((s) => s.id),
+      priceFactor: CUSTOM_REGION_PRICE_FACTOR,
+    };
+  }
+  return undefined;
+}
+
+/** Человекочитаемое имя региона (встроенного или пользовательского). */
+export function regionNameById(id: string): string {
+  return regionById(id)?.name ?? id;
 }
 
 function hash(s: string): number {

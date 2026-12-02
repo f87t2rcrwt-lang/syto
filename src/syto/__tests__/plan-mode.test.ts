@@ -1,6 +1,7 @@
 import { test, expect, describe } from 'bun:test';
 import type { Member, AppState } from '../lib/types';
 import { buildWeek, memberSlotPool, familySlotPool, familySlotPoolPreferSoft, mealForMember, blockedFor } from '../lib/nutrition';
+import { RECIPES } from '../data/recipes';
 import { reducer, migrate, seedState } from '../state/store';
 
 const baseMember = (over: Partial<Member> = {}): Member => ({
@@ -240,6 +241,137 @@ describe('familySlotPoolPreferSoft — ручной выбор «Всем» уч
     const meal = w[2].find((m) => m.slot === 'dinner')!;
     for (const m of s1.members) {
       expect(mealForMember(meal, m.id)!.id).toBe(target.id);
+    }
+  });
+});
+
+/* ==================== РЕГРЕССИЯ: изоляция замен (двухфазная buildWeek) ====================
+ * Жалоба пользователя: «меняешь блюдо одному — меняется меню у всех».
+ * Гарантия двухфазной схемы: замена меняет РОВНО свою ячейку недели. */
+describe('buildWeek — изоляция замен (НИ ОДНА чужая ячейка не меняется)', () => {
+  const snap = (week: ReturnType<typeof buildWeek>, ids: string[]) =>
+    week.map((day) => day.map((meal) => ids.map((id) => mealForMember(meal, id)?.id ?? 'null').join('|')).join(';')).join('\n');
+
+  test('shared: семейная замена day0 lunch меняет ТОЛЬКО эту ячейку у всей семьи', () => {
+    const members = family();
+    const fam = familySlotPoolPreferSoft('lunch', members);
+    const target = fam[2];
+    const before = buildWeek(members, 7, {}, 'shared');
+    const after = buildWeek(members, 7, { '0:lunch': target.id }, 'shared');
+    expect(mealForMember(after[0].find((m) => m.slot === 'lunch')!, 'anya')!.id).toBe(target.id);
+    // РОВНО одна ячейка недели отличается (день 0, обед)
+    const d0 = before[0].map((m) => m.slot);
+    expect(d0.join(',')).toBe('breakfast,lunch,dinner,snack');
+    let diffs = 0;
+    for (let day = 0; day < 7; day++) {
+      for (let i = 0; i < 4; i++) {
+        const b = before[day][i], a = after[day][i];
+        const same =
+          b.slot === a.slot &&
+          JSON.stringify(b.byMember) === JSON.stringify(a.byMember) &&
+          JSON.stringify(b.gramsByMember) === JSON.stringify(a.gramsByMember);
+        if (!same) diffs++;
+      }
+    }
+    expect(diffs).toBe(1);
+    // остальные дни байт-в-байт
+    expect(snap(after, ['anya', 'dima', 'misha'])).not.toBe(snap(before, ['anya', 'dima', 'misha']));
+    for (const day of [1, 2, 3, 4, 5, 6]) {
+      for (let i = 0; i < 4; i++) {
+        expect(after[day][i].byMember).toEqual(before[day][i].byMember);
+      }
+    }
+  });
+
+  test('personal: личная замена меняет ТОЛЬКО блюдо этого человека в этом слоте', () => {
+    const members = family();
+    const slot = 'dinner';
+    const pool = memberSlotPool(slot, members[1]); // Дмитрий
+    const target = pool[pool.length - 1];
+    const before = buildWeek(members, 9, {}, 'personal');
+    const after = buildWeek(members, 9, { [`5:${slot}:dima`]: target.id }, 'personal');
+    expect(mealForMember(after[5].find((m) => m.slot === slot)!, 'dima')!.id).toBe(target.id);
+    for (let day = 0; day < 7; day++) {
+      for (const mealB of before[day]) {
+        const mealA = after[day].find((m) => m.slot === mealB.slot)!;
+        for (const m of members) {
+          const b = mealForMember(mealB, m.id)?.id ?? null;
+          const a = mealForMember(mealA, m.id)?.id ?? null;
+          const isTargetCell = day === 5 && mealB.slot === slot && m.id === 'dima';
+          if (!isTargetCell) expect(a).toBe(b);
+        }
+      }
+    }
+  });
+
+  test('shared: личная замена одному не трогает общие блюда остальных (в т.ч. его собственные другие приёмы)', () => {
+    const members = family();
+    const slot = 'dinner';
+    const pool = memberSlotPool(slot, members[0]); // Аня
+    const target = pool[3];
+    const before = buildWeek(members, 11, {}, 'shared');
+    const after = buildWeek(members, 11, { [`3:${slot}:anya`]: target.id }, 'shared');
+    // цель применена Ане
+    expect(mealForMember(after[3].find((m) => m.slot === slot)!, 'anya')!.id).toBe(target.id);
+    // все остальные ячейки недели — без изменений
+    for (let day = 0; day < 7; day++) {
+      for (const mealB of before[day]) {
+        const mealA = after[day].find((m) => m.slot === mealB.slot)!;
+        for (const m of members) {
+          const b = mealForMember(mealB, m.id)?.id ?? null;
+          const a = mealForMember(mealA, m.id)?.id ?? null;
+          const isTargetCell = day === 3 && mealB.slot === slot && m.id === 'anya';
+          if (!isTargetCell) expect(a).toBe(b);
+        }
+      }
+    }
+  });
+
+  test('повторные замены накапливаются без взаимных сдвигов (5 замен подряд — каждая меняет только свою ячейку)', () => {
+    const members = family();
+    const slots = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
+    const swaps: Record<string, string> = {};
+    const expectedDiffs: string[] = [];
+    const before = buildWeek(members, 5, {}, 'shared');
+    slots.forEach((slot, i) => {
+      const target = memberSlotPool(slot, members[i % members.length])[0];
+      swaps[`${i}:${slot}:anya`] = target.id;
+      expectedDiffs.push(`${i}:${slot}`);
+    });
+    const after = buildWeek(members, 5, swaps, 'shared');
+    for (let day = 0; day < 7; day++) {
+      for (const mealB of before[day]) {
+        const mealA = after[day].find((m) => m.slot === mealB.slot)!;
+        for (const m of members) {
+          const b = mealForMember(mealB, m.id)?.id ?? null;
+          const a = mealForMember(mealA, m.id)?.id ?? null;
+          const isTarget = expectedDiffs.includes(`${day}:${mealB.slot}`) && m.id === 'anya';
+          if (!isTarget) expect(a).toBe(b);
+        }
+      }
+    }
+    // все 5 целей реально применены
+    slots.forEach((slot, i) => {
+      const target = memberSlotPool(slot, members[i % members.length])[0];
+      expect(mealForMember(after[i].find((m) => m.slot === slot)!, 'anya')!.id).toBe(target.id);
+    });
+  });
+
+  test('небезопасная замена (вне пула) игнорируется, базовая неделя не меняется', () => {
+    const members = family();
+    const before = buildWeek(members, 7, {}, 'shared');
+    // Жёсткая аллергия: блюдо с яйцами вне жёстко-безопасного пула, swap должен игнорироваться
+    const allergic = baseMember({ id: 'allergic', name: 'Вера', restrictions: [{ tag: 'яйца', kind: 'allergy' }] });
+    const withAllergic = [...members, allergic];
+    const base = buildWeek(withAllergic, 7, {}, 'shared');
+    const blocked = RECIPES.find((r) => r.slot === 'dinner' && blockedFor(r, allergic));
+    expect(blocked).toBeDefined();
+    const after = buildWeek(withAllergic, 7, { '1:dinner:allergic': blocked!.id }, 'shared');
+    for (let day = 0; day < 7; day++) {
+      for (const mealB of base[day]) {
+        const mealA = after[day].find((m) => m.slot === mealB.slot)!;
+        expect(mealA.byMember).toEqual(mealB.byMember);
+      }
     }
   });
 });

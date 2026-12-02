@@ -2,16 +2,102 @@ import { useMemo, useState } from 'react';
 import { Sheet, Segmented, Empty, useToast } from '../components/ui';
 import Tilt from '../components/Tilt';
 import ProdGlyph from '../components/ProdGlyph';
+import Avatar from '../components/Avatar';
 import { useStore } from '../state/store';
-import { PRODUCTS, STORES, cartTotal, deliveryFor, itemCost, POINTS_RATE, POINTS_SPEND_CAP, REGIONS, regionById, storesInRegion } from '../data/products';
-import { fmtRub, cartSafetyAudit } from '../lib/nutrition';
+import {
+  PRODUCTS, STORES, cartTotal, deliveryFor, itemCost, POINTS_RATE, POINTS_SPEND_CAP,
+  REGIONS, regionById, storesInRegion, searchCities,
+  type CitySearchRow,
+} from '../data/products';
+import {
+  fmtRub, cartSafetyAudit, aggregateCart, buildWeek, cartPerMember,
+} from '../lib/nutrition';
 import type { Order } from '../lib/types';
+
+/* ==================== Выбор города: красивый поиск ==================== */
+
+function RegionSheet({
+  open, currentId, onClose, onPick,
+}: {
+  open: boolean;
+  currentId: string;
+  onClose: () => void;
+  onPick: (row: CitySearchRow) => void;
+}) {
+  const [query, setQuery] = useState('');
+  const rows = useMemo(() => searchCities(query), [query]);
+  const qNorm = query.trim();
+  // «Добавить город» показываем только когда ни один известный город
+  // не начинается с запроса (иначе «казан» породит дубль рядом с «Казанью»)
+  const canAddCustom =
+    qNorm.length >= 2 &&
+    !rows.some((r) => r.name.toLowerCase().startsWith(qNorm.toLowerCase()));
+  // Пользовательский город в дружелюбном виде: id хранит имя с заглавной буквы,
+  // поэтому карточка региона и тосты показывают «Можайск», а не «можайск»
+  const customName = qNorm.charAt(0).toUpperCase() + qNorm.slice(1);
+
+  return (
+    <Sheet open={open} onClose={onClose} title="Ваш город" tall>
+      <div className="city-search">
+        <span className="city-search-icon">🔍</span>
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Начните писать: Сочи, Казань…"
+          aria-label="Поиск города"
+          autoFocus
+        />
+        {query && (
+          <button className="city-search-clear" onClick={() => setQuery('')} aria-label="Очистить поиск">✕</button>
+        )}
+      </div>
+
+      {!qNorm && (
+        <p className="hint" style={{ margin: '10px 0 6px' }}>
+          Города с 🛍 — магазины уже подключены. Любой другой город можно добавить — корзина посчитается по универсальным ценам.
+        </p>
+      )}
+
+      <div className="city-list">
+        {rows.map((row) => (
+          <button
+            key={row.id}
+            className={'city-row' + (row.id === currentId ? ' city-current' : '')}
+            onClick={() => onPick(row)}
+          >
+            <span className="city-dot" aria-hidden>📍</span>
+            <span className="city-name">{row.name}</span>
+            {row.supported && <i className="city-badge">🛍 магазины</i>}
+            {row.id === currentId && <span className="city-check" aria-label="Текущий город">✓</span>}
+          </button>
+        ))}
+        {rows.length === 0 && !canAddCustom && (
+          <p className="hint" style={{ padding: '14px 4px' }}>Ничего не нашлось. Напишите название полностью — и добавьте город вручную.</p>
+        )}
+        {canAddCustom && (
+          <button
+            className="city-row city-add"
+            onClick={() => onPick({ name: customName, supported: false, id: 'custom:' + customName })}
+          >
+            <span className="city-dot" aria-hidden>➕</span>
+            <span className="city-name">Добавить «{customName}»</span>
+            <i className="city-badge city-badge-soft">универсальные цены</i>
+          </button>
+        )}
+      </div>
+    </Sheet>
+  );
+}
+
+/* ==================== Маркет ==================== */
 
 export default function Market({ go }: { go: (tab: string) => void }) {
   const { state, dispatch } = useStore();
   const toast = useToast();
   const [slot, setSlot] = useState<string | null>(null);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [regionOpen, setRegionOpen] = useState(false);
   const [method, setMethod] = useState<'sbp' | 'card' | 'balance'>('sbp');
   const [usePoints, setUsePoints] = useState(false);
   const [success, setSuccess] = useState<Order | null>(null);
@@ -23,6 +109,14 @@ export default function Market({ go }: { go: (tab: string) => void }) {
     () => regionStores.find((s) => s.id === state.storeId) ?? regionStores[0] ?? STORES[0],
     [regionStores, state.storeId],
   );
+
+  // Неделя и РАЗБИВКА корзины по людям: одна корзина «в целом»,
+  // но каждый продукт посчитан из личного меню каждого участника
+  const week = useMemo(
+    () => buildWeek(state.members, state.weekSeed, state.swaps, state.planMode),
+    [state.members, state.weekSeed, state.swaps, state.planMode],
+  );
+  const perMember = useMemo(() => cartPerMember(week), [week]);
 
   const comparison = useMemo(() => {
     const rows = regionStores.map((s) => {
@@ -38,6 +132,17 @@ export default function Market({ go }: { go: (tab: string) => void }) {
   // ПОВТОРНАЯ аллергенная проверка корзины против АКТУАЛЬНЫХ профилей (ТЗ п.18):
   // профиль или состав могли измениться после добавления товаров.
   const cartConflicts = useMemo(() => cartSafetyAudit(cart, state.members), [cart, state.members]);
+
+  const pickCity = (row: CitySearchRow) => {
+    dispatch({ type: 'region-set', id: row.id });
+    setRegionOpen(false);
+    toast(row.id === state.regionId ? `Вы уже в городе «${row.name}»` : `Город: ${row.name} 📍`);
+  };
+
+  const resyncCart = () => {
+    dispatch({ type: 'cart-set', items: aggregateCart(week) });
+    toast('Корзина пересобрана из меню недели 🧺');
+  };
 
   if (cart.length === 0 && !success) {
     return (
@@ -59,6 +164,11 @@ export default function Market({ go }: { go: (tab: string) => void }) {
   const paid = sel.total - pointsSpent;
   const cashback = Math.round((paid * store.cashback) / 100);
   const pointsEarned = Math.round(paid * POINTS_RATE);
+
+  const priceHint =
+    region.priceFactor >= 1
+      ? 'базовые цены'
+      : `цены ≈${Math.round((1 - region.priceFactor) * 100)}% ниже Москвы`;
 
   const confirm = () => {
     const order: Order = {
@@ -110,25 +220,25 @@ export default function Market({ go }: { go: (tab: string) => void }) {
       <div className="page-head"><h1>Маркет</h1><p>Сравните цены и выберите магазин</p></div>
 
       <section className="section region-section">
-        <div className="section-head"><h2>Регион</h2><span className="hint">цены и доступные магазины зависят от региона</span></div>
-        <div className="chips">
-          {REGIONS.map((r) => (
-            <button
-              key={r.id}
-              className={'chip' + (r.id === region.id ? ' chip-on' : '')}
-              onClick={() => dispatch({ type: 'region-set', id: r.id })}
-            >
-              {r.name}
-            </button>
-          ))}
-        </div>
+        <div className="section-head"><h2>Регион</h2><span className="hint">цены и магазины зависят от города</span></div>
+        <button className="region-card" onClick={() => setRegionOpen(true)} aria-label={`Изменить город, сейчас ${region.name}`}>
+          <span className="region-emoji" aria-hidden>📍</span>
+          <span className="region-info">
+            <b>{region.name}</b>
+            <span>{regionStores.length} магазинов · {priceHint}</span>
+          </span>
+          <span className="region-change">Изменить</span>
+        </button>
       </section>
 
       <section className="section">
         <div className="section-head">
           <h2>Корзина · {cart.length} позиций</h2>
-          <button className="link" onClick={() => { dispatch({ type: 'cart-clear' }); toast('Корзина очищена'); }}>Очистить</button>
+          <button className="link" onClick={resyncCart}>Пересобрать из меню</button>
         </div>
+        <p className="hint" style={{ marginTop: -6, marginBottom: 10 }}>
+          Одна корзина на всю семью: продукты посчитаны из меню <b>каждого</b> — под карточкой видно, кому и сколько.
+        </p>
         {cartConflicts.length > 0 && (
           <div className="reliability reliability-specialist cart-conflict">
             <b>⚠ {cartConflicts.length} позиция(и) корзины противоречат ограничениям участников</b>
@@ -141,12 +251,27 @@ export default function Market({ go }: { go: (tab: string) => void }) {
         <ul className="cart-list">
           {cart.map((i) => {
             const p = PRODUCTS.find((x) => x.id === i.productId)!;
+            const breakdown = perMember[i.productId];
+            const who = breakdown
+              ? state.members.filter((m) => breakdown[m.id] > 0)
+              : [];
             return (
               <li key={i.productId} className="cart-item">
                 <span className="cart-emoji"><ProdGlyph id={p.id} emoji={p.emoji} size={22} /></span>
                 <div className="cart-info">
                   <b>{p.name}</b>
                   <span>{fmtRub(Math.round(itemCost(i.productId, i.grams, store.id, region.id)))} в {store.name}</span>
+                  {who.length > 0 && (
+                    <span className="cart-who">
+                      {who.map((m) => (
+                        <span key={m.id} className="cart-who-chip">
+                          <Avatar member={m} size={16} />
+                          {m.name.split(' ')[0]} {Math.round(breakdown[m.id])} {p.unit}
+                        </span>
+                      ))}
+                    </span>
+                  )}
+                  {!breakdown && <span className="cart-who"><span className="cart-who-chip cart-who-manual">✍️ добавлено вручную</span></span>}
                 </div>
                 <div className="stepper">
                   <button onClick={() => dispatch({ type: 'cart-grams', productId: i.productId, grams: i.grams - 50 })}>−</button>
@@ -252,6 +377,13 @@ export default function Market({ go }: { go: (tab: string) => void }) {
         </button>
         <p className="hint">Демо-оплата: деньги не списываются. В продакшн здесь ЮKassa/СБП и фискальный чек ОФД.</p>
       </Sheet>
+
+      <RegionSheet
+        open={regionOpen}
+        currentId={region.id}
+        onClose={() => setRegionOpen(false)}
+        onPick={pickCity}
+      />
     </div>
   );
 }

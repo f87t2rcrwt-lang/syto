@@ -1,0 +1,708 @@
+     1→import type {
+     2→  Member, MealSlot, PlannedMeal, Recipe, CartItem,
+     3→  Restriction, AllergenStatus, Product, ExtraFood, PlanMode,
+     4→} from './types';
+     5→import { isHardRestriction } from './types';
+     6→import { RECIPES } from '../data/recipes';
+     7→import {
+     8→  PRODUCTS, DERIVED_ALLERGENS, allergenPresenceFor,
+     9→} from '../data/products';
+    10→import { activityAnchor } from './science';
+    11→
+    12→export const SLOTS: MealSlot[] = ['breakfast', 'lunch', 'dinner', 'snack'];
+    13→export const SLOT_LABEL: Record<MealSlot, string> = {
+    14→  breakfast: 'Завтрак',
+    15→  lunch: 'Обед',
+    16→  dinner: 'Ужин',
+    17→  snack: 'Перекус',
+    18→};
+    19→export const SLOT_SHARE: Record<MealSlot, number> = {
+    20→  breakfast: 0.27,
+    21→  lunch: 0.34,
+    22→  dinner: 0.29,
+    23→  snack: 0.1,
+    24→};
+    25→export const DAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+    26→
+    27→/* ==================== Безопасный ввод ==================== */
+    28→
+    29→/** Приводит числовой параметр профиля к безопасному значению (NaN/Infinity/границы). */
+    30→function safeNum(v: number, min: number, max: number, fallback: number): number {
+    31→  const n = Number(v);
+    32→  if (!Number.isFinite(n)) return fallback;
+    33→  if (n < min) return min;
+    34→  if (n > max) return max;
+    35→  return n;
+    36→}
+    37→
+    38→function safeMember(m: Member): Member {
+    39→  return {
+    40→    ...m,
+    41→    age: safeNum(m.age, 1, 120, 30),
+    42→    weight: safeNum(m.weight, 3, 300, 60),
+    43→    height: safeNum(m.height, 50, 250, 165),
+    44→    activity: safeNum(m.activity, 1.2, 1.9, 1.6),
+    45→  };
+    46→}
+    47→
+    48→export function isChild(m: Member): boolean {
+    49→  return m.age < 18;
+    50→}
+    51→
+    52→/**
+    53→ * Возраст из даты рождения (ISO YYYY-MM-DD). Честный расчёт по годам/месяцам/дням:
+    54→ * день рождения в этом году ещё не наступил → на 1 год младше.
+    55→ * Возвращает NaN при некорректной дате — вызывающий код должен обработать.
+    56→ * Используется ТОЛЬКО при сохранении профиля; во время расчётов всегда m.age.
+    57→ */
+    58→export function ageFromBirthDate(iso: string | undefined, now: Date = new Date()): number {
+    59→  if (!iso || typeof iso !== 'string') return NaN;
+    60→  const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    61→  if (!m) return NaN;
+    62→  const y = +m[1], mo = +m[2], d = +m[3];
+    63→  if (!Number.isFinite(y) || !Number.isFinite(mo) || !Number.isFinite(d)) return NaN;
+    64→  if (mo < 1 || mo > 12 || d < 1 || d > 31) return NaN;
+    65→  const birth = new Date(y, mo - 1, d);
+    66→  if (isNaN(birth.getTime())) return NaN;
+    67→  // Date автокорректирует неверные даты (например, 31 февраля → 3 марта).
+    68→  // Проверяем, что созданная дата совпадает с введённой — иначе считаем невалидной.
+    69→  if (birth.getFullYear() !== y || birth.getMonth() !== mo - 1 || birth.getDate() !== d) return NaN;
+    70→  let age = now.getFullYear() - birth.getFullYear();
+    71→  const monthDelta = now.getMonth() - birth.getMonth();
+    72→  if (monthDelta < 0 || (monthDelta === 0 && now.getDate() < birth.getDate())) age--;
+    73→  return age >= 0 && age <= 130 ? age : NaN;
+    74→}
+    75→
+    76→/* ==================== Ограничения и аллергенные статусы ==================== */
+    77→
+    78→/** Все теги ограничений данного типа (для UI и обратной совместимости). */
+    79→export function restrictionTags(m: Member, hard: boolean): string[] {
+    80→  return (m.restrictions ?? [])
+    81→    .filter((r) => (hard ? isHardRestriction(r.kind) : !isHardRestriction(r.kind)))
+    82→    .map((r) => r.tag);
+    83→}
+    84→
+    85→function recipeTagSetFor(r: Recipe): Set<string> {
+    86→  const tags = new Set<string>(r.tags);
+    87→  for (const ing of r.ingredients) {
+    88→    const p = PRODUCTS.find((x) => x.id === ing.productId);
+    89→    p?.tags.forEach((t) => tags.add(t));
+    90→    // сам id продукта тоже участвует (для производных карт)
+    91→    tags.add(ing.productId);
+    92→  }
+    93→  return tags;
+    94→}
+    95→
+    96→/**
+    97→ * ЕДИНЫЙ механизм аллергенного статуса рецепта по конкретному аллергену (ТЗ п.13–15).
+    98→ * Приоритет: содержит (прямой/производный) → может содержать (mayContain ингредиента)
+    99→ * → состав неизвестен (неизвестный ингредиент) → не обнаружен в проверенном составе.
+   100→ * 'verified-free' НЕ означает абсолютную безопасность.
+   101→ */
+   102→export function recipeAllergenStatus(r: Recipe, tag: string): AllergenStatus {
+   103→  const tagSet = recipeTagSetFor(r);
+   104→  if (tagSet.has(tag)) return 'contains';
+   105→  const derived = DERIVED_ALLERGENS[tag] ?? [];
+   106→  if (derived.some((pid) => tagSet.has(pid))) return 'contains';
+   107→  let anyUnknown = false;
+   108→  let anyMay = false;
+   109→  for (const ing of r.ingredients) {
+   110→    const p = PRODUCTS.find((x) => x.id === ing.productId);
+   111→    if (!p) { anyUnknown = true; continue; }
+   112→    const st = allergenPresenceFor(p, tag);
+   113→    if (st === 'contains') return 'contains';
+   114→    if (st === 'may-contain') anyMay = true;
+   115→    if (st === 'unknown') anyUnknown = true;
+   116→  }
+   117→  if (anyMay) return 'may-contain';
+   118→  return anyUnknown ? 'unknown' : 'verified-free';
+   119→}
+   120→
+   121→/** Причина блокировки: restriction, бьющий в рецепт (жёсткие/все виды — см. параметр). */
+   122→function hitsRestriction(member: Member, r: Recipe, kinds: 'hard' | 'soft' | 'all'): Restriction | undefined {
+   123→  const list = (member.restrictions ?? []).filter((x) =>
+   124→    kinds === 'all' ? true : kinds === 'hard' ? isHardRestriction(x.kind) : !isHardRestriction(x.kind),
+   125→  );
+   126→  for (const res of list) {
+   127→    const st = recipeAllergenStatus(r, res.tag);
+   128→    if (kinds === 'hard') {
+   129→      // Жёсткие ограничения: блокирует ЛЮБОЕ присутствие кроме 'verified-free'
+   130→      // (contains/may-contain/unknown — не считаем безопасным, ТЗ п.13/17).
+   131→      if (st !== 'verified-free') return res;
+   132→    } else {
+   133→      // Мягкие: избегаем только подтверждённого присутствия.
+   134→      if (st === 'contains') return res;
+   135→    }
+   136→  }
+   137→  return undefined;
+   138→}
+   139→
+   140→/** Рецепт блокирован жёсткими ограничениями человека? Возвращает причину или undefined. */
+   141→export function blockedFor(r: Recipe, member: Member): Restriction | undefined {
+   142→  return hitsRestriction(member, r, 'hard');
+   143→}
+   144→
+   145→/** Есть ли мягкое (нежёсткое) ограничение на рецепт. */
+   146→function softBlockedFor(r: Recipe, member: Member): boolean {
+   147→  return hitsRestriction(member, r, 'soft') !== undefined;
+   148→}
+   149→
+   150→/**
+   151→ * Мягкое ограничение, бьющее в рецепт («не любит» и т.п.) — публичная версия для UI.
+   152→ * Не блокирует блюдо, но помечает «не всем подходит».
+   153→ */
+   154→export function softHitFor(r: Recipe, member: Member): Restriction | undefined {
+   155→  return hitsRestriction(member, r, 'soft');
+   156→}
+   157→
+   158→/**
+   159→ * Жёстко-безопасный пул слота для человека (без нарушения аллергий/непереносимостей/принципов).
+   160→ * Сначала отдаём то, что не бьёт и мягкие ограничения; если пусто — просто жёстко-безопасное.
+   161→ */
+   162→export function memberSlotPool(slot: MealSlot, member: Member): Recipe[] {
+   163→  const pool = RECIPES.filter((r) => r.slot === slot && !blockedFor(r, member));
+   164→  const softFree = pool.filter((r) => !softBlockedFor(r, member));
+   165→  return softFree.length ? softFree : pool;
+   166→}
+   167→
+   168→/** Семейно-безопасный пул: рецепты, подходящие всем (жёстко). */
+   169→export function familySlotPool(slot: MealSlot, members: Member[]): Recipe[] {
+   170→  return RECIPES.filter((r) => r.slot === slot && members.every((m) => !blockedFor(r, m)));
+   171→}
+   172→
+   173→/**
+   174→ * Семейный пул для ручного выбора «Всем» (SwapSheet): приоритет блюдам, которые
+   175→ * не бьют мягкие ограничения никого (не любит / образ жизни). Если таких нет —
+   176→ * просто жёстко-безопасные (та же логика, что в автоплане).
+   177→ */
+   178→export function familySlotPoolPreferSoft(slot: MealSlot, members: Member[]): Recipe[] {
+   179→  const base = familySlotPool(slot, members);
+   180→  const softFree = base.filter((r) => members.every((m) => !softBlockedFor(r, m)));
+   181→  return softFree.length ? softFree : base;
+   182→}
+   183→
+   184→/** Легаси-API: рецепты, безопасные для всех (с учётом старых dislikes как мягких). */
+   185→export function availableRecipes(slot: MealSlot, members: Member[]): Recipe[] {
+   186→  return RECIPES.filter(
+   187→    (r) => r.slot === slot && members.every((m) => !blockedFor(r, m) && !softBlockedFor(r, m)),
+   188→  ).length > 0
+   189→    ? RECIPES.filter((r) => r.slot === slot && members.every((m) => !blockedFor(r, m) && !softBlockedFor(r, m)))
+   190→    : familySlotPool(slot, members);
+   191→}
+   192→
+   193→/** Безопасен ли рецепт для всей семьи (жёсткие ограничения). */
+   194→export function recipeSafeForFamily(r: Recipe, members: Member[]): boolean {
+   195→  return members.every((m) => !blockedFor(r, m));
+   196→}
+   197→
+   198→/** Безопасен ли рецепт для конкретного человека (жёсткие ограничения). */
+   199→export function recipeSafeForMember(r: Recipe, member: Member): boolean {
+   200→  return !blockedFor(r, member);
+   201→}
+   202→
+   203→/** Причина блокировки рецепта для человека — человекочитаемая строка. */
+   204→export function blockReason(r: Recipe, member: Member): string | undefined {
+   205→  const hit = blockedFor(r, member);
+   206→  if (!hit) return undefined;
+   207→  const kindLabel: Record<string, string> = {
+   208→    allergy: 'аллергия',
+   209→    intolerance: 'непереносимость',
+   210→    never: 'принципиально не ест',
+   211→    religious: 'религиозное/этическое ограничение',
+   212→    hate: 'не любит',
+   213→    lifestyle: 'пищевой образ жизни',
+   214→    temporary: 'временное ограничение',
+   215→  };
+   216→  return `${kindLabel[hit.kind] ?? 'ограничение'}: ${hit.tag}`;
+   217→}
+   218→
+   219→/**
+   220→ * Конфликт отдельного ПРОДУКТА с жёсткими ограничениями человека (для корзины/дневника).
+   221→ * Возвращает человекочитаемую строку причины или undefined.
+   222→ */
+   223→export function hardConflictForProduct(p: Product | undefined, m: Member): string | undefined {
+   224→  const kindLabel: Record<string, string> = {
+   225→    allergy: 'аллергия', intolerance: 'непереносимость',
+   226→    never: 'принципиально не ест', religious: 'религ./этика',
+   227→  };
+   228→  for (const res of m.restrictions ?? []) {
+   229→    if (!isHardRestriction(res.kind)) continue;
+   230→    const st = p ? allergenPresenceFor(p, res.tag) : 'unknown';
+   231→    if (st !== 'verified-free') {
+   232→      const extra =
+   233→        st === 'may-contain' ? ' (возможные следы)' :
+   234→        st === 'unknown' ? ' (состав не подтверждён)' : '';
+   235→      return `${kindLabel[res.kind] ?? 'ограничение'}: ${res.tag}${extra}`;
+   236→    }
+   237→  }
+   238→  return undefined;
+   239→}
+   240→
+   241→export interface CartConflict {
+   242→  productId: string;
+   243→  productName: string;
+   244→  memberId: string;
+   245→  memberName: string;
+   246→  reason: string;
+   247→}
+   248→
+   249→/**
+   250→ * ПОВТОРНАЯ проверка корзины против АКТУАЛЬНЫХ ограничений всех участников (ТЗ п.18).
+   251→ * Профиль или состав могли измениться после наполнения корзины — нельзя полагаться
+   252→ * на проверку, выполненную в момент добавления. Запускается при каждом рендере Маркета.
+   253→ */
+   254→export function cartSafetyAudit(items: { productId: string; grams: number }[], members: Member[]): CartConflict[] {
+   255→  const out: CartConflict[] = [];
+   256→  for (const item of items) {
+   257→    const p = PRODUCTS.find((x) => x.id === item.productId);
+   258→    const name = p?.name ?? item.productId;
+   259→    for (const m of members) {
+   260→      const reason = hardConflictForProduct(p, m);
+   261→      if (reason) {
+   262→        out.push({
+   263→          productId: item.productId, productName: name,
+   264→          memberId: m.id, memberName: m.name, reason,
+   265→        });
+   266→      }
+   267→    }
+   268→  }
+   269→  return out;
+   270→}
+   271→
+   272→/* ==================== Энергетика (реестр: science.ts) ==================== */
+   273→
+   274→/**
+   275→ * Основной обмен (BMR). Это НЕ суточная норма и НЕ ориентир потребления!
+   276→ * Возвращает null, когда формулы BMR к возрасту не применимы (дети <3 лет:
+   277→ * расчёт ведётся напрямую от ккал/кг, см. memberKcal).
+   278→ *
+   279→ * Дети 3–17: Schofield (FAO/WHO/UNU 1985; мальчики 10–18: 17.686·W + 658.2 —
+   280→ *   коэффициент сверён с публикацией, см. реестр 'schofield-1985').
+   281→ * Взрослые ≥18: Mifflin–St Jeor (1990, ±10%).
+   282→ */
+   283→export function memberBmr(m: Member): number | null {
+   284→  const s = safeMember(m);
+   285→  if (s.age < 3) return null; // BMR-формулы к возрасту <3 не применимы
+   286→  if (isChild(s)) {
+   287→    const w = s.weight;
+   288→    let bmr: number;
+   289→    if (s.sex === 'm') {
+   290→      bmr = s.age <= 10 ? 22.706 * w + 504.3 : 17.686 * w + 658.2;
+   291→    } else {
+   292→      bmr = s.age <= 10 ? 20.315 * w + 485.9 : 13.384 * w + 692.6;
+   293→    }
+   294→    return Number.isFinite(bmr) ? bmr : null;
+   295→  }
+   296→  const bmr =
+   297→    s.sex === 'm'
+   298→      ? 10 * s.weight + 6.25 * s.height - 5 * s.age + 5
+   299→      : 10 * s.weight + 6.25 * s.height - 5 * s.age - 161;
+   300→  return Number.isFinite(bmr) && bmr > 0 ? bmr : null;
+   301→}
+   302→
+   303→/**
+   304→ * ОРИЕНТИР ПОТРЕБЛЕНИЯ (TEE с поправкой на цель у взрослых). Это расчётная оценка,
+   305→ * а не медицинская норма — см. статус достоверности (kcalReliability в science.ts).
+   306→ *
+   307→ * Дети <3: FAO/WHO/UNU ≈80 ккал/кг (грубый ориентир).
+   308→ * Дети 3–17: Schofield × PAL (якоря 1.4/1.6/1.8, EFSA 2013); множители целей к детям НЕ применяются.
+   309→ * Взрослые: Mifflin × PAL; цель «снижение» = умеренный дефицит ×0.85 (NICE PH53, постепенный подход);
+   310→ *   «набор» = ×1.12 (постепенный профицит).
+   311→ */
+   312→export function memberKcal(m: Member): number {
+   313→  const s = safeMember(m);
+   314→  if (s.age < 3) {
+   315→    return Math.round(s.weight * 80);
+   316→  }
+   317→  const pal = activityAnchor(s.activity);
+   318→  if (isChild(s)) {
+   319→    const bmr = memberBmr(s);
+   320→    if (bmr === null) return 1200;
+   321→    const v = Math.round((bmr * pal) / 10) * 10;
+   322→    return Number.isFinite(v) && v > 0 ? v : 1200;
+   323→  }
+   324→  const bmr = memberBmr(s) ?? (10 * s.weight + 6.25 * s.height - 5 * s.age);
+   325→  const goalFactor = s.goal === 'lose' ? 0.85 : s.goal === 'gain' ? 1.12 : 1;
+   326→  const v = Math.round((bmr * pal * goalFactor) / 10) * 10;
+   327→  return Number.isFinite(v) && v > 0 ? v : 1200;
+   328→}
+   329→
+   330→/** Возрастная категория ребёнка (для UI). */
+   331→export function childCategory(age: number): string {
+   332→  if (age < 3) return 'Малыш (1–2)';
+   333→  if (age < 7) return 'Дошкольник';
+   334→  if (age < 13) return 'Школьник 6–12';
+   335→  return 'Подросток';
+   336→}
+   337→
+   338→/** Используемый метод расчёта — короткая строка (полные данные: science.ts → kcalReliability). */
+   339→export function kcalMethod(m: Member): string {
+   340→  const rawAge = Number((m as any)?.age);
+   341→  const pal = activityAnchor(Number((m as any)?.activity));
+   342→  if (!Number.isFinite(rawAge) || rawAge < 1) return 'методика не применима';
+   343→  if (rawAge < 3) return 'FAO/WHO/UNU ≈80 ккал/кг (грубый ориентир)';
+   344→  if (isChild(m)) return `Schofield (FAO/WHO/UNU 1985) × PAL ${pal} (EFSA 2013)`;
+   345→  return `Mifflin–St Jeor (1990) × PAL ${pal} (EFSA 2013)`;
+   346→}
+   347→
+   348→/**
+   349→ * БЖУ — расчётный ориентир (класс А), построенный на референсных значениях (класс Б).
+   350→ *
+   351→ * Белок: дети по EFSA 2012 PRI — 1–2 года: 0.97 г/кг; 3–17 лет: 0.85 г/кг.
+   352→ *        Взрослые по целям (см. реестр 'adult-protein-goals'):
+   353→ *        снижение 1.8 г/кг (сохранение тощей массы в дефиците), поддержка/набор 1.6 г/кг.
+   354→ * Жиры:  доля энергии (EFSA 2013 RI): 1–2 года ≈40%E; 3–17 лет 30%E (середина RI 25–35);
+   355→ *        взрослые 30%E (внутри RI 20–35, согласовано с WHO <30%E).
+   356→ * Углеводы: остаток калорий (классический баланс энергий).
+   357→ * Результат — приблизительный популяционный ориентир, НЕ индивидуальное назначение.
+   358→ */
+   359→export function memberMacros(m: Member) {
+   360→  const kcal = memberKcal(m);
+   361→  const s = safeMember(m);
+   362→  let pPerKg: number;
+   363→  if (isChild(s)) {
+   364→    pPerKg = s.age < 3 ? 0.97 : 0.85; // EFSA 2012 PRI
+   365→  } else {
+   366→    pPerKg = s.goal === 'lose' ? 1.8 : 1.6; // см. реестр 'adult-protein-goals'
+   367→  }
+   368→  const p = Math.max(0, Math.round(pPerKg * s.weight));
+   369→  const fatPctE = isChild(s) ? (s.age < 3 ? 0.4 : 0.3) : 0.3;
+   370→  const f = Math.max(0, Math.round((kcal * fatPctE) / 9));
+   371→  const c = Math.max(0, Math.round((kcal - p * 4 - f * 9) / 4));
+   372→  return { kcal, p, f, c };
+   373→}
+   374→
+   375→export function familyKcal(members: Member[]): number {
+   376→  return members.reduce((s, m) => s + memberKcal(m), 0);
+   377→}
+   378→
+   379→/* ==================== Планирование недели ==================== */
+   380→
+   381→function mulberry(seed: number) {
+   382→  // Канонический mulberry32 (FINAL AUDIT D1.2: был урезан один шаг смешивания
+   383→  // и вызов Math.imul с одним аргументом — TS2554; в рантайме второй аргумент
+   384→  // становился 0, что нейтрализовало шаг). Детерминированность сохранена.
+   385→  let a = seed >>> 0;
+   386→  return () => {
+   387→    a |= 0;
+   388→    a = (a + 0x6d2b79f5) | 0;
+   389→    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+   390→    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+   391→    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+   392→  };
+   393→}
+   394→
+   395→/**
+   396→ * Генерация недельного меню.
+   397→ *
+   398→ * Режим mode='shared' (по умолчанию, прежнее поведение):
+   399→ * Стратегия на каждый день/слот:
+   400→ * 1. Если есть семейство-безопасный пул (подходит всем по жёстким ограничениям и
+   401→ *    не бьёт мягкие) — одно блюдо на всех (общий режим, удобно готовить).
+   402→ * 2. Если общего безопасного нет — каждому подбирается личное блюдо из его
+   403→ *    жёстко-безопасного пула (сначала без мягких конфликтов).
+   404→ * 3. Человеку без безопасных вариантов — null (пустой слот), никакого случайного fallback.
+   405→ *    Неизвестный состав не считается безопасным (ТЗ п.17).
+   406→ *
+   407→ * Режим mode='personal' («каждому своё»): общий шаг пропускается — каждому
+   408→ * участнику сразу подбирается личное блюдо из ЕГО безопасного пула.
+   409→ * Аллергены и ограничения учитываются у каждого независимо.
+   410→ *
+   411→ * Замены: ключ `day:slot:memberId` меняет блюдо конкретному человеку (если рецепт
+   412→ * входит в его жёстко-безопасный пул, иначе замена игнорируется — безопасность выше выбора).
+   413→ * Ключ `day:slot` (без memberId) задаёт общее блюдо слота для всех (только в режиме 'shared').
+   414→ */
+   415→export function buildWeek(
+   416→  members: Member[],
+   417→  seed: number,
+   418→  swaps: Record<string, string>,
+   419→  mode: PlanMode = 'shared',
+   420→): PlannedMeal[][] {
+   421→  const rand = mulberry(seed * 7919 + 13);
+   422→
+   423→  // Личный ГПСЧ на каждого человека: замена блюда ОДНОМУ участнику НЕ сдвигает
+   424→  // случайный выбор у остальных (иначе смена блюда одному «перетасовывала» бы
+   425→  // меню всей семьи — именно на это жаловался пользователь).
+   426→  const memberRandCache = new Map<string, () => number>();
+   427→  const memberRand = (m: Member): (() => number) => {
+   428→    let r = memberRandCache.get(m.id);
+   429→    if (!r) {
+   430→      let h = 0;
+   431→      for (const ch of m.id) h = (h * 31 + ch.charCodeAt(0)) | 0;
+   432→      r = mulberry((seed * 7919 + 13 + h) | 0);
+   433→      memberRandCache.set(m.id, r);
+   434→    }
+   435→    return r;
+   436→  };
+   437→
+   438→  const usedShared: Record<MealSlot, string[]> = { breakfast: [], lunch: [], dinner: [], snack: [] };
+   439→  const usedByMember: Record<string, Record<MealSlot, string[]>> = {};
+   440→  for (const m of members) {
+   441→    usedByMember[m.id] = { breakfast: [], lunch: [], dinner: [], snack: [] };
+   442→  }
+   443→
+   444→  /** Личное блюдо участника в слоте: swap (если валиден) → разнообразный выбор из его пула → null. */
+   445→  const personalFor = (m: Member, slot: MealSlot, day: number): Recipe | undefined => {
+   446→    const personalSwapId = swaps[`${day}:${slot}:${m.id}`];
+   447→    if (personalSwapId) {
+   448→      const personal = memberSlotPool(slot, m).find((r) => r.id === personalSwapId);
+   449→      if (personal) return personal;
+   450→    }
+   451→    const pool = memberSlotPool(slot, m);
+   452→    const recent = usedByMember[m.id][slot];
+   453→    return pickWithVariety(pool, recent, memberRand(m));
+   454→  };
+   455→
+   456→  const week: PlannedMeal[][] = [];
+   457→  for (let day = 0; day < 7; day++) {
+   458→    const meals: PlannedMeal[] = [];
+   459→    for (const slot of SLOTS) {
+   460→      // --- Пытаемся общее блюдо (только в режиме 'shared') ---
+   461→      const sharedPoolBase = mode === 'shared' ? familySlotPool(slot, members) : [];
+   462→      const sharedPoolSoft = sharedPoolBase.filter((r) => members.every((m) => !softBlockedFor(r, m)));
+   463→      const sharedPool = sharedPoolSoft.length ? sharedPoolSoft : sharedPoolBase;
+   464→
+   465→      // Легаси-swap на весь слот: валиден, только если рецепт в семейном пуле
+   466→      const legacySwapId = swaps[`${day}:${slot}`];
+   467→      let sharedRecipe: Recipe | undefined;
+   468→      if (legacySwapId) {
+   469→        sharedRecipe = sharedPool.find((r) => r.id === legacySwapId);
+   470→      }
+   471→      if (!sharedRecipe) {
+   472→        sharedRecipe = pickWithVariety(sharedPool, usedShared[slot], rand);
+   473→      }
+   474→
+   475→      if (sharedRecipe) {
+   476→        const byMember: Record<string, string | null> = {};
+   477→        const gramsByMember: Record<string, number> = {};
+   478→        for (const m of members) {
+   479→          // индивидуальная замена поверх общего блюда
+   480→          const personalSwapId = swaps[`${day}:${slot}:${m.id}`];
+   481→          let personal: Recipe | undefined = personalSwapId
+   482→            ? memberSlotPool(slot, m).find((r) => r.id === personalSwapId)
+   483→            : undefined;
+   484→          if (!personal) personal = sharedRecipe;
+   485→          byMember[m.id] = personal.id;
+   486→          gramsByMember[m.id] = portionGrams(m, slot, personal);
+   487→          if (personal.id === sharedRecipe.id) {
+   488→            usedShared[slot].push(personal.id);
+   489→            if (usedShared[slot].length > 3) usedShared[slot].shift();
+   490→          }
+   491→        }
+   492→        const allSame = members.every((m) => byMember[m.id] === sharedRecipe!.id);
+   493→        meals.push({
+   494→          slot,
+   495→          byMember,
+   496→          gramsByMember,
+   497→          shared: allSame,
+   498→        });
+   499→        continue;
+   500→      }
+   501→
+   502→      // --- Общего безопасного нет (или режим 'personal'): индивидуальные блюда ---
+   503→      const byMember: Record<string, string | null> = {};
+   504→      const gramsByMember: Record<string, number> = {};
+   505→      let anyDish = false;
+   506→      for (const m of members) {
+   507→        const personal = personalFor(m, slot, day);
+   508→        if (personal) {
+   509→          byMember[m.id] = personal.id;
+   510→          gramsByMember[m.id] = portionGrams(m, slot, personal);
+   511→          usedByMember[m.id][slot].push(personal.id);
+   512→          if (usedByMember[m.id][slot].length > 3) usedByMember[m.id][slot].shift();
+   513→          anyDish = true;
+   514→        } else {
+   515→          byMember[m.id] = null;
+   516→          gramsByMember[m.id] = 0;
+   517→        }
+   518→      }
+   519→      meals.push({
+   520→        slot,
+   521→        byMember,
+   522→        gramsByMember,
+   523→        shared: false,
+   524→        empty: !anyDish,
+   525→        emptyReason: anyDish
+   526→          ? (mode === 'personal'
+   527→            ? 'Личный рацион: у каждого своё блюдо'
+   528→            : 'Общего безопасного блюда нет — подобраны индивидуальные')
+   529→          : 'Нет безопасных рецептов для текущих ограничений',
+   530→      });
+   531→    }
+   532→    week.push(meals);
+   533→  }
+   534→  return week;
+   535→}
+   536→
+   537→/** Порция человека (г) под его норму и конкретный рецепт. */
+   538→export function portionGrams(m: Member, slot: MealSlot, recipe: Recipe): number {
+   539→  const slotKcal = memberKcal(m) * SLOT_SHARE[slot];
+   540→  if (!recipe.kcal100) return 0;
+   541→  return Math.max(0, Math.round((slotKcal / recipe.kcal100) * 100));
+   542→}
+   543→
+   544→function pickWithVariety(pool: Recipe[], recent: string[], rand: () => number): Recipe | undefined {
+   545→  if (!pool.length) return undefined;
+   546→  const fresh = pool.filter((r) => !recent.includes(r.id));
+   547→  const from = fresh.length ? fresh : pool;
+   548→  return from[Math.floor(rand() * from.length)];
+   549→}
+   550→
+   551→/** Рецепт участника в слоте (или null). */
+   552→export function mealForMember(meal: PlannedMeal, memberId: string): Recipe | null {
+   553→  const id = meal.byMember[memberId];
+   554→  if (!id) return null;
+   555→  return RECIPES.find((r) => r.id === id) ?? null;
+   556→}
+   557→
+   558→/** Общий рецепт слота (если у всех одно блюдо). */
+   559→export function mealSharedRecipe(meal: PlannedMeal): Recipe | null {
+   560→  const ids = new Set(Object.values(meal.byMember));
+   561→  if (ids.size !== 1) return null;
+   562→  const id = [...ids][0];
+   563→  return id ? RECIPES.find((r) => r.id === id) ?? null : null;
+   564→}
+   565→
+   566→export function mealFamilyGrams(meal: PlannedMeal): number {
+   567→  return Object.values(meal.gramsByMember).reduce((s, g) => s + g, 0);
+   568→}
+   569→
+   570→/** Калории порции конкретного человека в слоте (по ЕГО блюду). */
+   571→export function mealKcalForMember(meal: PlannedMeal, memberId: string): number {
+   572→  const r = mealForMember(meal, memberId);
+   573→  if (!r) return 0;
+   574→  return Math.round(((meal.gramsByMember[memberId] ?? 0) * r.kcal100) / 100);
+   575→}
+   576→
+   577→/** Легаси-хелпер: безопасно получить рецепт по id. */
+   578→export function recipeByIdSafe(id: string | null): Recipe | null {
+   579→  if (!id) return null;
+   580→  return RECIPES.find((x) => x.id === id) ?? null;
+   581→}
+   582→
+   583→/* ==================== Фактически съеденное ==================== */
+   584→
+   585→export const eatenKey = (day: number, slot: MealSlot, memberId: string) => `${day}:${slot}:${memberId}`;
+   586→
+   587→/** Граммы, которые человек фактически съел в слоте (0 — пропустил, undefined-статус — не отмечено). */
+   588→export function eatenGrams(meal: PlannedMeal, memberId: string, rec?: { status: string; grams?: number }): number | undefined {
+   589→  const planned = meal.gramsByMember[memberId] ?? 0;
+   590→  if (!rec) return undefined; // не отмечено — считаем «план», не съеденное
+   591→  if (rec.status === 'skipped') return 0;
+   592→  if (rec.status === 'full') return planned;
+   593→  return Math.max(0, Math.min(planned, rec.grams ?? planned)); // partial
+   594→}
+   595→
+   596→/** Ккал фактически съеденного в слоте. */
+   597→export function eatenKcalForMember(meal: PlannedMeal, memberId: string, rec?: { status: string; grams?: number }): number {
+   598→  const g = eatenGrams(meal, memberId, rec);
+   599→  if (g === undefined) return 0;
+   600→  const r = mealForMember(meal, memberId);
+   601→  if (!r) return 0;
+   602→  return Math.round((g * r.kcal100) / 100);
+   603→}
+   604→
+   605→export function eatenMacrosForMember(meal: PlannedMeal, memberId: string, rec?: { status: string; grams?: number }) {
+   606→  const g = eatenGrams(meal, memberId, rec);
+   607→  const r = mealForMember(meal, memberId);
+   608→  if (g === undefined || !r) return { kcal: 0, p: 0, f: 0, c: 0 };
+   609→  const k = g / 100;
+   610→  return {
+   611→    kcal: Math.round(r.kcal100 * k),
+   612→    p: Math.round(r.p100 * k),
+   613→    f: Math.round(r.f100 * k),
+   614→    c: Math.round(r.c100 * k),
+   615→  };
+   616→}
+   617→
+   618→/** Ккал дополнительных продуктов человека за день. */
+   619→export function extraKcalForMember(extra: { kcal100: number; grams: number }[]): number {
+   620→  return Math.round(extra.reduce((s, e) => s + (e.kcal100 * e.grams) / 100, 0));
+   621→}
+   622→
+   623→/** Сводка дня человека: план / съедено (включая доп. еду) / остаток до ориентира. */
+   624→export function dayIntakeForMember(
+   625→  week: PlannedMeal[][],
+   626→  day: number,
+   627→  m: Member,
+   628→  eaten: Record<string, { status: string; grams?: number }>,
+   629→  extra: ExtraFood[],
+   630→) {
+   631→  const target = memberKcal(m);
+   632→  let plannedKcal = 0;
+   633→  let eatenKcal = 0;
+   634→  for (const meal of week[day] ?? []) {
+   635→    plannedKcal += mealKcalForMember(meal, m.id);
+   636→    eatenKcal += eatenKcalForMember(meal, m.id, eaten[eatenKey(day, meal.slot, m.id)]);
+   637→  }
+   638→  const extras = extra.filter((e) => e.memberId === m.id && e.day === day);
+   639→  const extraKcal = extraKcalForMember(extras);
+   640→  eatenKcal += extraKcal;
+   641→  return {
+   642→    target,
+   643→    plannedKcal,
+   644→    eatenKcal,
+   645→    extraKcal,
+   646→    remaining: Math.max(0, target - eatenKcal),
+   647→    extras,
+   648→  };
+   649→}
+   650→
+   651→/* ==================== Корзина ==================== */
+   652→
+   653→/**
+   654→ * Агрегация корзины из недели по ИНДИВИДУАЛЬНЫМ блюдам.
+   655→ * Ингредиенты одинаковых продуктов суммируются; пустые слоты пропускаются.
+   656→ * Аллергенная безопасность гарантирована построением week (only safe recipes),
+   657→ * НО при рендере корзины выполняется повторный аудит (cartSafetyAudit — ТЗ п.18):
+   658→ * профиль или состав могли измениться после добавления.
+   659→ */
+   660→export function aggregateCart(week: PlannedMeal[][]): CartItem[] {
+   661→  const acc: Record<string, number> = {};
+   662→  for (const day of week) {
+   663→    for (const meal of day) {
+   664→      for (const [memberId, recipeId] of Object.entries(meal.byMember)) {
+   665→        if (!recipeId) continue;
+   666→        const r = RECIPES.find((x) => x.id === recipeId);
+   667→        if (!r) continue;
+   668→        const grams = meal.gramsByMember[memberId] ?? 0;
+   669→        if (grams <= 0 || !r.baseGrams) continue;
+   670→        const scale = grams / r.baseGrams;
+   671→        for (const ing of r.ingredients) {
+   672→          acc[ing.productId] = (acc[ing.productId] ?? 0) + ing.grams * scale;
+   673→        }
+   674→      }
+   675→    }
+   676→  }
+   677→  return Object.entries(acc)
+   678→    .map(([productId, grams]) => ({ productId, grams: Math.ceil(grams / 50) * 50 }))
+   679→    .sort((a, b) => b.grams - a.grams);
+   680→}
+   681→
+   682→/** Корзина по рецепту на всю семью (добавление из общего каталога рецептов). */
+   683→export function recipeToCart(r: Recipe, members: Member[], slot: MealSlot): CartItem[] {
+   684→  if (!recipeSafeForFamily(r, members)) return [];
+   685→  const totalKcal = members.reduce((s, m) => s + memberKcal(m) * SLOT_SHARE[slot], 0);
+   686→  const grams = (totalKcal / r.kcal100) * 100;
+   687→  const scale = r.baseGrams ? grams / r.baseGrams : 0;
+   688→  return r.ingredients.map((i) => ({
+   689→    productId: i.productId,
+   690→    grams: Math.ceil((i.grams * scale) / 50) * 50,
+   691→  }));
+   692→}
+   693→
+   694→/** Корзина по рецепту для КОНКРЕТНОГО человека (индивидуальная порция). */
+   695→export function recipeToCartForMember(r: Recipe, m: Member, slot: MealSlot): CartItem[] {
+   696→  if (!recipeSafeForMember(r, m)) return [];
+   697→  const grams = portionGrams(m, slot, r);
+   698→  const scale = r.baseGrams ? grams / r.baseGrams : 0;
+   699→  return r.ingredients.map((i) => ({
+   700→    productId: i.productId,
+   701→    grams: Math.ceil((i.grams * scale) / 50) * 50,
+   702→  }));
+   703→}
+   704→
+   705→export function fmtRub(n: number): string {
+   706→  return n.toLocaleString('ru-RU', { maximumFractionDigits: 0 }) + ' ₽';
+   707→}
+   708→

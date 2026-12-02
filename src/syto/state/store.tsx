@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useReducer, type ReactNode, type Dispatch } from 'react';
 import type { AppState, Member, CartItem, Order, Tx, PartnerApp, EatenRecord, ExtraFood, Restriction, SpecialState, Measurement, PlanMode } from '../lib/types';
 import { isHardRestriction } from '../lib/types';
-import { STORES, cartTotal, deliveryFor, POINTS_RATE, REGIONS, storesInRegion } from '../data/products';
+import { STORES, cartTotal, deliveryFor, POINTS_RATE, REGIONS, regionById, storesInRegion } from '../data/products';
 
 const KEY = 'syto:v1';
 
@@ -134,7 +134,9 @@ export function migrate(raw: any): AppState {
   const safeMembers = members.length ? members : seeded.members;
 
   let regionId = p.regionId ?? seeded.regionId;
-  if (!REGIONS.find((r) => r.id === regionId)) regionId = seeded.regionId;
+  // Валидация через regionById: принимает и встроенные, и пользовательские города
+  // (custom:<Имя>, добавленные через поиск в разделе «Регион»)
+  if (!regionById(regionId)) regionId = seeded.regionId;
   let storeId = p.storeId ?? seeded.storeId;
   const regionStores = storesInRegion(regionId);
   if (!regionStores.find((s) => s.id === storeId)) storeId = regionStores[0]?.id ?? storeId;
