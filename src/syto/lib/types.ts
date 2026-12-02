@@ -76,6 +76,13 @@ export interface Member {
   goal: Goal; // для детей принудительно 'keep' в логике расчёта
   /** Особое состояние взрослого: требует статуса «подтверждение специалиста». */
   specialState?: SpecialState;
+  /**
+   * Индивидуальный множитель аппетита (тонкая настройка порций).
+   * 1.0 — ориентир из формул; 0.8 — ест меньше на 20%; 1.2 — больше на 20%.
+   * Диапазон 0.8–1.2 — защита от клинически опасных отклонений.
+   * Применяется в portionGrams к итоговой порции (а не к BMR/TEE — ориентир в UI не меняется).
+   */
+  appetite?: number;
   /** История измерений роста/веса (без интерпретации; добавляется при изменении веса/роста). */
   measurements?: Measurement[];
   /** Полный список ограничений с категориями (источник истины). */
@@ -212,6 +219,17 @@ export interface Order {
   slot: string;
   status: string;
   demo: boolean;
+  /** Этапы доставки: для отрисовки прогресса (если задано — переопределяет status). */
+  deliverySteps?: DeliveryStep[];
+}
+
+/** Один этап доставки: заголовок, иконка, время наступления (если есть). */
+export interface DeliveryStep {
+  id: string;
+  label: string;
+  emoji: string;
+  at?: string; // ISO datetime
+  done?: boolean;
 }
 
 export interface Tx {
@@ -268,6 +286,60 @@ export interface FavWeek {
   savedAt: string;
 }
 
+/**
+ * Запись в архиве недель: что планировали и что съели фактически.
+ * Сохраняется автоматически в конце недели (или вручную из экрана «Неделя»).
+ * Архивируем «что готовили 12-ю неделю» — план и факт, чтобы видеть динамику.
+ */
+export interface WeekHistoryItem {
+  id: string;
+  /** Дата начала недели (Пн, ISO). */
+  weekStart: string;
+  /** Дата сохранения в архив. */
+  savedAt: string;
+  seed: number;
+  swaps: Record<string, string>;
+  planMode: PlanMode;
+  /** Сводка по неделе: суммарный план и съеденное (в ккал). */
+  summary: WeekHistorySummary;
+  /** Имена участников на момент сохранения (для отображения, если состав семьи изменился). */
+  memberNames: string[];
+}
+
+export interface WeekHistorySummary {
+  /** Суммарный план ккал на неделю по всем участникам. */
+  planKcal: number;
+  /** Суммарно съедено (по факту). */
+  eatenKcal: number;
+  /** Процент выполнения плана: eatenKcal / planKcal * 100 (0–100+). */
+  pct: number;
+  /** Сколько приёмов было отмечено съеденным vs сколько запланировано. */
+  mealsMarked: number;
+  mealsTotal: number;
+}
+
+/** Товар в холодильнике: productId → количество (г/мл), срок годности. */
+export interface FridgeItem {
+  productId: string;
+  grams: number;
+  /** ISO YYYY-MM-DD — срок годности (или undefined, если срок не указан). */
+  expiresAt?: string;
+  /** Когда добавлено в холодильник (ISO). */
+  addedAt: string;
+}
+
+/** Настройки уведомлений (PWA push). */
+export interface NotificationSettings {
+  /** Разрешены ли уведомления в приложении (тумблер в кабинете). */
+  enabled: boolean;
+  /** Напомнить «пора готовить ужин» за N минут до слота ужина. */
+  cookReminder: boolean;
+  /** Напоминание о доставке: «доставка приедет в 19:00». */
+  deliveryReminder: boolean;
+  /** Время по умолчанию для напоминания о готовке (HH:MM) — к ужину. */
+  cookTime?: string;
+}
+
 export interface AppState {
   onboarded: boolean;
   role: Role;
@@ -288,14 +360,20 @@ export interface AppState {
    * корзины (чек-лист остатков), но исключаются из итогов и из заказа.
    */
   pantry: string[];
+  /** Список «в холодильнике» с количествами и сроками (скоропорт) — вычитается из корзины. */
+  fridge: FridgeItem[];
   /** Любимые недели для повторного использования. */
   favWeeks: FavWeek[];
+  /** Архив недель: «что готовили N-ю неделю» (план vs съедено). */
+  weekHistory: WeekHistoryItem[];
   /** Фото готовых блюд от семьи: recipeId -> data URL («наше фото»). */
   familyDishPhotos: Record<string, string>;
   /** Код семьи (SYTO-XXXX) для синхронизации между устройствами. */
   familyCode?: string;
   /** Время последней успешной синхронизации с облаком (ISO). */
   cloudSyncedAt?: string;
+  /** Автосохранение в облако с debounce (после изменения состояния). */
+  autoSync: boolean;
   storeId: string;
   balance: number;
   points: number;
@@ -308,4 +386,6 @@ export interface AppState {
   eaten: Record<string, EatenRecord>;
   /** Дополнительная еда вне плана */
   extraFoods: ExtraFood[];
+  /** Настройки уведомлений PWA (push). */
+  notifications: NotificationSettings;
 }

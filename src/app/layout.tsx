@@ -10,6 +10,9 @@ export const metadata: Metadata = {
     "СЫТО — что приготовить семье: рацион, калории, рецепты, корзина и доставка из любимых магазинов.",
   keywords: ["СЫТО", "меню", "рецепты", "семья", "калории", "доставка продуктов"],
   authors: [{ name: "СЫТО" }],
+  manifest: "/manifest.webmanifest",
+  applicationName: "СЫТО",
+  appleWebApp: { capable: true, title: "СЫТО", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {

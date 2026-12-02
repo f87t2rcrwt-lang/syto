@@ -11,9 +11,10 @@ import {
 } from '../data/products';
 import {
   fmtRub, cartSafetyAudit, aggregateCart, buildWeek, cartPerMember, activeCartItems,
+  applyFridgeToCart, fridgeAvailableForCart,
 } from '../lib/nutrition';
 import { buildShoppingListText, downloadTextFile } from '../lib/shoppingList';
-import type { Order } from '../lib/types';
+import type { Order, DeliveryStep } from '../lib/types';
 
 /* ==================== Выбор города: красивый поиск ==================== */
 
@@ -112,7 +113,11 @@ export default function Market({ go }: { go: (tab: string) => void }) {
   );
 
   // «Есть дома»: эти товары остаются в списке (чек-лист остатков), но не покупаются
-  const active = useMemo(() => activeCartItems(cart, state.pantry), [cart, state.pantry]);
+  // + Холодильник: реальные остатки вычитаются из активной корзины по граммовкам
+  const activeAfterPantry = useMemo(() => activeCartItems(cart, state.pantry), [cart, state.pantry]);
+  const active = useMemo(() => applyFridgeToCart(activeAfterPantry, state.fridge), [activeAfterPantry, state.fridge]);
+  // Какие продукты в корзине есть в холодильнике (для подсветки в карточках)
+  const fridgeAvailable = useMemo(() => fridgeAvailableForCart(cart, state.fridge), [cart, state.fridge]);
   const [exportOpen, setExportOpen] = useState(false);
 
   // Неделя и РАЗБИВКА корзины по людям: одна корзина «в целом»,
@@ -190,11 +195,21 @@ export default function Market({ go }: { go: (tab: string) => void }) {
       : `цены ≈${Math.round((1 - region.priceFactor) * 100)}% ниже Москвы`;
 
   const confirm = () => {
+    const orderDate = new Date().toISOString();
+    // Этапы доставки: «Заказ принят» → «Собирается» → «Курьер в пути» → «Доставлен»
+    // В демо: первый шаг — сразу сделан, остальные «ожидаем».
+    const slotStr = slot ?? store.slots[0];
+    const deliverySteps: DeliveryStep[] = [
+      { id: 'placed', label: 'Заказ принят', emoji: '📝', at: orderDate, done: true },
+      { id: 'prep', label: 'Собирается', emoji: '📦', done: false },
+      { id: 'courier', label: 'Курьер в пути', emoji: '🛵', done: false },
+      { id: 'delivered', label: `Доставлен · ${slotStr}`, emoji: '✅', done: false },
+    ];
     const order: Order = {
       id: 'S-' + (1043 + state.orders.length),
-      date: new Date().toISOString(),
+      date: orderDate,
       storeId: store.id,
-      items: active, // покупаем только то, чего нет дома
+      items: active, // покупаем только то, чего нет дома и нет в холодильнике
       itemsTotal: sel.items,
       delivery: sel.delivery,
       pointsSpent,
@@ -202,9 +217,10 @@ export default function Market({ go }: { go: (tab: string) => void }) {
       method,
       cashback,
       pointsEarned,
-      slot: slot ?? store.slots[0],
+      slot: slotStr,
       status: 'Собирается',
       demo: true, // демо-заказ: реальная оплата не проводится
+      deliverySteps,
     };
     dispatch({ type: 'checkout', order });
     setCheckoutOpen(false);
@@ -224,6 +240,20 @@ export default function Market({ go }: { go: (tab: string) => void }) {
             <div><b className="green">+{fmtRub(success.cashback)}</b><span>кэшбэк в баланс</span></div>
             <div><b className="green">+{success.pointsEarned}</b><span>баллов</span></div>
           </div>
+          {/* Этапы доставки на странице успеха */}
+          {success.deliverySteps && success.deliverySteps.length > 0 && (
+            <div className="delivery-steps" style={{ marginTop: 14, background: 'var(--card)' }}>
+              {success.deliverySteps.map((st) => (
+                <div key={st.id} className={'delivery-step' + (st.done ? ' done' : '')}>
+                  <span className="delivery-step-icon">{st.done ? '✓' : st.emoji}</span>
+                  <div className="delivery-step-info">
+                    <b>{st.label}</b>
+                    <span>{st.at ? new Date(st.at).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'ожидается'}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
           <p className="hint">Статус заказа — в кабинете. Чек придёт от магазина через ОФД.</p>
           <div className="btn-row">
             <button className="btn btn-dark btn-block" onClick={() => { setSuccess(null); go('cabinet'); }}>К заказам</button>
@@ -288,6 +318,8 @@ export default function Market({ go }: { go: (tab: string) => void }) {
               ? state.members.filter((m) => breakdown[m.id] > 0)
               : [];
             const atHome = state.pantry.includes(i.productId);
+            const fridgeHave = fridgeAvailable.find((x) => x.productId === i.productId)?.available ?? 0;
+            const fridgeLeft = Math.max(0, i.grams - fridgeHave);
             return (
               <li key={i.productId} className={'cart-item' + (atHome ? ' cart-item-home' : '')}>
                 <span className="cart-emoji"><ProdGlyph id={p.id} emoji={p.emoji} size={22} /></span>
@@ -296,8 +328,15 @@ export default function Market({ go }: { go: (tab: string) => void }) {
                   <span>
                     {atHome
                       ? '🏠 есть дома — не покупаем'
-                      : `${fmtRub(Math.round(itemCost(i.productId, i.grams, store.id, region.id)))} в ${store.name}`}
+                      : fridgeLeft === 0
+                        ? '🧊 всё есть в холодильнике — не покупаем'
+                        : `${fmtRub(Math.round(itemCost(i.productId, fridgeLeft, store.id, region.id)))} в ${store.name}`}
                   </span>
+                  {fridgeHave > 0 && !atHome && (
+                    <span className="cart-fridge-line">
+                      🧊 {fridgeHave} г в холодильнике → купить {fridgeLeft} г
+                    </span>
+                  )}
                   {who.length > 0 && (
                     <span className="cart-who">
                       {who.map((m) => (

@@ -43,7 +43,7 @@ const HARD_KINDS: { v: RestrictionKind; label: string }[] = [
 function blank(): Member {
   return {
     id: 'm' + Date.now(), name: '', emoji: '🧑', avatarMode: 'illustration', role: 'other',
-    sex: 'f', age: 30, weight: 65, height: 170, activity: 1.375, goal: 'keep',
+    sex: 'f', age: 30, weight: 65, height: 170, activity: 1.375, goal: 'keep', appetite: 1,
     restrictions: [], allergies: [], dislikes: [],
   };
 }
@@ -289,6 +289,42 @@ export function FamilySheet({
               <p className="hint">Рост и вес хранятся без медицинской интерпретации: стандарты ВОЗ 0–5 (2006) и 5–19 (2007) в приложении не реализованы — оценку развития даёт педиатр. Категории ИМТ взрослых к детям не применяются.</p>
             </div>
           )}
+
+          {/* ===== Тонкая настройка порций: «аппетит ±20%» ===== */}
+          <Field label="Аппетит" hint="Сдвиньте, если человек ест меньше или больше ориентира. Меню пересчитает порции под аппетит — ориентир ккал в профиле не меняется.">
+            <div className="appetite-field">
+              <div className="appetite-field-top">
+                <b>{Math.round((Number(editing.appetite ?? 1)) * 100)}% от ориентира</b>
+                <span className="appetite-value">
+                  {Number(editing.appetite ?? 1) < 1
+                    ? 'ест меньше'
+                    : Number(editing.appetite ?? 1) > 1
+                      ? 'ест больше'
+                      : 'по норме'}
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0.8}
+                max={1.2}
+                step={0.05}
+                value={Number(editing.appetite ?? 1)}
+                onChange={(e) => setEditing({ ...editing, appetite: +e.target.value })}
+                className="appetite-slider"
+                aria-label="Аппетит от 80% до 120%"
+              />
+              <div className="appetite-presets">
+                {[0.8, 0.9, 1, 1.1, 1.2].map((v) => (
+                  <button
+                    key={v}
+                    className={Number(editing.appetite ?? 1) === v ? 'on' : ''}
+                    onClick={() => setEditing({ ...editing, appetite: v })}
+                    type="button"
+                  >{Math.round(v * 100)}%</button>
+                ))}
+              </div>
+            </div>
+          </Field>
 
           {/* ===== Статус достоверности + расчётный ориентир (ТЗ п.1/8) ===== */}
           {(() => {

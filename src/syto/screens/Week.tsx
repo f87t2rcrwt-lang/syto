@@ -1,15 +1,16 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useToast } from '../components/ui';
 import DishVisual from '../components/DishVisual';
 import Avatar from '../components/Avatar';
 import { SwapSheet, type SwapTarget } from '../components/SwapSheet';
-import { useStore } from '../state/store';
+import { useStore, buildWeekHistorySummary, weekStartISO } from '../state/store';
 import {
   buildWeek, memberKcal, mealKcalForMember, aggregateCart,
   SLOT_LABEL, DAYS, mealForMember,
 } from '../lib/nutrition';
+import { shareWeekUrl, readWeekFromUrl, clearWeekFromUrl } from '../lib/weekShare';
 import { RecipeSheet } from './Recipes';
-import type { Member, PlanMode } from '../lib/types';
+import type { Member, PlanMode, WeekHistoryItem } from '../lib/types';
 
 /** Крупный и понятный переключатель режима плана (можно нажать в 2 года). */
 function ModeSwitch({ mode, onPick }: { mode: PlanMode; onPick: (m: PlanMode) => void }) {
@@ -48,6 +49,16 @@ export default function Week({ go }: { go: (tab: string) => void }) {
     () => buildWeek(state.members, state.weekSeed, state.swaps, state.planMode),
     [state.members, state.weekSeed, state.swaps, state.planMode],
   );
+
+  // Если в URL есть ?week=... — применяем неделю из ссылки (один раз за визит)
+  useEffect(() => {
+    const shared = readWeekFromUrl();
+    if (!shared) return;
+    clearWeekFromUrl();
+    if (shared.seed === state.weekSeed && shared.mode === state.planMode) return;
+    dispatch({ type: 'week-load', seed: shared.seed, swaps: shared.swaps, planMode: shared.mode });
+    toast('Применена неделя из ссылки ✓');
+  }, []);
 
   const viewMember: Member | null = state.members.find((m) => m.id === viewMemberId) ?? null;
 
@@ -145,6 +156,60 @@ export default function Week({ go }: { go: (tab: string) => void }) {
         >
           ♡ Сохранить как любимую
         </button>
+        {/* Шеринг недели ссылкой — виральная петля «покажи меню подруге» */}
+        <button
+          className="btn btn-ghost"
+          onClick={async () => {
+            const url = shareWeekUrl({ seed: state.weekSeed, swaps: state.swaps, mode: state.planMode });
+            const text = `СЫТО — наша неделька. Открой ссылку и увидишь то же меню: ${url}`;
+            try {
+              if (navigator.share) await navigator.share({ title: 'СЫТО · неделя', text, url });
+              else {
+                try { await navigator.clipboard.writeText(url); toast('Ссылка на неделю скопирована ✓'); }
+                catch { toast('Скопируйте ссылку из адресной строки'); }
+              }
+            } catch { /* отмена */ }
+          }}
+        >
+          🔗 Поделиться
+        </button>
+        {/* Сохранить неделю в архив (история: план vs съедено) */}
+        <button
+          className="btn btn-ghost"
+          onClick={() => {
+            const summary = buildWeekHistorySummary(state.members, state.weekSeed, state.swaps, state.planMode, state.eaten);
+            const item: WeekHistoryItem = {
+              id: 'h' + Date.now(),
+              weekStart: weekStartISO(),
+              savedAt: new Date().toISOString(),
+              seed: state.weekSeed,
+              swaps: { ...state.swaps },
+              planMode: state.planMode,
+              summary,
+              memberNames: state.members.map((m) => m.name),
+            };
+            dispatch({ type: 'weekhistory-save', week: item });
+            toast(`Неделя в архив ✓ — съели ${summary.pct}% от плана`);
+          }}
+        >
+          📸 В архив
+        </button>
+      </div>
+
+      {/* Бар «Поделиться»: компактная ссылка + кнопки «копировать / поделиться / QR» */}
+      <div className="share-week-bar">
+        <div>
+          <b>🔗 Поделиться неделей</b>
+          <span>отправьте подруге — увидит ту же неделю и сможет применить</span>
+        </div>
+        <button
+          className="btn btn-dark btn-sm"
+          onClick={async () => {
+            const url = shareWeekUrl({ seed: state.weekSeed, swaps: state.swaps, mode: state.planMode });
+            try { await navigator.clipboard.writeText(url); toast('Ссылка скопирована ✓'); }
+            catch { toast(url); }
+          }}
+        >Копировать</button>
       </div>
 
       {state.favWeeks.length > 0 && (

@@ -1,6 +1,7 @@
 import type {
   Member, MealSlot, PlannedMeal, Recipe, CartItem,
   Restriction, AllergenStatus, Product, ExtraFood, PlanMode,
+  FridgeItem,
 } from './types';
 import { isHardRestriction } from './types';
 import { RECIPES } from '../data/recipes';
@@ -585,7 +586,34 @@ function applySwapsToWeek(
 export function portionGrams(m: Member, slot: MealSlot, recipe: Recipe): number {
   const slotKcal = memberKcal(m) * SLOT_SHARE[slot];
   if (!recipe.kcal100) return 0;
-  return Math.max(0, Math.round((slotKcal / recipe.kcal100) * 100));
+  // Тонкая настройка аппетита ±20% (0.8–1.2). Дефолт 1.
+  const appetite = Number.isFinite(Number(m.appetite)) ? Math.max(0.8, Math.min(1.2, Number(m.appetite))) : 1;
+  return Math.max(0, Math.round((slotKcal / recipe.kcal100) * 100 * appetite));
+}
+
+/**
+ * Товары «есть дома» с реальным количеством (холодильник) — вычитаются из корзины.
+ * Возвращает массив с пересчётом: если в холодильнике 200 г молока, а в корзине 1000 г —
+ * вернётся 800 г к покупке; если в холодильнике ≥ корзины — 0 (всё есть).
+ */
+export function applyFridgeToCart(cart: CartItem[], fridge: FridgeItem[]): CartItem[] {
+  const map = new Map(fridge.map((f) => [f.productId, f.grams]));
+  return cart
+    .map((i) => {
+      const have = map.get(i.productId) ?? 0;
+      if (have <= 0) return i;
+      const need = Math.max(0, i.grams - have);
+      return { productId: i.productId, grams: need };
+    })
+    .filter((i) => i.grams > 0);
+}
+
+/** Сколько продуктов есть дома (для показа «из них N дома») по корзине. */
+export function fridgeAvailableForCart(cart: CartItem[], fridge: FridgeItem[]): { productId: string; available: number }[] {
+  const map = new Map(fridge.map((f) => [f.productId, f.grams]));
+  return cart
+    .map((i) => ({ productId: i.productId, available: Math.min(i.grams, map.get(i.productId) ?? 0) }))
+    .filter((x) => x.available > 0);
 }
 
 function pickWithVariety(pool: Recipe[], recent: string[], rand: () => number): Recipe | undefined {

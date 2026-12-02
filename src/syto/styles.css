@@ -1396,3 +1396,271 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   position: absolute; top: -18px; left: 50%; transform: translateX(-50%);
   font-size: 10px; font-weight: 800; color: var(--muted); white-space: nowrap;
 }
+
+/* ==================== Автосинхронизация: тумблер + индикатор ==================== */
+.sync-autosave {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  background: rgba(47, 122, 77, 0.06); border: 1px solid var(--line); border-radius: 12px;
+  padding: 10px 12px; margin: 10px 0;
+}
+.autosync-toggle {
+  display: flex; align-items: center; gap: 10px; background: transparent; border: 0; cursor: pointer;
+  font: inherit; padding: 0; text-align: left;
+}
+.autosync-toggle b { font-size: 13.5px; }
+.autosync-dot {
+  width: 12px; height: 12px; border-radius: 50%;
+  background: var(--muted); border: 2px solid var(--line);
+  transition: background .2s, border-color .2s;
+}
+.autosync-toggle.on .autosync-dot {
+  background: var(--green); border-color: var(--green);
+  box-shadow: 0 0 0 4px rgba(47, 122, 77, 0.18);
+}
+.autosync-state {
+  font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap;
+}
+
+/* ==================== Карточка «Холодильник» ==================== */
+.fridge-card {
+  display: flex; flex-direction: column; gap: 10px;
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md);
+  padding: 16px;
+}
+.fridge-head { display: flex; align-items: center; gap: 10px; }
+.fridge-head .fridge-emoji { font-size: 26px; }
+.fridge-head div { display: flex; flex-direction: column; gap: 2px; }
+.fridge-head b { font-size: 14.5px; }
+.fridge-head span { color: var(--muted); font-size: 12.5px; }
+.fridge-add {
+  display: flex; gap: 6px; align-items: center;
+  background: rgba(47, 122, 77, 0.04); border: 1px solid var(--line);
+  border-radius: 12px; padding: 8px;
+}
+.fridge-add select, .fridge-add input {
+  border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font: inherit;
+  font-size: 13px; min-width: 0;
+}
+.fridge-add select { flex: 1; }
+.fridge-list {
+  list-style: none; padding: 0; margin: 0;
+  display: flex; flex-direction: column; gap: 6px;
+  max-height: 280px; overflow-y: auto;
+}
+.fridge-item {
+  display: flex; align-items: center; gap: 10px;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px;
+}
+.fridge-item-expired { border-color: #d97757; background: rgba(217, 119, 87, 0.06); }
+.fridge-glyph {
+  width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;
+  background: rgba(47, 122, 77, 0.06); border-radius: 10px; flex-shrink: 0;
+}
+.fridge-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.fridge-info b { font-size: 13.5px; }
+.fridge-info .fridge-fresh { font-size: 11px; font-weight: 700; color: var(--muted); }
+.fridge-fresh-expired { color: #d97757 !important; }
+.fridge-fresh-soon { color: #c08a3b !important; }
+.fridge-fresh-ok { color: var(--green-deep); }
+.fridge-fresh-none { color: var(--muted); }
+.fridge-item .stepper { margin-left: auto; }
+.fridge-item .stepper span { font-size: 12px; min-width: 56px; text-align: center; }
+
+/* ==================== Карточка «История недель» ==================== */
+.week-history-card {
+  display: flex; flex-direction: column; gap: 10px;
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md);
+  padding: 16px;
+}
+.week-history-head { display: flex; align-items: center; gap: 10px; }
+.week-history-head .week-history-emoji { font-size: 26px; }
+.week-history-head div { display: flex; flex-direction: column; gap: 2px; }
+.week-history-head b { font-size: 14.5px; }
+.week-history-head span { color: var(--muted); font-size: 12.5px; }
+.week-current-summary {
+  background: rgba(47, 122, 77, 0.04); border: 1px solid var(--line);
+  border-radius: 12px; padding: 12px;
+}
+.week-current-summary > b { font-size: 13px; display: block; margin-bottom: 8px; }
+.wcs-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.wcs-row span { font-size: 12px; color: var(--muted); }
+.wcs-row b { color: var(--text); }
+.wcs-progress {
+  position: relative; height: 8px; background: var(--line); border-radius: 4px;
+  margin-top: 8px; overflow: hidden;
+}
+.wcs-progress i {
+  position: absolute; left: 0; top: 0; bottom: 0;
+  background: var(--green); border-radius: 4px;
+  transition: width .3s;
+}
+.wcs-progress span {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+  font-size: 10px; font-weight: 800; color: var(--text);
+  background: var(--card); padding: 1px 6px; border-radius: 6px;
+}
+.week-history-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.week-history-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px;
+}
+.week-history-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.week-history-info b { font-size: 13.5px; }
+.week-history-info span { font-size: 11.5px; color: var(--muted); }
+.whi-progress {
+  position: relative; height: 6px; background: var(--line); border-radius: 3px;
+  margin-top: 4px; overflow: hidden;
+}
+.whi-progress i {
+  position: absolute; left: 0; top: 0; bottom: 0;
+  background: var(--green); border-radius: 3px;
+}
+.whi-progress span {
+  position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+  font-size: 9.5px; font-weight: 800; color: var(--text);
+}
+.week-history-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+
+/* ==================== Карточка «Уведомления» ==================== */
+.notif-card {
+  display: flex; flex-direction: column; gap: 10px;
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md);
+  padding: 16px;
+}
+.notif-head { display: flex; align-items: center; gap: 10px; }
+.notif-head .notif-emoji { font-size: 26px; }
+.notif-head div { display: flex; flex-direction: column; gap: 2px; }
+.notif-head b { font-size: 14.5px; }
+.notif-head span { color: var(--muted); font-size: 12.5px; }
+.notif-perm { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.notif-perm-state {
+  font-size: 11px; font-weight: 700; padding: 4px 8px; border-radius: 8px;
+  background: rgba(47, 122, 77, 0.1); color: var(--green-deep);
+}
+.notif-perm-state.soft { background: var(--bg); color: var(--muted); }
+.notif-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px;
+}
+.notif-row > div { display: flex; flex-direction: column; gap: 2px; }
+.notif-row b { font-size: 13px; }
+.notif-row span { font-size: 11px; color: var(--muted); }
+.notif-row .switch {
+  width: 48px; height: 28px; border-radius: 16px; background: var(--line);
+  border: 0; padding: 2px; cursor: pointer; transition: background .2s;
+  flex-shrink: 0;
+}
+.notif-row .switch span {
+  display: block; width: 24px; height: 24px; border-radius: 50%;
+  background: white; box-shadow: 0 1px 3px rgba(0,0,0,.2);
+  transition: transform .2s;
+}
+.notif-row .switch.on { background: var(--green); }
+.notif-row .switch.on span { transform: translateX(20px); }
+.notif-time { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: rgba(47, 122, 77, 0.04); border-radius: 10px; }
+.notif-time label { font-size: 12px; color: var(--muted); }
+.notif-time input { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font: inherit; font-size: 13px; }
+.notif-tests { display: flex; gap: 8px; }
+
+/* ==================== Этапы доставки (заказ) ==================== */
+.delivery-steps {
+  display: flex; flex-direction: column; gap: 4px;
+  padding: 12px 14px;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 12px;
+  margin-top: 8px;
+}
+.delivery-step {
+  display: flex; align-items: center; gap: 10px;
+  padding: 6px 0;
+  position: relative;
+}
+.delivery-step:not(:last-child)::before {
+  content: ''; position: absolute; left: 13px; top: 28px; bottom: -6px; width: 2px;
+  background: var(--line);
+}
+.delivery-step.done:not(:last-child)::before { background: var(--green); }
+.delivery-step-icon {
+  width: 28px; height: 28px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--card); border: 2px solid var(--line);
+  font-size: 13px; flex-shrink: 0; z-index: 1;
+}
+.delivery-step.done .delivery-step-icon {
+  background: var(--green); border-color: var(--green); color: white;
+}
+.delivery-step-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.delivery-step-info b { font-size: 12.5px; }
+.delivery-step-info span { font-size: 10.5px; color: var(--muted); }
+.delivery-step-action {
+  font-size: 11px; font-weight: 700; color: var(--green-deep);
+  background: transparent; border: 1px solid var(--green); border-radius: 10px;
+  padding: 4px 10px; cursor: pointer;
+}
+.delivery-step.done .delivery-step-action { display: none; }
+
+/* ==================== Кнопка «Поделиться неделей» ==================== */
+.share-week-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 12px; background: var(--card); border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.share-week-bar > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.share-week-bar b { font-size: 13px; }
+.share-week-bar span { font-size: 11px; color: var(--muted); }
+
+/* ==================== Слайдер аппетита (±20%) ==================== */
+.appetite-field {
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 10px 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px;
+}
+.appetite-field-top { display: flex; align-items: center; justify-content: space-between; }
+.appetite-field-top b { font-size: 13px; }
+.appetite-value { font-size: 13.5px; font-weight: 800; color: var(--green-deep); }
+.appetite-slider {
+  -webkit-appearance: none; appearance: none; width: 100%; height: 6px;
+  background: linear-gradient(90deg, var(--line) 0%, var(--green) 50%, var(--line) 100%);
+  border-radius: 3px; outline: none;
+}
+.appetite-slider::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 22px; height: 22px;
+  background: white; border: 2px solid var(--green); border-radius: 50%;
+  cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.15);
+}
+.appetite-slider::-moz-range-thumb {
+  width: 22px; height: 22px; background: white; border: 2px solid var(--green);
+  border-radius: 50%; cursor: pointer;
+}
+.appetite-presets { display: flex; gap: 6px; }
+.appetite-presets button {
+  flex: 1; background: transparent; border: 1px solid var(--line);
+  border-radius: 10px; padding: 6px; cursor: pointer;
+  font: inherit; font-size: 11.5px; font-weight: 700; color: var(--muted);
+}
+.appetite-presets button.on { background: var(--green); color: white; border-color: var(--green); }
+
+/* ==================== Ясные подписи секций кабинета ==================== */
+.section-purpose {
+  font-size: 11.5px; color: var(--muted);
+  padding: 4px 0 8px;
+  line-height: 1.4;
+}
+.section-purpose b { color: var(--text); }
+.section-purpose-icon {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; font-weight: 800; color: var(--green-deep);
+  margin-bottom: 4px;
+}
+
+/* Линия «в холодильнике N г» в карточке товара корзины */
+.cart-fridge-line {
+  font-size: 11.5px !important;
+  color: var(--green-deep) !important;
+  font-weight: 700 !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(47, 122, 77, 0.06);
+  padding: 2px 8px;
+  border-radius: 8px;
+  margin-top: 2px !important;
+}

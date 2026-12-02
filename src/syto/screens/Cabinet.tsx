@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import Shader from '../components/Shader';
 import SyncCard from '../components/SyncCard';
+import FridgeCard from '../components/FridgeCard';
+import NotificationsCard from '../components/NotificationsCard';
+import WeekHistoryCard from '../components/WeekHistoryCard';
 import Avatar from '../components/Avatar';
 import { Sheet, Segmented, Field, Chip, useToast } from '../components/ui';
 import { useStore } from '../state/store';
@@ -38,8 +41,9 @@ function ClientCabinet({ go }: { go?: (tab: string) => void }) {
 
   return (
     <div className="screen">
-      <div className="page-head"><h1>Кабинет</h1><p>Семья, кошелёк и заказы</p></div>
+      <div className="page-head"><h1>Кабинет</h1><p>Семья, кошелёк, холодильник и заказы — всё в одном месте</p></div>
 
+      {/* 1. КОШЕЛЁК: баланс, баллы, пополнение, приглашение */}
       <section className="wallet">
         <Shader seed={5} />
         <div className="wallet-inner">
@@ -71,20 +75,60 @@ function ClientCabinet({ go }: { go?: (tab: string) => void }) {
               Пригласить · +300 ⭐
             </button>
           </div>
-          <p className="wallet-hint">1 балл = 1 ₽ · баллами до 30% заказа · кэшбэк приходит после доставки. Баланс и баллы — демо, реальных платежей нет.</p>
+          <p className="wallet-hint">💰 Здесь — демо-баланс и баллы программы лояльности. 1 балл = 1 ₽, баллами до 30% заказа. Кэшбэк приходит после доставки. Реальных платежей в прототипе нет.</p>
         </div>
       </section>
 
+      {/* 2. СЕМЬЯ НА ВСЕХ УСТРОЙСТВАХ: код + синхронизация */}
       <section className="section">
         <div className="section-head"><h2>Семья на всех устройствах</h2></div>
+        <p className="section-purpose">
+          <span className="section-purpose-icon">🔗 Для чего это</span>
+          Создайте код семьи — и на другом телефоне введите его, чтобы <b>меню, корзина, любимые недели и фото блюд</b> были одинаковыми на всех устройствах. Включите автосохранение — и изменения улетают в облако сами.
+        </p>
         <SyncCard />
       </section>
 
+      {/* 3. ХОЛОДИЛЬНИК: реальные остатки с граммовками и сроками */}
+      <section className="section">
+        <div className="section-head"><h2>Холодильник</h2></div>
+        <p className="section-purpose">
+          <span className="section-purpose-icon">🧊 Для чего это</span>
+          Список «что есть дома» с граммовками и сроками. Корзина <b>автоматически вычитает</b> эти граммы — не покупаете лишнее. Скоропорт подсвечивается, когда срок подходит к концу.
+        </p>
+        <FridgeCard />
+      </section>
+
+      {/* 4. УВЕДОМЛЕНИЯ: «пора готовить» и «доставка» */}
+      <section className="section">
+        <div className="section-head"><h2>Напоминания</h2></div>
+        <p className="section-purpose">
+          <span className="section-purpose-icon">🔔 Для чего это</span>
+          СЫТО напомнит: «<b>пора готовить ужин</b>» в выбранное время и «<b>доставка приедет в 19:00</b>» — за час до слота. Локальные уведомления, без push-сервера.
+        </p>
+        <NotificationsCard />
+      </section>
+
+      {/* 5. ИСТОРИЯ НЕДЕЛЬ: архив «что готовили N-ю неделю» */}
+      <section className="section">
+        <div className="section-head"><h2>История недель</h2></div>
+        <p className="section-purpose">
+          <span className="section-purpose-icon">📚 Для чего это</span>
+          Архив «что готовили»: план vs съедено (в %). Сохраните неделю — и через месяц повторите одним нажатием. Видно, когда семья держится плана, а когда «отвалилась».
+        </p>
+        <WeekHistoryCard />
+      </section>
+
+      {/* 6. СЕМЬЯ: профили */}
       <section className="section">
         <div className="section-head">
           <h2>Моя семья</h2>
           <button className="link" onClick={() => go?.('today')}>Профили →</button>
         </div>
+        <p className="section-purpose">
+          <span className="section-purpose-icon">👨‍👩‍👦 Для чего это</span>
+          Кто в семье и какие у каждого нормы. Нажмите на карточку — откроется личный профиль (ограничения, съеденное, измерения).
+        </p>
         <div className="cabinet-family">
           {state.members.map((m) => (
             <div key={m.id} className="cabinet-family-chip">
@@ -100,16 +144,24 @@ function ClientCabinet({ go }: { go?: (tab: string) => void }) {
           <div className="info-row"><span>Режим плана</span><b>{state.planMode === 'personal' ? 'каждому своё' : 'одно на всех'}</b></div>
           <div className="info-row"><span>Город</span><b>{regionNameById(state.regionId)}</b></div>
           <div className="info-row"><span>Любимых недель</span><b>{favorites.length}</b></div>
+          <div className="info-row"><span>Архив недель</span><b>{state.weekHistory.length}</b></div>
           <div className="info-row"><span>Человек в семье</span><b>{state.members.length}</b></div>
+          <div className="info-row"><span>В холодильнике</span><b>{state.fridge.length} поз.</b></div>
         </div>
       </section>
 
+      {/* 7. ЗАКАЗЫ: с этапами доставки */}
       <section className="section">
         <div className="section-head"><h2>Заказы</h2></div>
+        <p className="section-purpose">
+          <span className="section-purpose-icon">🧾 Для чего это</span>
+          История заказов с этапами доставки. На активном заказе можно «продвинуть» статус вручную (демо) — в продакшн статусы прилетают с бэкенда магазина.
+        </p>
         {state.orders.length === 0 && <p className="hint">Заказов пока нет — соберите корзину из меню.</p>}
         <div className="order-list">
           {state.orders.map((o) => {
             const s = STORES.find((x) => x.id === o.storeId)!;
+            const steps = o.deliverySteps ?? [];
             return (
               <div key={o.id} className="order-card">
                 <div className="order-top">
@@ -119,6 +171,25 @@ function ClientCabinet({ go }: { go?: (tab: string) => void }) {
                 <span className="order-meta">
                   {new Date(o.date).toLocaleDateString('ru-RU')} · {s.name} · {o.items.length} позиций · {o.slot}
                 </span>
+                {steps.length > 0 && (
+                  <div className="delivery-steps">
+                    {steps.map((st) => (
+                      <div key={st.id} className={'delivery-step' + (st.done ? ' done' : '')}>
+                        <span className="delivery-step-icon">{st.done ? '✓' : st.emoji}</span>
+                        <div className="delivery-step-info">
+                          <b>{st.label}</b>
+                          <span>{st.at ? new Date(st.at).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'ожидается'}</span>
+                        </div>
+                        {!st.done && o.status !== 'Доставлен' && (
+                          <button
+                            className="delivery-step-action"
+                            onClick={() => dispatch({ type: 'order-step', orderId: o.id, stepId: st.id })}
+                          >Отметить</button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
                 <div className="order-bottom">
                   <b>{fmtRub(o.paid)}</b>
                   <span className="green">кэшбэк +{fmtRub(o.cashback)} · +{o.pointsEarned} ⭐</span>
@@ -132,12 +203,17 @@ function ClientCabinet({ go }: { go?: (tab: string) => void }) {
         </button>
       </section>
 
+      {/* 8. ЛЮБИМЫЕ НЕДЕЛИ */}
       {favorites.length > 0 && (
         <section className="section">
           <div className="section-head">
             <h2>Любимые недели</h2>
             <button className="link" onClick={() => go?.('week')}>К неделе →</button>
           </div>
+          <p className="section-purpose">
+            <span className="section-purpose-icon">♡ Для чего это</span>
+            Сохранённые недели с заменами и режимом. Один тап — и меню той недели снова актуально. Не путать с архивом: любимая — это «хочу повторить», архив — «что было».
+          </p>
           {favorites.map((w) => (
             <div key={w.id} className="favweek-row">
               <div className="favweek-info">
@@ -156,8 +232,13 @@ function ClientCabinet({ go }: { go?: (tab: string) => void }) {
         </section>
       )}
 
+      {/* 9. ИСТОРИЯ БАЛАНСА */}
       <section className="section">
         <div className="section-head"><h2>История баланса</h2></div>
+        <p className="section-purpose">
+          <span className="section-purpose-icon">📊 Для чего это</span>
+          Все движения по балансу: пополнения, кэшбэк, оплаты. Отрицательные — красные, положительные — зелёные. Сортировка — свежие сверху.
+        </p>
         <ul className="tx-list">
           {state.txs.map((t) => (
             <li key={t.id}>
@@ -171,9 +252,14 @@ function ClientCabinet({ go }: { go?: (tab: string) => void }) {
         </ul>
       </section>
 
+      {/* 10. ПРИГЛАШЕНИЯ */}
       {state.invites.length > 0 && (
         <section className="section">
           <div className="section-head"><h2>Приглашения</h2></div>
+          <p className="section-purpose">
+            <span className="section-purpose-icon">🎁 Для чего это</span>
+            Каждое приглашение даёт вам и другу +300 баллов, когда друг присоединится. Демо: статус «присоединился» можно отметить вручную.
+          </p>
           <div className="invite-list">
             {state.invites.map((i) => (
               <div key={i.id} className="invite-row">
@@ -194,20 +280,27 @@ function ClientCabinet({ go }: { go?: (tab: string) => void }) {
               </div>
             ))}
           </div>
-          <p className="hint">Баллы начисляются за присоединение друга, а не за отправку ссылки. В продакшн событие приходит с бэкенда автоматически.</p>
         </section>
       )}
 
+      {/* 11. ПОЛЕЗНОЕ — короткие подсказки по функциям */}
       <section className="section">
         <div className="section-head"><h2>Полезное</h2></div>
+        <p className="section-purpose">
+          <span className="section-purpose-icon">📖 Для чего это</span>
+          Короткие подсказки по главным возможностям — откройте нужную, если забыли как что-то работает.
+        </p>
         {[
-          { id: 'sync', t: '🔗 Один вход для всей семьи', body: 'Создайте код семьи (SYTO-XXXX) в кабинете — на другом телефоне введите его и нажмите «Загрузить». Меню, корзина, любимые недели и фото блюд будут одинаковыми на всех устройствах семьи.' },
-          { id: 'fridge', t: '🏠 Что в холодильнике', body: 'На экране «Маркет» у каждого товара есть кнопка «есть дома» — товар остаётся в списке, но не входит в оплату. Так корзина превращается в чек-лист остатков.' },
-          { id: 'cook', t: '👨‍🍳 Режим готовки', body: 'Откройте блюдо и нажмите «Режим готовки»: один шаг на весь экран, крупный шрифт, таймер и кнопка «Далее». После готовки «Приготовили» вычтет продукты из корзины.' },
-          { id: 'weeks', t: '♡ Любимые недели', body: 'Понравилась неделя? Нажмите «Сохранить как любимую» на экране «Неделя» — её можно повторить в любой момент одним касанием.' },
+          { id: 'sync', t: '🔗 Один вход для всей семьи', body: 'Создайте код семьи (SYTO-XXXX) в кабинете — на другом телефоне введите его и нажмите «Загрузить». Меню, корзина, любимые недели и фото блюд будут одинаковыми на всех устройствах семьи. Включите автосохранение — и изменения улетают в облако сами (debounce 3 сек, конфликт-разрешение «последнее устройство побеждает»).' },
+          { id: 'fridge', t: '🧊 Холодильник', body: 'На экране «Кабинет → Холодильник» добавьте реальные остатки с граммовками и сроками. Корзина автоматически вычтет имеющиеся граммы — не покупаете лишнее. Скоропорт (молочное, мясо, рыба) подсвечивается жёлтым за 1 день до срока и красным — после.' },
+          { id: 'cook', t: '👨‍🍳 Режим готовки', body: 'Откройте блюдо и нажмите «Режим готовки»: один шаг на весь экран, крупный шрифт, таймер и кнопка «Далее». После готовки «Приготовили» вычтет продукты из корзины и холодильника.' },
+          { id: 'weeks', t: '♡ Любимые недели и архив', body: 'Понравилась неделя? Нажмите «Сохранить как любимую» на экране «Неделя» — её можно повторить одним касанием. В кабинете — архив недель с % выполнения плана, чтобы видеть «что готовили 12-ю неделю».' },
           { id: 'menu', t: '🗓 Как собрать меню на неделю', body: 'Нажмите «Собрать корзину на неделю» на главном экране — СЫТО посчитает ингредиенты по всем блюдам и нормам каждого члена семьи. Любое блюдо можно заменить кнопкой ⇄, а всю неделю пересобрать кнопкой 🎲.' },
+          { id: 'share', t: '🔗 Поделиться неделей ссылкой', body: 'На экране «Неделя» нажмите «Поделиться» — ссылка закодирует seed/замены/режим. Подруга откроет ссылку и увидит ту же неделю, сможет применить или сохранить в любимые.' },
+          { id: 'appetite', t: '🍽 Аппетит ±20%', body: 'В профиле каждого члена семьи — слайдер «Аппетит» от 80% до 120%. Меньше — для тех, кто ест небольшими порциями, больше — для активных подростков. Меню пересчитает порции под аппетит.' },
+          { id: 'notif', t: '🔔 Напоминания', body: 'В кабинете — «Напоминания»: «пора готовить ужин» в выбранное время и «доставка приедет в 19:00» за час до слота. Разрешите уведомления один раз — они работают даже когда СЫТО закрыт.' },
           { id: 'cash', t: '⭐ Кэшбэк и баллы', body: 'Кэшбэк за каждый заказ приходит в баланс после доставки — им можно оплачивать следующие заказы. Баллы начисляются за заказы и приглашения: 1 балл = 1 ₽, баллами покрывается до 30% корзины.' },
-          { id: 'delivery', t: '🚚 Доставка и оплата', body: 'Выбирайте магазин и удобный слот на экране «Маркет». Оплата — СБП, картой или с баланса. Чек придёт от магазина на вашу почту.' },
+          { id: 'delivery', t: '🚚 Доставка и оплата', body: 'Выбирайте магазин и удобный слот на экране «Маркет». Оплата — СБП, картой или с баланса. Чек придёт от магазина на вашу почту. Этапы доставки видны в кабинете — от «Заказ принят» до «Доставлен».' },
         ].map((a) => (
           <div key={a.id} className="accordion">
             <button onClick={() => setHelpOpen(helpOpen === a.id ? null : a.id)}>
@@ -219,7 +312,12 @@ function ClientCabinet({ go }: { go?: (tab: string) => void }) {
         ))}
       </section>
 
+      {/* 12. ПАРТНЁРАМ */}
       <section className="section">
+        <p className="section-purpose">
+          <span className="section-purpose-icon">🤝 Для чего это</span>
+          Отдельный кабинет для магазинов и блогеров: заказы, выплаты, аналитика. Подключение за 1–2 дня через ЭДО.
+        </p>
         {approved && (
           <button className="btn btn-ghost btn-block" style={{ marginBottom: 10 }} onClick={() => dispatch({ type: 'role-set', role: approved.role })}>
             {approved.role === 'store' ? '🧺' : '✍️'} Открыть кабинет партнёра · {approved.name}
@@ -323,22 +421,34 @@ function StoreCabinet({ app }: { app: PartnerApp }) {
 
       <section className="section">
         <div className="section-head"><h2>Продажи через СЫТО</h2><span className="hint">демо-данные</span></div>
+        <p className="section-purpose">
+          <span className="section-purpose-icon">📊 Для чего это</span>
+          Заказы и выручка, пришедшие через СЫТО. Комиссия — по тарифу. График — число заказов по неделям месяца.
+        </p>
         <div className="stats-grid">
           <div><b>128</b><span>заказов за месяц</span></div>
           <div><b>{fmtRub(412300)}</b><span>выручка</span></div>
           <div><b className="green">{fmtRub(32984)}</b><span>комиссия {plan.commission}%</span></div>
         </div>
-        <div className="mini-bars" aria-hidden>
-          {[42, 55, 38, 61].map((v, i) => (
-            <div key={i} className="mini-bar" style={{ height: `${v}%` }} title={`Неделя ${i + 1}: ${v} заказов`}>
-              <span>{v}</span>
-            </div>
-          ))}
+        <div className="mini-bars" aria-hidden aria-label="Заказы по неделям месяца: 42, 55, 38, 61">
+          {['Нд 1', 'Нд 2', 'Нд 3', 'Нд 4'].map((label, i) => {
+            const v = [42, 55, 38, 61][i];
+            return (
+              <div key={i} className="mini-bar" style={{ height: `${v}%` }} title={`Неделя ${i + 1}: ${v} заказов`} aria-label={`${label}: ${v} заказов`}>
+                <span>{v}</span>
+              </div>
+            );
+          })}
         </div>
+        <p className="hint" style={{ marginTop: 6 }}>Столбцы — заказы по 4 неделям текущего месяца. Цифра над столбцом — количество заказов.</p>
       </section>
 
       <section className="section">
         <div className="section-head"><h2>Выплаты</h2></div>
+        <p className="section-purpose">
+          <span className="section-purpose-icon">💸 Для чего это</span>
+          Когда и сколько придёт на расчётный счёт. Отчёт агента формируется автоматически и доступен в этом кабинете.
+        </p>
         <div className="info-card">
           <div className="info-row"><span>Следующая выплата</span><b>в понедельник</b></div>
           <div className="info-row"><span>К выплате</span><b className="green">{fmtRub(78400)}</b></div>
@@ -348,6 +458,10 @@ function StoreCabinet({ app }: { app: PartnerApp }) {
 
       <section className="section">
         <div className="section-head"><h2>Подписка</h2></div>
+        <p className="section-purpose">
+          <span className="section-purpose-icon">📦 Для чего это</span>
+          Тариф, цена, дата следующего списания. Список возможностей тарифа — ниже.
+        </p>
         <div className="info-card">
           <div className="info-row"><span>Тариф «{plan.name}»</span><b>{fmtRub(plan.price)}/мес</b></div>
           <div className="info-row"><span>Следующее списание</span><b>30.12.2026</b></div>
@@ -358,6 +472,10 @@ function StoreCabinet({ app }: { app: PartnerApp }) {
 
       <section className="section">
         <div className="section-head"><h2>Документы</h2></div>
+        <p className="section-purpose">
+          <span className="section-purpose-icon">🧾 Для чего это</span>
+          Юридические данные вашей организации и статус агентского договора с платформой.
+        </p>
         <div className="info-card">
           <div className="info-row"><span>ИНН</span><b>{app.inn}</b></div>
           <div className="info-row"><span>{app.form === 'ИП' ? 'ОГРНИП' : 'ОГРН'}</span><b>{app.ogrn}</b></div>
@@ -416,22 +534,31 @@ function BloggerCabinet({ app }: { app: PartnerApp }) {
 
       <section className="section">
         <div className="section-head"><h2>Ваш доход</h2><span className="hint">демо-данные</span></div>
+        <p className="section-purpose">
+          <span className="section-purpose-icon">📊 Для чего это</span>
+          Кликнут по ссылке, заказали через неё, заработано. График — клики по месяцам.
+        </p>
         <div className="stats-grid">
           <div><b>4 210</b><span>кликов по ссылкам</span></div>
           <div><b>86</b><span>заказов</span></div>
           <div><b className="green">{fmtRub(9540)}</b><span>заработок · до 12%</span></div>
         </div>
-        <div className="mini-bars" aria-hidden>
-          {[35, 48, 60, 52, 72].map((v, i) => (
-            <div key={i} className="mini-bar" style={{ height: `${v}%` }} title={`Месяц ${i + 1}: ${v * 8} кликов`}>
-              <span>{v * 8}</span>
+        <div className="mini-bars" aria-hidden aria-label="Клики по месяцам: 280, 384, 480, 416, 576">
+          {[280, 384, 480, 416, 576].map((v, i) => (
+            <div key={i} className="mini-bar" style={{ height: `${(v / 600) * 100}%` }} title={`Месяц ${i + 1}: ${v} кликов`} aria-label={`Месяц ${i + 1}: ${v} кликов`}>
+              <span>{v}</span>
             </div>
           ))}
         </div>
+        <p className="hint" style={{ marginTop: 6 }}>Столбцы — клики по 5 месяцам. Цифра над столбцом — количество кликов. Растёт — значит, рецепты работают.</p>
       </section>
 
       <section className="section">
         <div className="section-head"><h2>Ваша ссылка</h2></div>
+        <p className="section-purpose">
+          <span className="section-purpose-icon">🔗 Для чего это</span>
+          Ставьте её под рецептами и в профилях соцсетей. Каждый заказ по ссылке приносит вам до 12%.
+        </p>
         <button
           className="link-card"
           onClick={async () => {
@@ -447,6 +574,10 @@ function BloggerCabinet({ app }: { app: PartnerApp }) {
 
       <section className="section">
         <div className="section-head"><h2>Подписка и выплаты</h2></div>
+        <p className="section-purpose">
+          <span className="section-purpose-icon">💸 Для чего это</span>
+          Тариф, дата следующей выплаты заработка на карту.
+        </p>
         <div className="info-card">
           <div className="info-row"><span>Тариф «Автор»</span><b>{fmtRub(BLOGGER_PLAN.price)}/мес</b></div>
           <div className="info-row"><span>Выплата заработка</span><b>5 числа · на карту</b></div>
