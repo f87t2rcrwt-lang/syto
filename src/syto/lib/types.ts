@@ -45,8 +45,11 @@ export interface Member {
   avatarMode: 'illustration' | 'emoji' | 'photo'; // какой аватар показывать
   role: FamilyRole;
   sex: Sex;
-  /** Возраст (лет). Дата рождения не хранится сознательно: возраст обновляется вручную, без утечки ПД. */
+  /** Возраст (лет). Хранится явно — все расчёты nutrition.ts читают m.age. */
   age: number;
+  /** Опционально: дата рождения (ISO YYYY-MM-DD). Если задано — age пересчитывается
+   *  при сохранении автоматически; хранится как метаданные для UI (без времени, без ПД). */
+  birthDate?: string;
   weight: number; // кг
   height: number; // см
   activity: number; // коэффициент

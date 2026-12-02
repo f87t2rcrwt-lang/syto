@@ -5,6 +5,7 @@ import type { Member, Goal, FamilyRole, RestrictionKind } from '../lib/types';
 import {
   memberMacros, kcalMethod, childCategory, isChild,
   buildWeek, SLOT_LABEL, dayIntakeForMember, eatenKey, mealForMember, mealKcalForMember,
+  ageFromBirthDate,
 } from '../lib/nutrition';
 import { PRODUCTS, SOFT_TAGS, ALLERGEN_CATALOG } from '../data/products';
 import { KCAL } from '../lib/dishArt';
@@ -71,13 +72,23 @@ export function FamilySheet({
   const save = () => {
     if (!editing) return;
     if (!editing.name.trim()) { toast('Введите имя'); return; }
-    const age = Math.round(Number(editing.age));
-    if (!Number.isFinite(age) || age < 1 || age > 100) { toast('Возраст от 1 до 100'); return; }
+    let age = Math.round(Number(editing.age));
+    // Если задана дата рождения — age пересчитывается из неё автоматически (точнее)
+    if (editing.birthDate) {
+      const fromBirth = ageFromBirthDate(editing.birthDate);
+      if (!Number.isFinite(fromBirth) || fromBirth < 1 || fromBirth > 100) {
+        toast('Проверьте дату рождения — возраст должен быть 1–100 лет');
+        return;
+      }
+      age = fromBirth;
+    } else {
+      if (!Number.isFinite(age) || age < 1 || age > 100) { toast('Возраст от 1 до 100'); return; }
+    }
     const weight = Number(editing.weight);
     if (!Number.isFinite(weight) || weight < 3 || weight > 300) { toast('Вес от 3 до 300 кг'); return; }
     const height = Number(editing.height);
     if (!Number.isFinite(height) || height < 50 || height > 250) { toast('Рост от 50 до 250 см'); return; }
-    const safe: Member = age < 18 ? { ...editing, goal: 'keep' } : editing;
+    const safe: Member = age < 18 ? { ...editing, goal: 'keep', age } : { ...editing, age };
     dispatch({ type: 'member-save', member: { ...safe, name: safe.name.trim(), age, weight, height } });
     toast('Профиль сохранён ✓');
     setEditing(null);
@@ -198,10 +209,31 @@ export function FamilySheet({
                 onChange={(sex) => setEditing({ ...editing, sex })}
               />
             </Field>
-            <Field label="Возраст" hint={child ? `Категория: ${childCategory(editing.age)}` : undefined}>
-              <input type="number" inputMode="numeric" value={editing.age} onChange={(e) => setEditing({ ...editing, age: +e.target.value })} />
+            <Field
+              label="Возраст"
+              hint={child ? `Категория: ${childCategory(editing.age)}${editing.birthDate ? ' · по дате рождения' : ''}` : (editing.birthDate ? 'Обновится из даты рождения' : undefined)}
+            >
+              <input
+                type="number"
+                inputMode="numeric"
+                value={editing.age}
+                disabled={!!editing.birthDate}
+                onChange={(e) => setEditing({ ...editing, age: +e.target.value })}
+              />
             </Field>
           </div>
+          <Field label="Дата рождения" hint="Необязательно. Если указать — возраст пересчитается автоматически (точнее). Без даты просто введите возраст.">
+            <input
+              type="date"
+              value={editing.birthDate ?? ''}
+              max={new Date().toISOString().slice(0, 10)}
+              min="1925-01-01"
+              onChange={(e) => {
+                const v = e.target.value || undefined;
+                setEditing({ ...editing, birthDate: v, age: v ? (ageFromBirthDate(v) || editing.age) : editing.age });
+              }}
+            />
+          </Field>
           <div className="grid-2">
             <Field label="Вес, кг">
               <input type="number" inputMode="decimal" value={editing.weight} onChange={(e) => setEditing({ ...editing, weight: +e.target.value })} />
@@ -311,7 +343,14 @@ export function FamilySheet({
 
   /* ================== ПРОФИЛЬ УЧАСТНИКА ================== */
   if (viewing) {
-    return <MemberProfile member={viewing} onEdit={() => setEditing({ ...emptyRestrictionLists(viewing) })} onClose={onClose} />;
+    return (
+      <MemberProfile
+        member={viewing}
+        onEdit={() => setEditing({ ...emptyRestrictionLists(viewing) })}
+        onClose={onClose}
+        onBack={() => setViewingId(null)}
+      />
+    );
   }
 
   /* ================== ОБЩИЙ СПИСОК СЕМЬИ ================== */
@@ -351,7 +390,9 @@ export function FamilySheet({
 
 /* ================== ПРОФИЛЬ: план, съеденное, ограничения ================== */
 
-function MemberProfile({ member, onEdit, onClose }: { member: Member; onEdit: () => void; onClose: () => void }) {
+function MemberProfile({
+  member, onEdit, onClose, onBack,
+}: { member: Member; onEdit: () => void; onClose: () => void; onBack: () => void }) {
   const { state, dispatch } = useStore();
   const toast = useToast();
   const dayIdx = (new Date().getDay() + 6) % 7;
@@ -362,6 +403,10 @@ function MemberProfile({ member, onEdit, onClose }: { member: Member; onEdit: ()
   const [extraGrams, setExtraGrams] = useState(100);
 
   const intake = dayIntakeForMember(week, dayIdx, member, state.eaten, state.extraFoods);
+
+  const birthDateStr = member.birthDate
+    ? new Date(member.birthDate).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })
+    : null;
 
   const setEaten = (slot: string, status: 'full' | 'partial' | 'skipped' | null, grams?: number) => {
     dispatch({
@@ -399,6 +444,7 @@ function MemberProfile({ member, onEdit, onClose }: { member: Member; onEdit: ()
           <div>
             <b>{member.name}</b>
             <span>{roleLabel(member.role)} · {member.age} {ageWord(member.age)}{child && ` · ${childCategory(member.age)}`}</span>
+            {birthDateStr && <span className="hint">Дата рождения: {birthDateStr}</span>}
             <span className="hint">Норма: {macros.kcal.toLocaleString('ru-RU')} ккал · {kcalMethod(member)}</span>
           </div>
           <button className="btn btn-ghost btn-sm" onClick={onEdit}>✎ Данные</button>
@@ -520,7 +566,10 @@ function MemberProfile({ member, onEdit, onClose }: { member: Member; onEdit: ()
           );
         })()}
 
-        <button className="btn btn-dark btn-block" onClick={onClose}>Закрыть</button>
+        <div className="btn-row">
+          <button className="btn btn-ghost btn-block" onClick={onBack}>← Назад к семье</button>
+          <button className="btn btn-dark btn-block" onClick={onClose}>Закрыть</button>
+        </div>
       </div>
     </Sheet>
   );

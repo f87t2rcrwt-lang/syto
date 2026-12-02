@@ -46,6 +46,30 @@ export function isChild(m: Member): boolean {
   return m.age < 18;
 }
 
+/**
+ * Возраст из даты рождения (ISO YYYY-MM-DD). Честный расчёт по годам/месяцам/дням:
+ * день рождения в этом году ещё не наступил → на 1 год младше.
+ * Возвращает NaN при некорректной дате — вызывающий код должен обработать.
+ * Используется ТОЛЬКО при сохранении профиля; во время расчётов всегда m.age.
+ */
+export function ageFromBirthDate(iso: string | undefined, now: Date = new Date()): number {
+  if (!iso || typeof iso !== 'string') return NaN;
+  const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return NaN;
+  const y = +m[1], mo = +m[2], d = +m[3];
+  if (!Number.isFinite(y) || !Number.isFinite(mo) || !Number.isFinite(d)) return NaN;
+  if (mo < 1 || mo > 12 || d < 1 || d > 31) return NaN;
+  const birth = new Date(y, mo - 1, d);
+  if (isNaN(birth.getTime())) return NaN;
+  // Date автокорректирует неверные даты (например, 31 февраля → 3 марта).
+  // Проверяем, что созданная дата совпадает с введённой — иначе считаем невалидной.
+  if (birth.getFullYear() !== y || birth.getMonth() !== mo - 1 || birth.getDate() !== d) return NaN;
+  let age = now.getFullYear() - birth.getFullYear();
+  const monthDelta = now.getMonth() - birth.getMonth();
+  if (monthDelta < 0 || (monthDelta === 0 && now.getDate() < birth.getDate())) age--;
+  return age >= 0 && age <= 130 ? age : NaN;
+}
+
 /* ==================== Ограничения ==================== */
 
 /** Все теги ограничений данного типа (для UI и обратной совместимости). */
