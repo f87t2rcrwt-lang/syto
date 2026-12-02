@@ -869,3 +869,139 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 /* --- Регион в маркете --- */
 .region-section { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md); padding: 14px 16px; box-shadow: var(--shadow); }
 
+/* ============================================
+   ИНДИВИДУАЛЬНОЕ ПИТАНИЕ — доработка v3
+   ============================================ */
+
+/* Аватар-эмодзи режим */
+.avatar-emoji {
+  display: inline-flex; align-items: center; justify-content: center;
+  background: #fff; border: 1px solid var(--line); border-radius: 50%; overflow: hidden;
+  line-height: 1;
+}
+
+/* Переключатель участников на Неделе */
+.member-switch { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 10px; scrollbar-width: none; }
+.member-switch::-webkit-scrollbar { display: none; }
+.mswitch {
+  display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+  background: var(--card); border: 1px solid var(--line); border-radius: 999px;
+  padding: 8px 14px; font-size: 13px; font-weight: 700; color: var(--muted);
+}
+.mswitch.on { background: var(--green); border-color: var(--green); color: #fff; }
+
+/* Информационная плашка недели */
+.week-info {
+  background: rgba(232, 184, 75, 0.12); border: 1px solid rgba(232, 184, 75, 0.35);
+  border-radius: var(--r-md); padding: 10px 14px; margin: 10px 0;
+  font-size: 12px; font-weight: 700; color: #8a6510;
+}
+
+/* Индивидуальные строки в слотах */
+.individual-row {
+  display: flex; align-items: center; gap: 8px; padding: 6px 0;
+  border-top: 1px dashed var(--line); width: 100%;
+}
+.individual-row:first-of-type { border-top: none; }
+.individual-person {
+  display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; text-align: left;
+  background: none; border: none; padding: 0;
+}
+.individual-person b { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.individual-person .hint { white-space: nowrap; }
+.meal-individual-card { flex-direction: column; align-items: stretch; gap: 8px; }
+.day-meal-individual { display: flex; flex-direction: column; gap: 4px; flex: 1; padding: 4px 0; }
+
+/* Ужин «у каждого своё» */
+.dinner-individual { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.dinner-person {
+  display: flex; align-items: center; gap: 8px; background: none; border: none;
+  padding: 2px 0; text-align: left;
+}
+.dinner-person span { font-size: 13px; font-weight: 600; }
+
+/* Мини-сегменты (аватар режим, вид ограничения) */
+.seg-mini { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.seg-mini button {
+  background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
+  padding: 5px 10px; font-size: 12px; font-weight: 700; color: var(--muted);
+}
+.seg-mini button.seg-mini-on, .restriction-kinds button.seg-mini-on {
+  background: var(--green); border-color: var(--green); color: #fff;
+}
+.restriction-kinds button {
+  background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
+  padding: 4px 8px; font-size: 11px; font-weight: 700; color: var(--muted);
+}
+
+/* Редактор ограничений */
+.restriction-list { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.restriction-row {
+  display: flex; align-items: center; gap: 10px;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px;
+}
+.restriction-row b { font-size: 13px; flex: 1; }
+.restriction-kinds { display: flex; gap: 4px; flex-wrap: wrap; }
+
+/* Профиль участника */
+.member-profile { display: flex; flex-direction: column; gap: 14px; }
+.profile-head { display: flex; align-items: center; gap: 14px; }
+.profile-head > div:nth-child(2) { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.profile-head b { font-family: var(--font-display); font-size: 16px; }
+.profile-head span { font-size: 12px; color: var(--muted); font-weight: 600; }
+
+.intake-card {
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md);
+  padding: 14px; box-shadow: var(--shadow);
+}
+.intake-row { display: flex; gap: 18px; margin-bottom: 10px; }
+.intake-row div { display: flex; flex-direction: column; }
+.intake-row span { font-size: 11px; color: var(--muted); font-weight: 700; }
+.intake-row b { font-family: var(--font-display); font-size: 17px; }
+.intake-row .green b { color: var(--green); }
+
+/* Рацион дня с eaten-контролами */
+.plan-list { display: flex; flex-direction: column; gap: 8px; }
+.plan-row {
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md);
+  padding: 12px 14px; box-shadow: var(--shadow);
+}
+.plan-row.eaten-full { border-color: rgba(47, 122, 77, 0.4); background: rgba(47, 122, 77, 0.05); }
+.plan-row.eaten-partial { border-color: rgba(232, 184, 75, 0.5); }
+.plan-row.eaten-skipped { opacity: 0.6; }
+.plan-row-info { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
+.plan-row-info b { font-size: 14px; }
+.plan-row-info b.danger { color: var(--danger); }
+.eaten-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.eaten-btn {
+  background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
+  padding: 6px 10px; font-size: 12px; font-weight: 700; color: var(--muted);
+}
+.eaten-btn.on { background: var(--green); border-color: var(--green); color: #fff; }
+.eaten-btn.part-on { background: var(--gold); border-color: var(--gold); color: #fff; }
+.eaten-btn.skip-on { background: var(--danger); border-color: var(--danger); color: #fff; }
+.partial-grams { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.partial-grams input {
+  width: 64px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px;
+  font-size: 13px; font-weight: 700; text-align: center;
+}
+
+/* Дополнительная еда */
+.extra-add { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.extra-add select { flex: 1; min-width: 160px; }
+.extra-add input { width: 72px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; text-align: center; font-weight: 700; }
+.extra-list { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.extra-list li {
+  display: flex; justify-content: space-between; align-items: center;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px;
+}
+.extra-list span { font-size: 13px; font-weight: 600; }
+.extra-list div { display: flex; align-items: center; gap: 8px; }
+.extra-list b { font-size: 13px; color: var(--green); }
+
+/* Сводка ограничений в профиле */
+.restrict-summary { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.restrict-summary .hint { width: 100%; }
+
+.danger { color: var(--danger); }
+

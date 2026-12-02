@@ -14,20 +14,48 @@ export type FamilyRole =
   | 'grandmother'
   | 'other';
 
+/**
+ * Категория пищевого ограничения.
+ * Жёсткие (hard): allergy, intolerance, religious, never — блюдо полностью блокируется.
+ * Мягкие (soft): hate, lifestyle, temporary — избегаем при автогенерации, но вручную допускается с предупреждением.
+ */
+export type RestrictionKind =
+  | 'allergy'       // медицинская аллергия — жёсткий блок
+  | 'intolerance'   // непереносимость — жёсткий блок
+  | 'never'         // принципиально не ест — жёсткий блок
+  | 'religious'     // религиозное/этическое — жёсткий блок
+  | 'hate'          // не любит — мягкое избегание
+  | 'lifestyle'     // пищевой образ жизни (вегетарианство и т.п.) — мягкое
+  | 'temporary';    // временное ограничение — мягкое
+
+export function isHardRestriction(kind: RestrictionKind): boolean {
+  return kind === 'allergy' || kind === 'intolerance' || kind === 'never' || kind === 'religious';
+}
+
+export interface Restriction {
+  tag: string;       // тег продукта или произвольная метка
+  kind: RestrictionKind;
+}
+
 export interface Member {
   id: string;
   name: string;
-  emoji: string; // резервный эмодзи-аватар
-  photo?: string; // data URL загруженного фото
-  role: FamilyRole; // кем приходится семье
+  emoji: string;                  // эмодзи-аватар (режим 'emoji')
+  photo?: string;                 // data URL загруженного фото (режим 'photo')
+  avatarMode: 'illustration' | 'emoji' | 'photo'; // какой аватар показывать
+  role: FamilyRole;
   sex: Sex;
+  /** Возраст (лет). Дата рождения не хранится сознательно: возраст обновляется вручную, без утечки ПД. */
   age: number;
   weight: number; // кг
   height: number; // см
   activity: number; // коэффициент
   goal: Goal; // для детей принудительно 'keep' в логике расчёта
-  dislikes: string[]; // теги продуктов
+  /** Полный список ограничений с категориями (источник истины). */
+  restrictions: Restriction[];
+  /** Совместимость со старыми версиями: производные от restrictions (аллергии и «не ест»). */
   allergies: string[];
+  dislikes: string[];
 }
 
 export interface Product {
@@ -44,8 +72,8 @@ export interface Product {
 export interface Region {
   id: string;
   name: string;
-  storeIds: string[]; // какие магазины работают в регионе
-  priceFactor: number; // региональный множитель цен
+  storeIds: string[];
+  priceFactor: number;
 }
 
 export interface Store {
@@ -53,21 +81,21 @@ export interface Store {
   name: string;
   emoji: string;
   kind: 'ООО' | 'ИП' | 'Сеть';
-  factor: number; // множитель цены относительно базового рынка
+  factor: number;
   freshFactor: number;
   delivery: number;
   freeFrom: number;
-  cashback: number; // % кэшбэка в баланс (фондируется комиссией магазина)
-  commission: number; // % комиссия платформы
+  cashback: number;
+  commission: number;
   slots: string[];
   eta: string;
-  /** Демо-режим: реальные API/остатки не подключены — цены рассчитываются по формуле */
+  /** Демо-режим: реальные API/остатки не подключены */
   demo: boolean;
 }
 
 export interface RecipeIngredient {
   productId: string;
-  grams: number; // на базовую порцию
+  grams: number;
 }
 
 export interface Recipe {
@@ -75,13 +103,13 @@ export interface Recipe {
   title: string;
   emoji: string;
   slot: MealSlot;
-  time: number; // минут
+  time: number;
   kcal100: number;
   p100: number;
   f100: number;
   c100: number;
-  baseGrams: number; // вес базовой порции (на 2 взрослых)
-  tags: string[]; // фитнес / детское / быстро / вегетарианское
+  baseGrams: number;
+  tags: string[];
   ingredients: RecipeIngredient[];
   steps: string[];
 }
@@ -91,15 +119,46 @@ export interface CartItem {
   grams: number;
 }
 
-/** Запланированный приём пищи. recipeId = null — слот не заполнен (нет безопасного рецепта). */
+/**
+ * Запланированный приём пищи.
+ * Если для слота безопасно одно блюдо на всех — у всех одинаковый recipeId (общий режим).
+ * Если общее блюдо невозможно (конфликт ограничений) — у каждого своё из личного безопасного пула;
+ * у кого личного пула нет — recipeId = null (пустой слот для этого человека).
+ */
 export interface PlannedMeal {
-  recipeId: string | null;
   slot: MealSlot;
+  /** memberId -> recipeId (или null, если безопасного блюда этому человеку не нашлось) */
+  byMember: Record<string, string | null>;
+  /** memberId -> граммовка его порции */
   gramsByMember: Record<string, number>;
-  /** true, если подходящих рецептов не нашлось — показать пользователю, что слот пуст не случайно */
+  /** все участники едят одно блюдо */
+  shared: boolean;
+  /** полностью пустой слот (ни у кого нет блюда) */
   empty?: boolean;
-  /** Причина, по которой слот пуст (для понятной обратной связи) */
   emptyReason?: string;
+}
+
+/** Статус фактического приёма пищи конкретным человеком */
+export type EatenStatus = 'full' | 'partial' | 'skipped';
+
+export interface EatenRecord {
+  status: EatenStatus;
+  /** фактические граммы; для 'full' не задан = вся запланированная порция */
+  grams?: number;
+}
+
+/** Дополнительная еда вне плана (из каталога продуктов или своя запись) */
+export interface ExtraFood {
+  id: string;
+  memberId: string;
+  day: number; // 0–6, день текущей недели
+  name: string;
+  grams: number;
+  kcal100: number; // пищевая ценность на 100 г
+  p100?: number;
+  f100?: number;
+  c100?: number;
+  productId?: string; // если выбран из каталога
 }
 
 export interface Order {
@@ -116,7 +175,6 @@ export interface Order {
   pointsEarned: number;
   slot: string;
   status: string;
-  /** true — заказ создан в демо-режиме, без реальной оплаты */
   demo: boolean;
 }
 
@@ -124,7 +182,7 @@ export interface Tx {
   id: string;
   date: string;
   label: string;
-  amount: number; // ₽, + или −
+  amount: number;
   kind: 'cashback' | 'topup' | 'payment' | 'referral';
   demo?: boolean;
 }
@@ -156,11 +214,15 @@ export interface Invite {
 export interface AppState {
   onboarded: boolean;
   role: Role;
-  regionId: string; // выбранный регион пользователя
+  regionId: string;
   invites: Invite[];
   members: Member[];
   weekSeed: number;
-  swaps: Record<string, string>; // `${day}:${slot}` -> recipeId
+  /**
+   * Замены блюд. Формат v2: `${day}:${slot}:${memberId}` -> recipeId (замена конкретному человеку).
+   * Легаси-формат `${day}:${slot}` мигрирует в per-member записи.
+   */
+  swaps: Record<string, string>;
   cart: CartItem[];
   storeId: string;
   balance: number;
@@ -170,4 +232,8 @@ export interface AppState {
   partners: PartnerApp[];
   invited: number;
   doneSteps: Record<string, number[]>;
+  /** Фактически съеденное: `${day}:${slot}:${memberId}` -> EatenRecord */
+  eaten: Record<string, EatenRecord>;
+  /** Дополнительная еда вне плана */
+  extraFoods: ExtraFood[];
 }
