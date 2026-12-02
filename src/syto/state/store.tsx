@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useReducer, type ReactNode, type Dispatch } from 'react';
-import type { AppState, Member, CartItem, Order, Tx, PartnerApp, EatenRecord, ExtraFood, Restriction, SpecialState, Measurement } from '../lib/types';
+import type { AppState, Member, CartItem, Order, Tx, PartnerApp, EatenRecord, ExtraFood, Restriction, SpecialState, Measurement, PlanMode } from '../lib/types';
 import { isHardRestriction } from '../lib/types';
 import { STORES, cartTotal, deliveryFor, POINTS_RATE, REGIONS, storesInRegion } from '../data/products';
 
@@ -55,6 +55,7 @@ export function seedState(): AppState {
     onboarded: false,
     role: 'client',
     regionId,
+    planMode: 'shared',
     invites: [],
     members: DEMO_MEMBERS,
     weekSeed: 7,
@@ -143,6 +144,8 @@ export function migrate(raw: any): AppState {
     ...p,
     regionId,
     storeId,
+    // planMode защищён от мусора в localStorage: неизвестное значение → 'shared'
+    planMode: p.planMode === 'personal' ? 'personal' : 'shared',
     members: safeMembers,
     orders,
     txs,
@@ -166,6 +169,8 @@ export type Action =
   | { type: 'member-remove'; id: string }
   | { type: 'reroll' }
   | { type: 'swap'; day: number; slot: string; recipeId: string; memberId?: string }
+  | { type: 'swap-family'; day: number; slot: string; recipeId: string }
+  | { type: 'plan-mode'; mode: PlanMode }
   | { type: 'cart-set'; items: CartItem[] }
   | { type: 'cart-add'; items: CartItem[] }
   | { type: 'cart-grams'; productId: string; grams: number }
@@ -223,6 +228,20 @@ export function reducer(s: AppState, a: Action): AppState {
       const key = a.memberId ? `${a.day}:${a.slot}:${a.memberId}` : `${a.day}:${a.slot}`;
       return { ...s, swaps: { ...s.swaps, [key]: a.recipeId } };
     }
+    case 'swap-family': {
+      // «Одно блюдо на всех»: базовое блюдо слота меняется для всей семьи,
+      // личные замены этого слота сбрасываются (иначе часть семьи не увидит смену).
+      // Личные замены ДРУГИХ слотов и дней не трогаются.
+      const prefix = `${a.day}:${a.slot}:`;
+      const swaps: Record<string, string> = {};
+      for (const [k, v] of Object.entries(s.swaps)) {
+        if (!k.startsWith(prefix)) swaps[k] = v;
+      }
+      swaps[`${a.day}:${a.slot}`] = a.recipeId;
+      return { ...s, swaps };
+    }
+    case 'plan-mode':
+      return { ...s, planMode: a.mode };
     case 'cart-set':
       return { ...s, cart: a.items };
     case 'cart-add': {

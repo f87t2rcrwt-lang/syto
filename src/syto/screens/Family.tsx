@@ -443,7 +443,7 @@ function MemberProfile({
   const { state, dispatch } = useStore();
   const toast = useToast();
   const dayIdx = (new Date().getDay() + 6) % 7;
-  const week = buildWeek(state.members, state.weekSeed, state.swaps);
+  const week = buildWeek(state.members, state.weekSeed, state.swaps, state.planMode);
   const macros = memberMacros(member);
   const child = isChild(member);
   const [extraProduct, setExtraProduct] = useState<string>('banana');

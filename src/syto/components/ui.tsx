@@ -10,8 +10,11 @@ export function Ring({
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   const frac = Math.min(1, max > 0 ? value / max : 0);
+  // ВАЖНО: класс называется kcal-ring, а не ring — «ring» конфликтует с
+  // Tailwind-утилитой .ring (box-shadow 0 0 0 1px), которая рисовала квадратную
+  // рамку вокруг круглых аватаров в кольцах калорий.
   return (
-    <div className="ring" style={{ width: size, height: size }}>
+    <div className="kcal-ring" style={{ width: size, height: size }}>
       <svg width={size} height={size}>
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(28,27,24,.08)" strokeWidth={stroke} />
         <circle

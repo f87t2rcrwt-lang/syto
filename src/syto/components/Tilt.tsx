@@ -4,6 +4,9 @@ export default function Tilt({ children, max = 7, style }: { children: ReactNode
   const ref = useRef<HTMLDivElement>(null);
 
   const onMove = (e: React.PointerEvent) => {
+    // Наклон только для мыши: на тач-устройствах pointermove идёт при скролле
+    // и свайпах, transform дёргает карточку и мешает жестам.
+    if (e.pointerType !== 'mouse') return;
     const el = ref.current; if (!el) return;
     const r = el.getBoundingClientRect();
     const px = (e.clientX - r.left) / r.width - 0.5;

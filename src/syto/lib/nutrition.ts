@@ -1,6 +1,6 @@
 import type {
   Member, MealSlot, PlannedMeal, Recipe, CartItem,
-  Restriction, AllergenStatus, Product, ExtraFood,
+  Restriction, AllergenStatus, Product, ExtraFood, PlanMode,
 } from './types';
 import { isHardRestriction } from './types';
 import { RECIPES } from '../data/recipes';
@@ -148,6 +148,14 @@ function softBlockedFor(r: Recipe, member: Member): boolean {
 }
 
 /**
+ * Мягкое ограничение, бьющее в рецепт («не любит» и т.п.) — публичная версия для UI.
+ * Не блокирует блюдо, но помечает «не всем подходит».
+ */
+export function softHitFor(r: Recipe, member: Member): Restriction | undefined {
+  return hitsRestriction(member, r, 'soft');
+}
+
+/**
  * Жёстко-безопасный пул слота для человека (без нарушения аллергий/непереносимостей/принципов).
  * Сначала отдаём то, что не бьёт и мягкие ограничения; если пусто — просто жёстко-безопасное.
  */
@@ -160,6 +168,17 @@ export function memberSlotPool(slot: MealSlot, member: Member): Recipe[] {
 /** Семейно-безопасный пул: рецепты, подходящие всем (жёстко). */
 export function familySlotPool(slot: MealSlot, members: Member[]): Recipe[] {
   return RECIPES.filter((r) => r.slot === slot && members.every((m) => !blockedFor(r, m)));
+}
+
+/**
+ * Семейный пул для ручного выбора «Всем» (SwapSheet): приоритет блюдам, которые
+ * не бьют мягкие ограничения никого (не любит / образ жизни). Если таких нет —
+ * просто жёстко-безопасные (та же логика, что в автоплане).
+ */
+export function familySlotPoolPreferSoft(slot: MealSlot, members: Member[]): Recipe[] {
+  const base = familySlotPool(slot, members);
+  const softFree = base.filter((r) => members.every((m) => !softBlockedFor(r, m)));
+  return softFree.length ? softFree : base;
 }
 
 /** Легаси-API: рецепты, безопасные для всех (с учётом старых dislikes как мягких). */
@@ -376,6 +395,7 @@ function mulberry(seed: number) {
 /**
  * Генерация недельного меню.
  *
+ * Режим mode='shared' (по умолчанию, прежнее поведение):
  * Стратегия на каждый день/слот:
  * 1. Если есть семейство-безопасный пул (подходит всем по жёстким ограничениям и
  *    не бьёт мягкие) — одно блюдо на всех (общий режим, удобно готовить).
@@ -384,27 +404,61 @@ function mulberry(seed: number) {
  * 3. Человеку без безопасных вариантов — null (пустой слот), никакого случайного fallback.
  *    Неизвестный состав не считается безопасным (ТЗ п.17).
  *
+ * Режим mode='personal' («каждому своё»): общий шаг пропускается — каждому
+ * участнику сразу подбирается личное блюдо из ЕГО безопасного пула.
+ * Аллергены и ограничения учитываются у каждого независимо.
+ *
  * Замены: ключ `day:slot:memberId` меняет блюдо конкретному человеку (если рецепт
  * входит в его жёстко-безопасный пул, иначе замена игнорируется — безопасность выше выбора).
+ * Ключ `day:slot` (без memberId) задаёт общее блюдо слота для всех (только в режиме 'shared').
  */
 export function buildWeek(
   members: Member[],
   seed: number,
   swaps: Record<string, string>,
+  mode: PlanMode = 'shared',
 ): PlannedMeal[][] {
   const rand = mulberry(seed * 7919 + 13);
+
+  // Личный ГПСЧ на каждого человека: замена блюда ОДНОМУ участнику НЕ сдвигает
+  // случайный выбор у остальных (иначе смена блюда одному «перетасовывала» бы
+  // меню всей семьи — именно на это жаловался пользователь).
+  const memberRandCache = new Map<string, () => number>();
+  const memberRand = (m: Member): (() => number) => {
+    let r = memberRandCache.get(m.id);
+    if (!r) {
+      let h = 0;
+      for (const ch of m.id) h = (h * 31 + ch.charCodeAt(0)) | 0;
+      r = mulberry((seed * 7919 + 13 + h) | 0);
+      memberRandCache.set(m.id, r);
+    }
+    return r;
+  };
+
   const usedShared: Record<MealSlot, string[]> = { breakfast: [], lunch: [], dinner: [], snack: [] };
   const usedByMember: Record<string, Record<MealSlot, string[]>> = {};
   for (const m of members) {
     usedByMember[m.id] = { breakfast: [], lunch: [], dinner: [], snack: [] };
   }
 
+  /** Личное блюдо участника в слоте: swap (если валиден) → разнообразный выбор из его пула → null. */
+  const personalFor = (m: Member, slot: MealSlot, day: number): Recipe | undefined => {
+    const personalSwapId = swaps[`${day}:${slot}:${m.id}`];
+    if (personalSwapId) {
+      const personal = memberSlotPool(slot, m).find((r) => r.id === personalSwapId);
+      if (personal) return personal;
+    }
+    const pool = memberSlotPool(slot, m);
+    const recent = usedByMember[m.id][slot];
+    return pickWithVariety(pool, recent, memberRand(m));
+  };
+
   const week: PlannedMeal[][] = [];
   for (let day = 0; day < 7; day++) {
     const meals: PlannedMeal[] = [];
     for (const slot of SLOTS) {
-      // --- Пытаемся общее блюдо ---
-      const sharedPoolBase = familySlotPool(slot, members);
+      // --- Пытаемся общее блюдо (только в режиме 'shared') ---
+      const sharedPoolBase = mode === 'shared' ? familySlotPool(slot, members) : [];
       const sharedPoolSoft = sharedPoolBase.filter((r) => members.every((m) => !softBlockedFor(r, m)));
       const sharedPool = sharedPoolSoft.length ? sharedPoolSoft : sharedPoolBase;
 
@@ -445,20 +499,12 @@ export function buildWeek(
         continue;
       }
 
-      // --- Общего безопасного нет: индивидуальные блюда ---
+      // --- Общего безопасного нет (или режим 'personal'): индивидуальные блюда ---
       const byMember: Record<string, string | null> = {};
       const gramsByMember: Record<string, number> = {};
       let anyDish = false;
       for (const m of members) {
-        const personalSwapId = swaps[`${day}:${slot}:${m.id}`];
-        let personal: Recipe | undefined = personalSwapId
-          ? memberSlotPool(slot, m).find((r) => r.id === personalSwapId)
-          : undefined;
-        if (!personal) {
-          const pool = memberSlotPool(slot, m);
-          const recent = usedByMember[m.id][slot];
-          personal = pickWithVariety(pool, recent, rand);
-        }
+        const personal = personalFor(m, slot, day);
         if (personal) {
           byMember[m.id] = personal.id;
           gramsByMember[m.id] = portionGrams(m, slot, personal);
@@ -477,7 +523,9 @@ export function buildWeek(
         shared: false,
         empty: !anyDish,
         emptyReason: anyDish
-          ? 'Общего безопасного блюда нет — подобраны индивидуальные'
+          ? (mode === 'personal'
+            ? 'Личный рацион: у каждого своё блюдо'
+            : 'Общего безопасного блюда нет — подобраны индивидуальные')
           : 'Нет безопасных рецептов для текущих ограничений',
       });
     }

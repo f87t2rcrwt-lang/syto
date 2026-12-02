@@ -1,17 +1,22 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import Shader from '../components/Shader';
 import Tilt from '../components/Tilt';
 import DishVisual from '../components/DishVisual';
 import Avatar from '../components/Avatar';
-import { DISH_PHOTOS } from '../data/dishPhotos';
 import { Ring, useToast } from '../components/ui';
 import { useStore } from '../state/store';
 import {
-  buildWeek, memberKcal, memberMacros, mealKcalForMember, aggregateCart,
+  buildWeek, memberMacros, mealKcalForMember, aggregateCart,
   SLOT_LABEL, DAYS, mealForMember, eatenKey, eatenKcalForMember,
 } from '../lib/nutrition';
+import {
+  buildTodaySlides, classifySwipe, clampIndex, resolveSlideIndex,
+  fallbackDishPhoto, SWIPE_THRESHOLD_PX, type ShowcaseSlide,
+} from '../lib/showcase';
+import type { MealSlot } from '../lib/types';
 import { RecipeSheet } from './Recipes';
 import { FamilySheet } from './Family';
+import { SwapSheet, type SwapTarget } from '../components/SwapSheet';
 
 export default function Today({ go }: { go: (tab: string) => void }) {
   const { state, dispatch } = useStore();
@@ -19,18 +24,18 @@ export default function Today({ go }: { go: (tab: string) => void }) {
   const [recipeId, setRecipeId] = useState<string | null>(null);
   const [familyOpen, setFamilyOpen] = useState(false);
   const [profileId, setProfileId] = useState<string | null>(null);
+  const [swap, setSwap] = useState<SwapTarget | null>(null);
 
   const dayIndex = (new Date().getDay() + 6) % 7;
   const week = useMemo(
-    () => buildWeek(state.members, state.weekSeed, state.swaps),
-    [state.members, state.weekSeed, state.swaps],
+    () => buildWeek(state.members, state.weekSeed, state.swaps, state.planMode),
+    [state.members, state.weekSeed, state.swaps, state.planMode],
   );
   const today = week[dayIndex];
   const hour = new Date().getHours();
   const greet = hour < 5 ? 'Доброй ночи' : hour < 12 ? 'Доброе утро' : hour < 18 ? 'Добрый день' : 'Добрый вечер';
   const dateStr = new Date().toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
 
-  const familyTarget = state.members.reduce((s, m) => s + memberKcal(m), 0);
   const planKcal = today.reduce(
     (s, meal) => s + state.members.reduce((x, m) => x + mealKcalForMember(meal, m.id), 0),
     0,
@@ -42,16 +47,80 @@ export default function Today({ go }: { go: (tab: string) => void }) {
     go('market');
   };
 
-  const dinnerMeal = today.find((m) => m.slot === 'dinner')!;
-  const dinnerRecipes = state.members
-    .map((m) => ({ m, r: mealForMember(dinnerMeal, m.id) }))
-    .filter((x) => x.r) as { m: typeof state.members[0]; r: NonNullable<ReturnType<typeof mealForMember>> }[];
-  const isSharedDinner = dinnerMeal.shared && dinnerRecipes.length > 0;
-  const heroPhoto = dinnerRecipes[0]
-    ? (DISH_PHOTOS[dinnerRecipes[0].r.id] ?? Object.values(DISH_PHOTOS)[0])
-    : Object.values(DISH_PHOTOS)[0];
-
   const openProfile = (id: string) => setProfileId(id);
+
+  /* --- Карусель блюд на сегодня: слайды, свайпы, стрелки, точки --- */
+  const slides = useMemo(
+    () => buildTodaySlides(today, state.members),
+    [today, state.members],
+  );
+  const [activeSlot, setActiveSlot] = useState<MealSlot | null>(null);
+  const activeIdx = resolveSlideIndex(slides, activeSlot);
+  const goSlide = (i: number) => {
+    const s = slides[clampIndex(i, slides.length)];
+    if (s) setActiveSlot(s.slot);
+  };
+
+  // Жест: один свайп = один переход. Вертикальное движение не перехватываем —
+  // это скролл страницы (touch-action: pan-y в CSS), после свайпа гасим случайный
+  // click по кнопке под пальцем (например, «Готовить»).
+  const dragRef = useRef<{ x: number; y: number; pointerId: number; swiped: boolean } | null>(null);
+  const suppressClickRef = useRef(false);
+  const onShowcasePointerDown = (e: React.PointerEvent) => {
+    if (slides.length < 2) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    dragRef.current = { x: e.clientX, y: e.clientY, pointerId: e.pointerId, swiped: false };
+  };
+  const onShowcasePointerMove = (e: React.PointerEvent) => {
+    const d = dragRef.current;
+    if (!d || e.pointerId !== d.pointerId || d.swiped) return;
+    const gesture = classifySwipe(e.clientX - d.x, e.clientY - d.y, SWIPE_THRESHOLD_PX);
+    if (gesture) {
+      d.swiped = true;
+      goSlide(activeIdx + (gesture === 'next' ? 1 : -1));
+    }
+  };
+  const endShowcaseDrag = () => {
+    const d = dragRef.current;
+    dragRef.current = null;
+    if (d?.swiped) {
+      suppressClickRef.current = true;
+      window.setTimeout(() => { suppressClickRef.current = false; }, 450);
+    }
+  };
+  const onShowcaseClickCapture = (e: React.MouseEvent) => {
+    if (suppressClickRef.current) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  };
+
+  const slideCap = (s: ShowcaseSlide) =>
+    s.shared ? (
+      <div className="showcase-cap-row">
+        <b>{s.dishes[0].recipeTitle}</b>
+        <button
+          className="btn btn-green btn-sm"
+          onClick={() => setRecipeId(s.dishes[0].recipeId)}
+        >Готовить →</button>
+      </div>
+    ) : (
+      <>
+        <b>У каждого своё блюдо</b>
+        <div className="dinner-individual">
+          {s.dishes.slice(0, 3).map((d) => {
+            const m = state.members.find((x) => x.id === d.memberId);
+            return m ? (
+              <button key={d.memberId} className="dinner-person" onClick={() => openProfile(m.id)}>
+                <Avatar member={m} size={22} />
+                <span>{d.recipeTitle}</span>
+              </button>
+            ) : null;
+          })}
+          {s.dishes.length > 3 && <span className="hint">и ещё {s.dishes.length - 3}</span>}
+        </div>
+      </>
+    );
 
   return (
     <div className="screen">
@@ -69,7 +138,7 @@ export default function Today({ go }: { go: (tab: string) => void }) {
           </div>
           <h1 className="hero-title">Что приготовить?<br /><em>Уже решено.</em></h1>
           <p className="hero-sub">
-            Ориентир на сегодня для {state.members.length} человек · ≈{planKcal.toLocaleString('ru-RU')} ккал на всех (расчётная оценка)
+            План на сегодня для {state.members.length} человек · ≈{planKcal.toLocaleString('ru-RU')} ккал на всех
           </p>
           <button className="btn btn-dark hero-cta" onClick={buildCart}>
             🧺 Собрать корзину на неделю
@@ -77,39 +146,87 @@ export default function Today({ go }: { go: (tab: string) => void }) {
         </div>
       </section>
 
-      <section className="showcase">
-        {heroPhoto && (
-          <Tilt max={4}>
-            <img className="showcase-photo" src={heroPhoto} alt="Ужин" />
-          </Tilt>
-        )}
-        <div className="showcase-cap">
-          <span className="meal-slot">Ужин сегодня</span>
-          {dinnerRecipes.length === 0 ? (
-            <>
-              <b>Не удалось подобрать безопасный ужин</b>
-              <p className="hint">Измените аллергии/ограничения в профилях семьи или добавьте рецепты.</p>
-            </>
-          ) : isSharedDinner ? (
-            <>
-              <b>{dinnerRecipes[0].r.title}</b>
-              <button className="btn btn-green btn-sm" onClick={() => setRecipeId(dinnerRecipes[0].r.id)}>Готовить →</button>
-            </>
-          ) : (
-            <>
-              <b>У каждого своё блюдо</b>
-              <div className="dinner-individual">
-                {dinnerRecipes.slice(0, 3).map(({ m, r }) => (
-                  <button key={m.id} className="dinner-person" onClick={() => openProfile(m.id)}>
-                    <Avatar member={m} size={22} />
-                    <span>{r.title}</span>
-                  </button>
-                ))}
-                {dinnerRecipes.length > 3 && <span className="hint">и ещё {dinnerRecipes.length - 3}</span>}
+      <section
+        className="showcase"
+        onPointerDown={onShowcasePointerDown}
+        onPointerMove={onShowcasePointerMove}
+        onPointerUp={endShowcaseDrag}
+        onPointerCancel={endShowcaseDrag}
+        onPointerLeave={endShowcaseDrag}
+        onClickCapture={onShowcaseClickCapture}
+        role="region"
+        aria-roledescription="карусель"
+        aria-label="Блюда на сегодня"
+      >
+        {slides.length === 0 ? (
+          <>
+            <Tilt max={4}>
+              <img className="showcase-photo" src={fallbackDishPhoto()} alt="Блюдо" draggable={false} />
+            </Tilt>
+            <div className="showcase-cap">
+              <span className="meal-slot">Сегодня</span>
+              <div className="showcase-cap-row">
+                <b>Не удалось подобрать безопасное блюдо</b>
               </div>
-            </>
-          )}
-        </div>
+              <p className="hint">Проверьте аллергии в профилях семьи.</p>
+            </div>
+          </>
+        ) : (
+          <>
+            {/* Фотографии едут в треке; подпись вынесена ОТДЕЛЬНЫМ слоем над тёмным
+                скримом (внутри трека её бы «утопил» stacking context от transform) */}
+            <div className="showcase-track" style={{ transform: `translateX(-${activeIdx * 100}%)` }}>
+              {slides.map((s, i) => (
+                <div
+                  className="showcase-slide"
+                  key={s.slot}
+                  aria-hidden={i !== activeIdx}
+                >
+                  {s.photo && (
+                    <Tilt max={4}>
+                      <img className="showcase-photo" src={s.photo} alt={SLOT_LABEL[s.slot]} draggable={false} />
+                    </Tilt>
+                  )}
+                </div>
+              ))}
+            </div>
+            <div className="showcase-cap">
+              <span className="meal-slot">{SLOT_LABEL[slides[activeIdx].slot]} · сегодня</span>
+              {slideCap(slides[activeIdx])}
+            </div>
+            {slides.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  className="showcase-arrow prev"
+                  aria-label="Предыдущий приём пищи"
+                  disabled={activeIdx === 0}
+                  onClick={() => goSlide(activeIdx - 1)}
+                >‹</button>
+                <button
+                  type="button"
+                  className="showcase-arrow next"
+                  aria-label="Следующий приём пищи"
+                  disabled={activeIdx === slides.length - 1}
+                  onClick={() => goSlide(activeIdx + 1)}
+                >›</button>
+                <div className="showcase-dots" role="tablist" aria-label="Приёмы пищи">
+                  {slides.map((s, i) => (
+                    <button
+                      key={s.slot}
+                      type="button"
+                      role="tab"
+                      aria-selected={i === activeIdx}
+                      aria-label={`${SLOT_LABEL[s.slot]} · слайд ${i + 1} из ${slides.length}`}
+                      className={i === activeIdx ? 'on' : ''}
+                      onClick={() => goSlide(i)}
+                    />
+                  ))}
+                </div>
+              </>
+            )}
+          </>
+        )}
       </section>
 
       <section className="section">
@@ -133,7 +250,7 @@ export default function Today({ go }: { go: (tab: string) => void }) {
             );
           })}
         </div>
-        <p className="hint">Кольца — сколько ккал уже отмечено съеденным от расчётного ориентира каждого (это оценка, не медицинская норма). Нажмите на человека, чтобы открыть его профиль.</p>
+        <p className="hint">Кольца показывают, сколько из дневной нормы уже отмечено съеденным. Нажми на человека — откроется его профиль.</p>
       </section>
 
       <section className="section">
@@ -147,24 +264,32 @@ export default function Today({ go }: { go: (tab: string) => void }) {
             return (
               <Tilt key={meal.slot}>
                 {sharedR ? (
-                  <button className="meal-card" onClick={() => setRecipeId(sharedR.id)}>
-                    <div className="meal-thumb"><DishVisual recipe={sharedR} size={64} /></div>
-                    <div className="meal-info">
-                      <span className="meal-slot">{SLOT_LABEL[meal.slot]} · на всех</span>
-                      <b>{sharedR.title}</b>
-                      <div className="meal-meta">
-                        <span>⏱ {sharedR.time} мин</span>
-                        {state.members.map((m) => (
-                          <span key={m.id} className="meal-kcal">{m.emoji} {mealKcalForMember(meal, m.id)}</span>
-                        ))}
+                  <div className="meal-card-wrap">
+                    <button className="meal-card" onClick={() => setRecipeId(sharedR.id)}>
+                      <div className="meal-thumb"><DishVisual recipe={sharedR} size={64} /></div>
+                      <div className="meal-info">
+                        <span className="meal-slot">{SLOT_LABEL[meal.slot]} · на всех</span>
+                        <b>{sharedR.title}</b>
+                        <div className="meal-meta">
+                          <span>⏱ {sharedR.time} мин</span>
+                          {state.members.map((m) => (
+                            <span key={m.id} className="meal-kcal">{m.emoji} {mealKcalForMember(meal, m.id)}</span>
+                          ))}
+                        </div>
                       </div>
-                    </div>
-                    <span className="meal-arrow">→</span>
-                  </button>
+                      <span className="meal-arrow">→</span>
+                    </button>
+                    <button
+                      className="meal-swap-mini"
+                      onClick={() => setSwap({ day: dayIndex, slot: meal.slot, scope: null })}
+                      title="Заменить блюдо"
+                      aria-label={`Заменить блюдо · ${SLOT_LABEL[meal.slot]}`}
+                    >⇄</button>
+                  </div>
                 ) : (
                   <div className="meal-card meal-individual-card">
                     <div className="meal-info" style={{ width: '100%' }}>
-                      <span className="meal-slot">{SLOT_LABEL[meal.slot]} · индивидуально</span>
+                      <span className="meal-slot">{SLOT_LABEL[meal.slot]} · у каждого своё</span>
                       {state.members.map((m) => {
                         const r = mealForMember(meal, m.id);
                         const rec = state.eaten[eatenKey(dayIndex, meal.slot, m.id)];
@@ -176,17 +301,25 @@ export default function Today({ go }: { go: (tab: string) => void }) {
                               <span className="hint">{r ? `${mealKcalForMember(meal, m.id)} ккал` : ''}</span>
                             </button>
                             {r && (
-                              <button
-                                className={'eaten-btn' + (rec?.status === 'full' ? ' on' : '')}
-                                onClick={() => dispatch({
-                                  type: 'eaten-set',
-                                  day: dayIndex,
-                                  slot: meal.slot,
-                                  memberId: m.id,
-                                  record: rec?.status === 'full' ? null : { status: 'full' },
-                                })}
-                                title="Отметить съеденным"
-                              >✓</button>
+                              <>
+                                <button
+                                  className={'eaten-btn' + (rec?.status === 'full' ? ' on' : '')}
+                                  onClick={() => dispatch({
+                                    type: 'eaten-set',
+                                    day: dayIndex,
+                                    slot: meal.slot,
+                                    memberId: m.id,
+                                    record: rec?.status === 'full' ? null : { status: 'full' },
+                                  })}
+                                  title="Отметить съеденным"
+                                >✓</button>
+                                <button
+                                  className="swap-btn"
+                                  onClick={() => setSwap({ day: dayIndex, slot: meal.slot, scope: m.id })}
+                                  title={`Заменить блюдо для ${m.name}`}
+                                  aria-label={`Заменить блюдо для ${m.name}`}
+                                >⇄</button>
+                              </>
                             )}
                           </div>
                         );
@@ -198,6 +331,7 @@ export default function Today({ go }: { go: (tab: string) => void }) {
             );
           })}
         </div>
+        <p className="hint">Кнопка ⇄ меняет блюдо. Сначала выбери кому — всей семье или одному человеку.</p>
       </section>
 
       <section className="section">
@@ -225,6 +359,7 @@ export default function Today({ go }: { go: (tab: string) => void }) {
       </section>
 
       <RecipeSheet recipeId={recipeId} onClose={() => setRecipeId(null)} />
+      <SwapSheet target={swap} onClose={() => setSwap(null)} />
       <FamilySheet open={familyOpen || !!profileId} onClose={() => { setFamilyOpen(false); setProfileId(null); }} initialMemberId={profileId} />
     </div>
   );

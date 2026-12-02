@@ -9,10 +9,10 @@ import { kcalFor, colorFor } from '../lib/dishArt';
 import { useStore } from '../state/store';
 import { RECIPES, recipeById } from '../data/recipes';
 import {
-  PRODUCTS, ALLERGEN_CATALOG, ALLERGEN_STATUS_LABELS, ALLERGEN_SOURCE_LABELS,
+  PRODUCTS, ALLERGEN_CATALOG, ALLERGEN_SOURCE_LABELS,
   DEMO_ALLERGEN_SOURCE, DEMO_ALLERGEN_CHECKED_AT,
 } from '../data/products';
-import { memberKcal, recipeToCart, recipeSafeForFamily, recipeAllergenStatus, SLOT_LABEL, SLOT_SHARE, fmtRub } from '../lib/nutrition';
+import { memberKcal, recipeToCart, recipeSafeForFamily, recipeAllergenStatus, SLOT_LABEL, SLOT_SHARE, blockedFor, softHitFor } from '../lib/nutrition';
 import type { MealSlot, Recipe } from '../lib/types';
 
 const FILTERS = ['все', 'фитнес', 'детское', 'быстро', 'вегетарианское'];
@@ -25,6 +25,7 @@ const SLOT_FILTERS: { v: MealSlot | 'all'; label: string }[] = [
 ];
 
 export default function Recipes() {
+  const { state } = useStore();
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState('все');
   const [slot, setSlot] = useState<MealSlot | 'all'>('all');
@@ -62,26 +63,45 @@ export default function Recipes() {
         ))}
       </div>
       <div className="recipe-grid">
-        {list.map((r) => (
-          <Tilt key={r.id}>
-          <button className="recipe-card" onClick={() => setOpenId(r.id)}>
-            <div
-              className="recipe-thumb"
-              style={{ background: `radial-gradient(120% 95% at 50% 0%, #ffffff 0%, ${colorFor(r.ingredients[0]?.productId ?? 'rice')}2e 120%)` }}
-            >
-              <DishVisual recipe={r} size={150} />
-            </div>
-            <b>{r.title}</b>
-            <div className="recipe-meta">
-              <span>⏱ {r.time} мин</span>
-              <span>{r.kcal100} ккал/100 г</span>
-            </div>
-            <div className="recipe-tags">
-              {r.tags.slice(0, 2).map((t) => <i key={t} className="tag">{t}</i>)}
-            </div>
-          </button>
-          </Tilt>
-        ))}
+        {list.map((r) => {
+          // Кому можно: учитываем и жёсткие блоки, и «не ест» (мягкие)
+          const hardBlocked = state.members.filter((m) => blockedFor(r, m));
+          const softBlocked = state.members.filter((m) => !blockedFor(r, m) && softHitFor(r, m));
+          const fitLine = hardBlocked.length > 0
+            ? `⛔ Нельзя: ${hardBlocked.map((m) => m.name).join(', ')}`
+            : softBlocked.length > 0
+              ? `⚠️ Не всем: ${softBlocked.map((m) => m.name).join(', ')}`
+              : '✅ Можно всей семье';
+          const fitTone = hardBlocked.length > 0 ? ' fit-hard' : softBlocked.length > 0 ? ' fit-warn' : ' fit-ok';
+          return (
+            <Tilt key={r.id}>
+            <button className="recipe-card" onClick={() => setOpenId(r.id)}>
+              <div
+                className="recipe-thumb"
+                style={{ background: `radial-gradient(120% 95% at 50% 0%, #ffffff 0%, ${colorFor(r.ingredients[0]?.productId ?? 'rice')}2e 120%)` }}
+              >
+                <DishVisual recipe={r} size={150} />
+                <i className="recipe-slot-chip">{SLOT_LABEL[r.slot]}</i>
+              </div>
+              <b>{r.title}</b>
+              <div className="recipe-meta">
+                <span>⏱ {r.time} мин</span>
+                <span>{r.kcal100} ккал/100 г</span>
+              </div>
+              <div className="recipe-nutri">
+                <span className="n-p">Б {r.p100}</span>
+                <span className="n-f">Ж {r.f100}</span>
+                <span className="n-c">У {r.c100}</span>
+                <span className="n-steps">👣 {r.steps.length} шагов</span>
+              </div>
+              <div className="recipe-tags">
+                {r.tags.slice(0, 2).map((t) => <i key={t} className="tag">{t}</i>)}
+              </div>
+              <i className={'recipe-fit' + fitTone}>{fitLine}</i>
+            </button>
+            </Tilt>
+          );
+        })}
         {list.length === 0 && <p className="hint">Ничего не нашлось — попробуйте другой запрос.</p>}
       </div>
       <RecipeSheet recipeId={openId} onClose={() => setOpenId(null)} />
@@ -92,6 +112,8 @@ export default function Recipes() {
 /**
  * Аллергенная сводка рецепта (ТЗ п.13–14, п.19): статусы по 16 категориям каталога,
  * источник сведений и дата проверки, честная оговорка о перекрёстном загрязнении.
+ * Главное — вверху крупно и коротко; полные объяснения — в раскрытии (не теряется честность,
+ * но блюдо не «утопает» в юридическом тексте).
  */
 export function AllergenSummary({ recipe }: { recipe: Recipe }) {
   const contains: string[] = [];
@@ -105,19 +127,22 @@ export function AllergenSummary({ recipe }: { recipe: Recipe }) {
   }
   return (
     <div className="allergen-summary">
-      <b>Аллергенная сводка</b>
+      <b>Аллергены</b>
       {contains.length > 0 ? (
-        <p><span className="tag tag-warn">⚠ Содержит</span> {contains.join(', ')} — подтверждено в составе ингредиентов</p>
+        <p><span className="tag tag-warn">⚠ Содержит</span> <b>{contains.join(', ')}</b></p>
       ) : (
-        <p><span className="tag">В проверенном составе этого каталога аллергены не обнаружены (НЕ абсолютная гарантия)</span></p>
+        <p><span className="tag tag-ok">✓ Не найдены</span> в проверенном составе этого каталога (НЕ абсолютная гарантия)</p>
       )}
-      {may.length > 0 && <p>⚠ Может содержать следы: {may.join(', ')} — {ALLERGEN_STATUS_LABELS['may-contain']}</p>}
-      {unknown.length > 0 && <p>⚠ Состав не подтверждён: {unknown.join(', ')} — {ALLERGEN_STATUS_LABELS.unknown}</p>}
-      <p className="hint">
-        Источник сведений: {ALLERGEN_SOURCE_LABELS[DEMO_ALLERGEN_SOURCE]} (проверено {DEMO_ALLERGEN_CHECKED_AT}), НЕ этикетка производителя.
-        {' '}Информация о перекрёстном загрязнении отсутствует — это не доказательство безопасности.
-        {' '}Всегда проверяйте состав на упаковке: приложение не гарантирует отсутствие аллергенов и не заменяет консультацию врача.
-      </p>
+      {may.length > 0 && <p>⚠ Следы: {may.join(', ')}</p>}
+      {unknown.length > 0 && <p>⚠ Состав не подтверждён: {unknown.join(', ')}</p>}
+      <details className="allergen-details">
+        <summary>Откуда данные и почему важно проверять упаковку</summary>
+        <p className="hint">
+          Источник сведений: {ALLERGEN_SOURCE_LABELS[DEMO_ALLERGEN_SOURCE]} (проверено {DEMO_ALLERGEN_CHECKED_AT}) — НЕ этикетка производителя.
+          {' '}Информации о перекрёстном загрязнении нет — это не доказательство безопасности.
+          {' '}Всегда проверяйте состав на упаковке: приложение не гарантирует отсутствие аллергенов и не заменяет консультацию врача.
+        </p>
+      </details>
     </div>
   );
 }
@@ -132,13 +157,15 @@ export function RecipeSheet({ recipeId, onClose }: { recipeId: string | null; on
 
   const portions = state.members.map((m) => {
     const grams = Math.round(((memberKcal(m) * SLOT_SHARE[r.slot]) / r.kcal100) * 100);
-    return { m, grams, kcal: Math.round((grams * r.kcal100) / 100) };
+    const kcal = Math.round((grams * r.kcal100) / 100);
+    return { m, grams, kcal, dayPct: Math.round((kcal / memberKcal(m)) * 100) };
   });
   const familyGrams = portions.reduce((s, p) => s + p.grams, 0);
   const scale = familyGrams / r.baseGrams;
   const gramsByProduct = Object.fromEntries(
     r.ingredients.map((i) => [i.productId, Math.round(i.grams * scale)]),
   );
+  const blocked = state.members.filter((m) => blockedFor(r, m));
 
   const addCart = () => {
     if (!recipeSafeForFamily(r, state.members)) {
@@ -160,20 +187,41 @@ export function RecipeSheet({ recipeId, onClose }: { recipeId: string | null; on
               <span>⏱ {r.time} мин</span>
               <span>{SLOT_LABEL[r.slot]}</span>
               <span>{r.kcal100} ккал/100 г</span>
+              <span>👣 {r.steps.length} шагов</span>
             </div>
           </div>
         </div>
         <MacroBar p={r.p100} f={r.f100} c={r.c100} />
-        <p className="hint">БЖУ на 100 г · порции ниже рассчитаны под нормы каждого</p>
+        <p className="hint">Белки, жиры и углеводы на 100 г. Порции ниже — под норму каждого члена семьи.</p>
+
+        {/* Кому можно: по одному человеку видно, кто должен избегать блюда */}
+        <div className="recipe-fit-list">
+          <b>Кому можно это блюдо</b>
+          {state.members.map((m) => {
+            const hard = blockedFor(r, m);
+            const soft = hard ? undefined : softHitFor(r, m);
+            return (
+              <div key={m.id} className="recipe-fit-row">
+                <span>{m.emoji}</span>
+                <b>{m.name}</b>
+                {hard
+                  ? <span className="tag tag-warn">нельзя: {hard.tag}</span>
+                  : soft
+                    ? <span className="tag tag-soft">не ест: {soft.tag}</span>
+                    : <span className="tag tag-ok">✓ можно</span>}
+              </div>
+            );
+          })}
+        </div>
 
         <AllergenSummary recipe={r} />
 
         <div className="portions">
-          {portions.map(({ m, grams, kcal }) => (
+          {portions.map(({ m, grams, kcal, dayPct }) => (
             <div key={m.id} className="portion">
               <span>{m.emoji}</span>
               <b>{m.name}</b>
-              <span>{grams} г · {kcal} ккал</span>
+              <span>{grams} г · {kcal} ккал · ≈{dayPct}% дня</span>
             </div>
           ))}
         </div>
@@ -185,7 +233,7 @@ export function RecipeSheet({ recipeId, onClose }: { recipeId: string | null; on
         {!recipeSafeForFamily(r, state.members) && (
           <div className="recipe-unsafe-warn">
             <b>⚠️ Рецепт небезопасен для семьи</b>
-            <p className="hint">Кто-то из семьи имеет аллергию или dislike на ингредиенты этого блюда. Добавление в корзину заблокировано.</p>
+            <p className="hint">У кого-то из семьи аллергия или запрет на ингредиенты этого блюда ({blocked.map((m) => m.name).join(', ')}). В корзину не попадёт.</p>
           </div>
         )}
         <ul className="ingredients">
@@ -202,7 +250,7 @@ export function RecipeSheet({ recipeId, onClose }: { recipeId: string | null; on
         </ul>
 
         <div className="section-head">
-          <h2>Приготовление</h2>
+          <h2>Как готовить</h2>
           <span className="hint">{done.length}/{r.steps.length}</span>
         </div>
         <div className="steps-progress"><i style={{ width: `${progress * 100}%` }} /></div>
@@ -226,7 +274,7 @@ export function RecipeSheet({ recipeId, onClose }: { recipeId: string | null; on
         </ol>
         {progress === 1 && <div className="done-banner">Готово! Приятного аппетита 🎉</div>}
         <button className="btn btn-dark btn-block" onClick={addCart}>
-          🧺 Докупить ингредиенты · от {fmtRub(99)} доставка
+          🧺 Добавить всё в корзину
         </button>
       </div>
     </Sheet>

@@ -87,11 +87,12 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .tab {
   flex: 1; background: none; border: 0;
   display: flex; flex-direction: column; align-items: center; gap: 3px;
-  padding: 6px 2px; border-radius: 14px;
+  padding: 8px 2px; border-radius: 14px;
   color: var(--muted); transition: color 0.2s;
+  min-height: 50px; /* крупная цель касания — понятно ребёнку */
 }
-.tab-icon { position: relative; font-size: 20px; filter: grayscale(1) opacity(0.55); transition: filter 0.2s, transform 0.2s; }
-.tab-label { font-size: 10.5px; font-weight: 700; letter-spacing: 0.02em; }
+.tab-icon { position: relative; font-size: 24px; filter: grayscale(1) opacity(0.55); transition: filter 0.2s, transform 0.2s; }
+.tab-label { font-size: 11.5px; font-weight: 800; letter-spacing: 0.02em; }
 .tab-on { color: var(--ink); }
 .tab-on .tab-icon { filter: none; transform: translateY(-2px) scale(1.12); }
 .tab-badge {
@@ -164,7 +165,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 
 /* ---------- buttons ---------- */
 .btn {
-  border: 0; border-radius: 999px; padding: 13px 20px;
+  border: 0; border-radius: 999px; padding: 13px 20px; min-height: 46px;
   font-weight: 800; font-size: 14px; letter-spacing: 0.01em;
   transition: transform 0.15s, box-shadow 0.2s, opacity 0.2s;
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
@@ -176,13 +177,15 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .btn-light { background: rgba(255, 255, 255, 0.85); color: var(--ink); }
 .btn-ghost { background: rgba(28, 27, 24, 0.06); color: var(--ink); }
 .btn-danger { color: var(--danger); }
-.btn-sm { padding: 9px 15px; font-size: 13px; }
+.btn-sm { padding: 10px 16px; font-size: 13.5px; min-height: 42px; }
 .btn-block { width: 100%; }
 .btn-row { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
 .icon-btn { background: rgba(28, 27, 24, 0.05); border: 0; width: 30px; height: 30px; border-radius: 10px; font-size: 12px; flex-shrink: 0; }
 
 /* ---------- rings & members ---------- */
-.ring { position: relative; flex-shrink: 0; }
+/* Название kcal-ring (не ring!): «ring» — валидная Tailwind-утилита и рисует
+   квадратный box-shadow 0 0 0 1px вокруг кольца (баг квадратных рамок аватаров). */
+.kcal-ring { position: relative; flex-shrink: 0; }
 .ring-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .ring-center b { font-size: 20px; }
 .ring-center span { font-size: 10px; color: var(--muted); font-weight: 700; }
@@ -360,18 +363,71 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   border-radius: 28px; overflow: hidden;
   background: radial-gradient(120% 100% at 50% 0%, #ffffff 0%, #f4ede0 70%);
   box-shadow: 0 24px 50px -18px rgba(28, 27, 24, 0.28), inset 0 1px 0 #fff;
+  /* свайп мышью/пальцем: без выделения текста и без нативного drag изображений,
+     иначе браузер отменяет pointer-поток (pointercancel) и свайп не работает */
+  user-select: none; -webkit-user-select: none;
 }
 .showcase::after {
-  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 92px;
-  background: linear-gradient(180deg, rgba(244, 237, 224, 0) 0%, rgba(244, 237, 224, 0.94) 78%);
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 150px;
+  /* Тёмный скрим вместо светлого: подпись читается на ЛЮБОМ фото (белые тарелки, скатерти и т.д.) */
+  background: linear-gradient(180deg, rgba(28, 27, 24, 0) 0%, rgba(28, 27, 24, 0.32) 34%, rgba(28, 27, 24, 0.8) 72%, rgba(28, 27, 24, 0.88) 100%);
   pointer-events: none;
 }
 .showcase-cap {
-  position: absolute; left: 18px; right: 18px; bottom: 14px; z-index: 2;
-  display: flex; align-items: center; gap: 10px;
+  position: absolute; left: 16px; right: 16px; bottom: 16px; z-index: 2;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
 }
-.showcase-cap b { flex: 1; font-size: 14px; line-height: 1.2; }
-.showcase .tilt { position: absolute; inset: 0; touch-action: none; }
+/* Подпись приёма пищи — белая на тёмной полупрозрачной плашке (было: бледный персиковый на фото) */
+.showcase .meal-slot {
+  color: #fff; background: rgba(28, 27, 24, 0.55);
+  padding: 5px 12px; border-radius: 999px; backdrop-filter: blur(4px);
+  font-size: 11px; letter-spacing: 0.08em;
+}
+.showcase-cap-row { display: flex; align-items: center; gap: 10px; width: 100%; }
+.showcase-cap b {
+  flex: 1; font-size: 17px; line-height: 1.22; color: #fff; font-weight: 800;
+  text-shadow: 0 1px 12px rgba(28, 27, 24, 0.55);
+}
+.showcase-cap .hint { color: rgba(255, 255, 255, 0.92); margin-top: 0; }
+/* Строки «у каждого своё» поверх фото — тёмная подложка для контраста */
+.showcase .dinner-person {
+  background: rgba(28, 27, 24, 0.48); border-radius: 12px; padding: 6px 10px;
+  backdrop-filter: blur(4px);
+}
+.showcase .dinner-person span { color: #fff; font-weight: 700; }
+.showcase .dinner-individual .hint { color: rgba(255, 255, 255, 0.88); }
+.showcase .tilt { position: absolute; inset: 0; touch-action: pan-y; }
+.showcase { touch-action: pan-y; }
+/* --- Карусель блюд «Сегодня» (свайп влево/вправо) --- */
+/* ВАЖНО: без will-change! Он создаёт stacking context — тогда весь трек
+   (включая подписи .showcase-cap с z-index:2) красуется ПОД тёмным скримом
+   .showcase::after, и белый текст выглядит тускло-серым. */
+.showcase-track {
+  display: flex; height: 100%;
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.showcase-slide { position: relative; flex: 0 0 100%; height: 100%; overflow: hidden; }
+.showcase-arrow {
+  position: absolute; top: 50%; transform: translateY(-50%); z-index: 3;
+  width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.92); color: var(--ink);
+  font-size: 20px; line-height: 1; font-weight: 700;
+  display: grid; place-items: center; box-shadow: var(--shadow);
+  backdrop-filter: blur(4px);
+}
+.showcase-arrow.prev { left: 10px; }
+.showcase-arrow.next { right: 10px; }
+.showcase-arrow:disabled { opacity: 0.3; box-shadow: none; }
+.showcase-dots {
+  position: absolute; top: 12px; right: 14px; z-index: 3;
+  display: flex; gap: 6px; padding: 6px 8px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.55); backdrop-filter: blur(4px);
+}
+.showcase-dots button {
+  width: 8px; height: 8px; border-radius: 4px; border: 0; padding: 0;
+  background: rgba(28, 27, 24, 0.25); transition: all 0.25s;
+}
+.showcase-dots button.on { background: var(--ink); width: 18px; }
 .showcase-photo {
   width: 100%; height: 100%; object-fit: cover; display: block;
   animation: kenburns 16s ease-in-out infinite alternate;
@@ -515,7 +571,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .day-kcal { font-size: 11.5px; color: var(--muted); font-weight: 800; white-space: nowrap; }
 .day-chevron { color: var(--muted); font-size: 18px; width: 20px; text-align: center; }
 .day-meals { border-top: 1px solid var(--line); padding: 8px; display: flex; flex-direction: column; gap: 4px; }
-.day-meal { display: flex; align-items: center; gap: 6px; }
+.day-meal { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .day-meal-main {
   flex: 1; display: flex; align-items: center; gap: 12px; text-align: left;
   background: none; border: 0; padding: 8px; border-radius: var(--r-sm); min-width: 0;
@@ -1038,3 +1094,99 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 
 /* Конфликт корзины */
 .cart-conflict { margin-bottom: 10px; }
+
+/* ==================== Режим плана: «Одно на всех» / «Каждому своё» ==================== */
+.mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.mode-card {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  background: var(--card); border: 2px solid var(--line); border-radius: var(--r-md);
+  padding: 12px 14px; text-align: left; min-height: 74px;
+  transition: border-color .2s, background .2s, transform .15s;
+}
+.mode-card:active { transform: scale(.98); }
+.mode-card .mode-icon { font-size: 22px; }
+.mode-card b { font-size: 14px; }
+.mode-card span { font-size: 11px; color: var(--muted); font-weight: 700; }
+.mode-card.on { border-color: var(--green); background: rgba(47, 122, 77, 0.08); }
+.mode-card.on b { color: var(--green-deep); }
+
+/* ==================== SwapSheet: «Кому меняем?» ==================== */
+.swap-scope { margin-bottom: 12px; }
+.swap-scope-q { display: block; font-size: 14px; margin-bottom: 8px; }
+.swap-scope-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.swap-scope-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: var(--bg); border: 1.5px solid var(--line); border-radius: 999px;
+  padding: 9px 14px; font-size: 13px; font-weight: 800; color: var(--muted);
+  min-height: 42px;
+}
+.swap-scope-chip.on { background: var(--green); border-color: var(--green); color: #fff; }
+.swap-pick { margin-left: auto; font-size: 12px; font-weight: 800; color: var(--green); white-space: nowrap; }
+.swap-item:active { border-color: var(--green); background: rgba(47, 122, 77, 0.06); }
+
+/* ==================== Личные блюда поверх общего (семейный вид недели) ==================== */
+.day-meal-personal { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; padding: 0 8px 6px 56px; }
+.personal-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 999px;
+  padding: 6px 10px; font-size: 11.5px; font-weight: 700; color: var(--muted);
+  min-height: 30px;
+}
+.personal-chip i { font-style: normal; font-weight: 800; color: var(--green); }
+.personal-chip.own { border-color: rgba(47, 122, 77, 0.5); background: rgba(47, 122, 77, 0.08); color: var(--ink); }
+
+/* ==================== Мини-кнопка замены на карточке блюда (Сегодня) ==================== */
+.meal-card-wrap { position: relative; }
+.meal-swap-mini {
+  position: absolute; top: 10px; right: 10px; z-index: 2;
+  width: 38px; height: 38px; border-radius: 12px; border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.94); font-size: 16px; box-shadow: var(--shadow);
+  display: grid; place-items: center;
+}
+.meal-swap-mini:active { transform: scale(0.94); }
+
+/* ==================== Карточка рецепта: больше полезного ==================== */
+.recipe-thumb { position: relative; }
+.recipe-slot-chip {
+  position: absolute; top: 8px; left: 8px; font-style: normal;
+  background: rgba(28, 27, 24, 0.75); color: #fff; border-radius: 999px;
+  font-size: 10px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase;
+  padding: 4px 9px; backdrop-filter: blur(3px);
+}
+.recipe-nutri { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.recipe-nutri span {
+  font-size: 11px; font-weight: 800; border-radius: 8px; padding: 3px 7px;
+  background: rgba(28, 27, 24, 0.05); color: var(--ink);
+}
+.recipe-nutri .n-p { background: rgba(47, 122, 77, 0.12); color: var(--green-deep); }
+.recipe-nutri .n-f { background: rgba(255, 138, 92, 0.16); color: #b34a22; }
+.recipe-nutri .n-c { background: rgba(232, 184, 75, 0.2); color: #8a6510; }
+.recipe-nutri .n-steps { background: rgba(28, 27, 24, 0.05); color: var(--muted); }
+.recipe-fit {
+  display: block; margin-top: 8px; font-style: normal; font-size: 11.5px; font-weight: 800;
+  border-radius: 10px; padding: 6px 9px;
+}
+.recipe-fit.fit-ok { background: rgba(47, 122, 77, 0.1); color: var(--green-deep); }
+.recipe-fit.fit-warn { background: rgba(232, 184, 75, 0.22); color: #8a6510; }
+.recipe-fit.fit-hard { background: rgba(192, 57, 43, 0.08); color: var(--danger); }
+
+/* ==================== Детали рецепта: кому можно + компактные аллергены ==================== */
+.tag-ok { background: rgba(47, 122, 77, 0.12); color: var(--green-deep); }
+.tag-soft { background: rgba(232, 184, 75, 0.24); color: #8a6510; }
+.recipe-fit-list {
+  display: flex; flex-direction: column; gap: 7px;
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md);
+  padding: 12px 14px;
+}
+.recipe-fit-row { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.recipe-fit-row span:first-child { font-size: 16px; }
+.recipe-fit-row b { flex: 1; font-size: 13px; }
+.allergen-details { margin-top: 8px; }
+.allergen-details summary {
+  cursor: pointer; font-size: 12px; font-weight: 800; color: var(--muted);
+  padding: 4px 0; user-select: none;
+}
+.allergen-details summary::before { content: '▸ '; }
+.allergen-details[open] summary::before { content: '▾ '; }
+.allergen-details .hint { margin-top: 6px; }
+

@@ -157,7 +157,8 @@ export interface CartItem {
 /**
  * Запланированный приём пищи.
  * Если для слота безопасно одно блюдо на всех — у всех одинаковый recipeId (общий режим).
- * Если общее блюдо невозможно (конфликт ограничений) — у каждого своё из личного безопасного пула;
+ * Если общее блюдо невозможно (конфликт ограничений) ИЛИ включён режим «каждому своё» —
+ * у каждого своё из личного безопасного пула;
  * у кого личного пула нет — recipeId = null (пустой слот для этого человека).
  */
 export interface PlannedMeal {
@@ -239,6 +240,14 @@ export interface PartnerApp {
 
 export type Role = 'client' | 'blogger' | 'store';
 
+/**
+ * Режим недельного плана:
+ *  - 'shared'   — по умолчанию одно блюдо на всех (когда это безопасно);
+ *  - 'personal' — у каждого члена семьи своё меню (аллергены всё равно исключены).
+ * Режим выбирается пользователем на экране «Неделя».
+ */
+export type PlanMode = 'shared' | 'personal';
+
 export interface Invite {
   id: string;
   code: string;
@@ -250,6 +259,8 @@ export interface AppState {
   onboarded: boolean;
   role: Role;
   regionId: string;
+  /** Режим плана: общий семейный рацион или личный для каждого. */
+  planMode: PlanMode;
   invites: Invite[];
   members: Member[];
   weekSeed: number;

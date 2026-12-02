@@ -1,27 +1,52 @@
 import { useMemo, useState } from 'react';
-import { Sheet, useToast } from '../components/ui';
+import { useToast } from '../components/ui';
 import DishVisual from '../components/DishVisual';
 import Avatar from '../components/Avatar';
+import { SwapSheet, type SwapTarget } from '../components/SwapSheet';
 import { useStore } from '../state/store';
 import {
-  buildWeek, memberSlotPool, familySlotPool, mealKcalForMember, aggregateCart,
-  SLOT_LABEL, DAYS, mealForMember, recipeSafeForMember, memberKcal,
+  buildWeek, memberKcal, mealKcalForMember, aggregateCart,
+  SLOT_LABEL, DAYS, mealForMember,
 } from '../lib/nutrition';
 import { RecipeSheet } from './Recipes';
-import type { Member } from '../lib/types';
+import type { Member, PlanMode } from '../lib/types';
+
+/** Крупный и понятный переключатель режима плана (можно нажать в 2 года). */
+function ModeSwitch({ mode, onPick }: { mode: PlanMode; onPick: (m: PlanMode) => void }) {
+  const opts: { v: PlanMode; icon: string; label: string; sub: string }[] = [
+    { v: 'shared', icon: '🍲', label: 'Одно на всех', sub: 'готовить проще' },
+    { v: 'personal', icon: '🎨', label: 'Каждому своё', sub: 'личное меню' },
+  ];
+  return (
+    <div className="mode-switch">
+      {opts.map((o) => (
+        <button
+          key={o.v}
+          className={'mode-card' + (mode === o.v ? ' on' : '')}
+          onClick={() => onPick(o.v)}
+          aria-pressed={mode === o.v}
+        >
+          <span className="mode-icon">{o.icon}</span>
+          <b>{o.label}</b>
+          <span>{o.sub}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export default function Week({ go }: { go: (tab: string) => void }) {
   const { state, dispatch } = useStore();
   const toast = useToast();
   const [openDay, setOpenDay] = useState<number>((new Date().getDay() + 6) % 7);
-  const [swap, setSwap] = useState<{ day: number; slot: string; memberId: string | null } | null>(null);
+  const [swap, setSwap] = useState<SwapTarget | null>(null);
   const [recipeId, setRecipeId] = useState<string | null>(null);
-  // null = вся семья; иначе id участника
+  // null = вся семья; иначе id участника (чей план показываем)
   const [viewMemberId, setViewMemberId] = useState<string | null>(null);
 
   const week = useMemo(
-    () => buildWeek(state.members, state.weekSeed, state.swaps),
-    [state.members, state.weekSeed, state.swaps],
+    () => buildWeek(state.members, state.weekSeed, state.swaps, state.planMode),
+    [state.members, state.weekSeed, state.swaps, state.planMode],
   );
 
   const viewMember: Member | null = state.members.find((m) => m.id === viewMemberId) ?? null;
@@ -32,38 +57,10 @@ export default function Week({ go }: { go: (tab: string) => void }) {
     go('market');
   };
 
-  const doSwap = (recipeIdToSet: string) => {
-    if (!swap) return;
-    const member = swap.memberId ? state.members.find((m) => m.id === swap.memberId) : null;
-    if (member) {
-      // безопасность: рецепт должен быть в жёстко-безопасном пуле этого человека
-      const pool = memberSlotPool(swap.slot as any, member);
-      if (!pool.find((r) => r.id === recipeIdToSet)) {
-        toast('⚠️ Рецепт нарушает ограничения участника — замена отменена');
-        setSwap(null);
-        return;
-      }
-    } else {
-      const pool = familySlotPool(swap.slot as any, state.members);
-      if (!pool.find((r) => r.id === recipeIdToSet)) {
-        toast('⚠️ Рецепт нарушает ограничения семьи — замена отменена');
-        setSwap(null);
-        return;
-      }
-    }
-    dispatch({ type: 'swap', day: swap.day, slot: swap.slot, recipeId: recipeIdToSet, memberId: swap.memberId ?? undefined });
-    setSwap(null);
-    toast('Блюдо заменено ✓');
+  const pickMode = (m: PlanMode) => {
+    dispatch({ type: 'plan-mode', mode: m });
+    toast(m === 'personal' ? 'У каждого своё меню 🎨' : 'Одно меню на всех 🍲');
   };
-
-  const swapPool = useMemo(() => {
-    if (!swap) return [];
-    if (swap.memberId) {
-      const m = state.members.find((x) => x.id === swap.memberId);
-      return m ? memberSlotPool(swap.slot as any, m) : [];
-    }
-    return familySlotPool(swap.slot as any, state.members);
-  }, [swap, state.members]);
 
   const todayIdx = (new Date().getDay() + 6) % 7;
   const familyTarget = state.members.reduce((s, m) => s + memberKcal(m), 0);
@@ -81,11 +78,21 @@ export default function Week({ go }: { go: (tab: string) => void }) {
         </div>
         <div className="week-fill-badge">
           <b>{filledCount}/{allMeals.length}</b>
-          <span>слотов заполнено</span>
+          <span>приёмов готово</span>
         </div>
       </div>
 
-      {/* Переключатель: семья / конкретный человек */}
+      {/* Режим плана: общее меню или личное для каждого (аллергены учитываются всегда) */}
+      <div className="section" style={{ paddingTop: 0 }}>
+        <ModeSwitch mode={state.planMode} onPick={pickMode} />
+        <p className="hint">
+          {state.planMode === 'personal'
+            ? 'У каждого своё меню. Аллергии и «что не ест» по-прежнему исключены у каждого.'
+            : 'Одно блюдо на всех, если это безопасно. Кому-то своё блюдо можно дать кнопкой ⇄ под его именем.'}
+        </p>
+      </div>
+
+      {/* Переключатель: семья / конкретный человек (чей план смотреть) */}
       <div className="member-switch">
         <button className={'mswitch' + (viewMember === null ? ' on' : '')} onClick={() => setViewMemberId(null)}>
           👨‍👩‍👦 Вся семья
@@ -103,19 +110,19 @@ export default function Week({ go }: { go: (tab: string) => void }) {
 
       {emptyCount > 0 && (
         <div className="week-warn">
-          <b>⚠️ {emptyCount} {emptyCount === 1 ? 'слот пуст' : emptyCount < 5 ? 'слота пусты' : 'слотов пусты'}</b>
-          <p>Не для всех нашлись безопасные блюда. Смягчите аллергии/ограничения в профилях.</p>
+          <b>⚠️ На {emptyCount} {emptyCount === 1 ? 'приём' : emptyCount < 5 ? 'приёма' : 'приёмов'} не нашлось безопасного блюда</b>
+          <p>Проверьте аллергии и «что не ест» в профилях семьи.</p>
         </div>
       )}
-      {individualCount > 0 && (
+      {state.planMode === 'shared' && individualCount > 0 && (
         <div className="week-info">
-          ℹ️ {individualCount} слотов с индивидуальными блюдами — у кого-то своё меню вместо общего.
+          ℹ️ {individualCount} приёмов с личными блюдами — кому-то своё меню вместо общего.
         </div>
       )}
 
       <div className="week-actions">
         <button className="btn btn-ghost" onClick={() => { dispatch({ type: 'reroll' }); toast('Меню пересобрано 🎲'); }}>
-          🎲 Пересобрать
+          🎲 Другое меню
         </button>
         <button className="btn btn-green" onClick={weekCart}>🧺 Корзина на неделю</button>
       </div>
@@ -153,6 +160,7 @@ export default function Week({ go }: { go: (tab: string) => void }) {
                 <div className="day-meals">
                   {meals.map((meal) => {
                     if (viewMember) {
+                      // Личный план человека: его блюдо + замена только ему
                       const r = mealForMember(meal, viewMember.id);
                       return (
                         <div key={meal.slot} className={'day-meal' + (!r ? ' day-meal-empty' : '')}>
@@ -169,14 +177,14 @@ export default function Week({ go }: { go: (tab: string) => void }) {
                                   </div>
                                 </div>
                               </button>
-                              <button className="swap-btn" onClick={() => setSwap({ day, slot: meal.slot, memberId: viewMember.id })} title="Заменить блюдо себе">⇄</button>
+                              <button className="swap-btn" onClick={() => setSwap({ day, slot: meal.slot, scope: viewMember.id })} title="Заменить блюдо себе">⇄</button>
                             </>
                           ) : (
                             <div className="day-meal-empty-card">
                               <span className="meal-slot">{SLOT_LABEL[meal.slot]}</span>
                               <b>⚠️ Нет безопасного блюда</b>
-                              <button className="btn btn-ghost btn-sm" onClick={() => setSwap({ day, slot: meal.slot, memberId: viewMember.id })}>
-                                Подобрать вручную
+                              <button className="btn btn-ghost btn-sm" onClick={() => setSwap({ day, slot: meal.slot, scope: viewMember.id })}>
+                                Выбрать вручную
                               </button>
                             </div>
                           )}
@@ -201,11 +209,30 @@ export default function Week({ go }: { go: (tab: string) => void }) {
                                 </div>
                               </div>
                             </button>
-                            <button className="swap-btn" onClick={() => setSwap({ day, slot: meal.slot, memberId: null })} title="Заменить блюдо на всех">⇄</button>
+                            <button className="swap-btn" onClick={() => setSwap({ day, slot: meal.slot, scope: null })} title="Заменить блюдо на всех">⇄</button>
+                            {/* Личное блюдо поверх общего: по кнопке на человеке */}
+                            <div className="day-meal-personal">
+                              {state.members.map((m) => {
+                                const own = mealForMember(meal, m.id);
+                                const isOwn = own && own.id !== sharedR.id;
+                                return (
+                                  <button
+                                    key={m.id}
+                                    className={'personal-chip' + (isOwn ? ' own' : '')}
+                                    onClick={() => setSwap({ day, slot: meal.slot, scope: m.id })}
+                                    title={isOwn ? `У ${m.name} своё блюдо · нажми, чтобы поменять` : `Дать ${m.name} отдельное блюдо`}
+                                  >
+                                    <Avatar member={m} size={16} />
+                                    <span>{m.name}</span>
+                                    <i>{isOwn ? ' своё ⇄' : '⇄'}</i>
+                                  </button>
+                                );
+                              })}
+                            </div>
                           </>
                         ) : (
                           <div className="day-meal-individual">
-                            <span className="meal-slot">{SLOT_LABEL[meal.slot]} · индивидуально</span>
+                            <span className="meal-slot">{SLOT_LABEL[meal.slot]} · у каждого своё</span>
                             {state.members.map((m) => {
                               const r = mealForMember(meal, m.id);
                               return (
@@ -216,7 +243,7 @@ export default function Week({ go }: { go: (tab: string) => void }) {
                                     <span className="hint">{r ? `${meal.gramsByMember[m.id]} г` : ''}</span>
                                   </button>
                                   {r && (
-                                    <button className="swap-btn" onClick={() => setSwap({ day, slot: meal.slot, memberId: m.id })} title={`Заменить ${m.name}`}>⇄</button>
+                                    <button className="swap-btn" onClick={() => setSwap({ day, slot: meal.slot, scope: m.id })} title={`Заменить для ${m.name}`}>⇄</button>
                                   )}
                                 </div>
                               );
@@ -233,30 +260,7 @@ export default function Week({ go }: { go: (tab: string) => void }) {
         })}
       </div>
 
-      <Sheet open={!!swap} onClose={() => setSwap(null)} title="Заменить блюдо">
-        <p className="hint">
-          {swap?.memberId
-            ? 'Только безопасные для этого участника блюда. Остальным рацион не меняется.'
-            : 'Только блюда, безопасные для всей семьи.'}
-        </p>
-        <div className="swap-list">
-          {swapPool.map((r) => (
-            <button key={r.id} className="swap-item" onClick={() => doSwap(r.id)}>
-              <span className="swap-thumb"><DishVisual recipe={r} size={48} /></span>
-              <div>
-                <b>{r.title}</b>
-                <span>⏱ {r.time} мин · {r.kcal100} ккал/100 г</span>
-              </div>
-            </button>
-          ))}
-          {swapPool.length === 0 && (
-            <div className="swap-empty">
-              <b>Нет подходящих блюд</b>
-              <p className="hint">Смягчите аллергии/ограничения в профиле. Лучше оставить слот пустым, чем предложить потенциально опасную еду.</p>
-            </div>
-          )}
-        </div>
-      </Sheet>
+      <SwapSheet target={swap} onClose={() => setSwap(null)} />
       <RecipeSheet recipeId={recipeId} onClose={() => setRecipeId(null)} />
     </div>
   );
