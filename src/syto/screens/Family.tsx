@@ -1,23 +1,31 @@
 import { useState, useRef } from 'react';
 import { Sheet, Chip, Segmented, Field, useToast } from '../components/ui';
 import { useStore } from '../state/store';
-import type { Member, Goal, FamilyRole, RestrictionKind } from '../lib/types';
+import type { Member, Goal, FamilyRole, RestrictionKind, SpecialState } from '../lib/types';
 import {
   memberMacros, kcalMethod, childCategory, isChild,
   buildWeek, SLOT_LABEL, dayIntakeForMember, eatenKey, mealForMember, mealKcalForMember,
-  ageFromBirthDate,
+  ageFromBirthDate, hardConflictForProduct,
 } from '../lib/nutrition';
-import { PRODUCTS, SOFT_TAGS, ALLERGEN_CATALOG } from '../data/products';
+import { activityAnchor, kcalReliability, populationMacroGuides } from '../lib/science';
+import { PRODUCTS, SOFT_TAGS, ALLERGEN_CATALOG, DEMO_ALLERGEN_SOURCE, ALLERGEN_SOURCE_LABELS } from '../data/products';
 import { KCAL } from '../lib/dishArt';
 import { MacroBar } from '../components/ui';
 import Avatar, { roleLabel } from '../components/Avatar';
 
 const EMOJIS = ['👩', '👨', '👧', '👦', '👵', '👴', '🧑', '👶'];
+// PAL-якоря EFSA 2013 (см. lib/science.ts, реестр 'efsa-2013-pal'). Старые значения 1.2/1.375/1.55/1.725
+// из сохранённых данных при расчёте автоматически приводятся к ближайшему якорю.
 const ACTIVITIES = [
-  { v: 1.2, label: 'Малоподвижный' },
-  { v: 1.375, label: 'Лёгкая активность' },
-  { v: 1.55, label: 'Тренировки 3–5 р/нед' },
-  { v: 1.725, label: 'Высокая активность' },
+  { v: 1.4, label: 'PAL 1.4 · малоподвижный' },
+  { v: 1.6, label: 'PAL 1.6 · умеренная активность' },
+  { v: 1.8, label: 'PAL 1.8 · высокая активность' },
+];
+const SPECIAL_STATES: { v: SpecialState; label: string }[] = [
+  { v: 'none', label: 'Нет' },
+  { v: 'pregnancy', label: 'Беременность' },
+  { v: 'lactation', label: 'Кормление' },
+  { v: 'chronic-disease', label: 'Заболевание' },
 ];
 
 const ROLES: FamilyRole[] = [
@@ -242,11 +250,29 @@ export function FamilySheet({
               <input type="number" inputMode="numeric" value={editing.height} onChange={(e) => setEditing({ ...editing, height: +e.target.value })} />
             </Field>
           </div>
-          <Field label="Активность">
-            <select value={editing.activity} onChange={(e) => setEditing({ ...editing, activity: +e.target.value })}>
+          <Field label="Активность" hint="EFSA 2013: PAL — популяционные категории, индивидуальный разброс ±15%">
+            <select
+              value={activityAnchor(Number(editing.activity))}
+              onChange={(e) => setEditing({ ...editing, activity: +e.target.value })}
+            >
               {ACTIVITIES.map((a) => <option key={a.v} value={a.v}>{a.label}</option>)}
             </select>
           </Field>
+          {!child && (
+            <Field label="Особые состояния" hint="Влияет на статус достоверности расчёта">
+              <div className="segmented">
+                {SPECIAL_STATES.map((o) => (
+                  <button
+                    key={o.v}
+                    className={(editing.specialState ?? 'none') === o.v ? 'seg-on' : ''}
+                    onClick={() => setEditing({ ...editing, specialState: o.v })}
+                  >
+                    {o.label}
+                  </button>
+                ))}
+              </div>
+            </Field>
+          )}
           {!child && (
             <Field label="Цель" hint="Индивидуальная цель взрослого">
               <Segmented<Goal>
@@ -260,14 +286,35 @@ export function FamilySheet({
             <div className="child-safety-note">
               <b>Ребёнок: безопасный режим</b>
               <p className="hint">Нормы считаются по возрастной методике ({kcalMethod(editing)}). Похудение и наборы веса детям не назначаются — при вопросах веса обратитесь к педиатру.</p>
+              <p className="hint">Рост и вес хранятся без медицинской интерпретации: стандарты ВОЗ 0–5 (2006) и 5–19 (2007) в приложении не реализованы — оценку развития даёт педиатр. Категории ИМТ взрослых к детям не применяются.</p>
             </div>
           )}
 
-          <div className="kcal-preview">
-            <b>{macros.kcal.toLocaleString('ru-RU')} ккал/день</b>
-            <MacroBar p={macros.p} f={macros.f} c={macros.c} />
-            <span className="hint">Метод расчёта: {kcalMethod(editing)}</span>
-          </div>
+          {/* ===== Статус достоверности + расчётный ориентир (ТЗ п.1/8) ===== */}
+          {(() => {
+            const rel = kcalReliability(editing);
+            if (rel.status === 'not-applicable') {
+              return (
+                <div className="reliability reliability-blocked">
+                  <b>{rel.label}</b>
+                  <p className="hint">{rel.explanation}</p>
+                </div>
+              );
+            }
+            return (
+              <div className="kcal-preview">
+                <b>≈ {macros.kcal.toLocaleString('ru-RU')} ккал/день · расчётный ориентир</b>
+                <MacroBar p={macros.p} f={macros.f} c={macros.c} />
+                {rel.status !== 'estimate' && (
+                  <div className={'reliability reliability-' + rel.status}>
+                    <b>{rel.label}</b>
+                    <p className="hint">{rel.explanation}</p>
+                  </div>
+                )}
+                <span className="hint">Методика: {kcalMethod(editing)}. Это оценка по популяционной методике, а не индивидуальное медицинское назначение; основной обмен ≠ ориентиру потребления.</span>
+              </div>
+            );
+          })()}
 
           {/* ===== Жёсткие ограничения ===== */}
           <Field label="Строго исключить" hint="Аллергии, непереносимости, религиозное — блюда с этим никогда не попадут в рацион этого человека">
@@ -404,9 +451,16 @@ function MemberProfile({
 
   const intake = dayIntakeForMember(week, dayIdx, member, state.eaten, state.extraFoods);
 
+  const rel = kcalReliability(member);
+  const guides = populationMacroGuides(member, macros.kcal);
   const birthDateStr = member.birthDate
     ? new Date(member.birthDate).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })
     : null;
+  const measures = member.measurements ?? [];
+  const lastTwo = measures.slice(-2);
+
+  const extraP = PRODUCTS.find((x) => x.id === extraProduct);
+  const extraConflict = extraP ? hardConflictForProduct(extraP, member) : undefined;
 
   const setEaten = (slot: string, status: 'full' | 'partial' | 'skipped' | null, grams?: number) => {
     dispatch({
@@ -445,16 +499,44 @@ function MemberProfile({
             <b>{member.name}</b>
             <span>{roleLabel(member.role)} · {member.age} {ageWord(member.age)}{child && ` · ${childCategory(member.age)}`}</span>
             {birthDateStr && <span className="hint">Дата рождения: {birthDateStr}</span>}
-            <span className="hint">Норма: {macros.kcal.toLocaleString('ru-RU')} ккал · {kcalMethod(member)}</span>
+            <span className="hint">Ориентир потребления: ≈{macros.kcal.toLocaleString('ru-RU')} ккал · {kcalMethod(member)}</span>
           </div>
           <button className="btn btn-ghost btn-sm" onClick={onEdit}>✎ Данные</button>
         </div>
+
+        {/* Статус достоверности (ТЗ п.8) */}
+        <div className={'reliability reliability-' + rel.status}>
+          <b>{rel.label}</b>
+          <p className="hint">{rel.explanation}</p>
+          {rel.details.length > 0 && (
+            <details className="method-details">
+              <summary>Как рассчитан ориентир (подробности для взрослых)</summary>
+              <ul>
+                {rel.details.map((d, i) => <li key={i}>{d}</li>)}
+                <li>Популяционные ориентиры (не индивидуальные): клетчатка ≥ {guides.fibre} г/сут (EFSA 2010), свободные сахара &lt; {guides.freeSugarsPctE}% энергии (WHO 2015), насыщенные жиры &lt; {guides.satFatPctE}% энергии (WHO 2018).</li>
+                <li>Источник сведений о составе продуктов: {ALLERGEN_SOURCE_LABELS[DEMO_ALLERGEN_SOURCE]} — НЕ этикетка производителя.</li>
+              </ul>
+            </details>
+          )}
+        </div>
+
+        {/* Динамика измерений — БЕЗ медицинской интерпретации */}
+        {lastTwo.length === 2 && (
+          <div className="measure-card">
+            <b>Динамика измерений</b>
+            <div className="measure-row">
+              <span>{new Date(lastTwo[0].date).toLocaleDateString('ru-RU')}: {lastTwo[0].weight} кг · {lastTwo[0].height} см</span>
+              <span>{new Date(lastTwo[1].date).toLocaleDateString('ru-RU')}: {lastTwo[1].weight} кг · {lastTwo[1].height} см</span>
+            </div>
+            <p className="hint">Изменение веса: {lastTwo[1].weight - lastTwo[0].weight >= 0 ? '+' : ''}{Math.round((lastTwo[1].weight - lastTwo[0].weight) * 10) / 10} кг. Хранится и показывается БЕЗ интерпретации: стандарты ВОЗ 0–5 (2006) и 5–19 (2007) в приложении не реализованы, оценка развития — у педиатра. Приложение не диагностирует избыток/недостаток массы.</p>
+          </div>
+        )}
 
         {/* Съедено сегодня */}
         <div className="intake-card">
           <div className="intake-row">
             <div><span>Съедено</span><b>{intake.eatenKcal.toLocaleString('ru-RU')}</b></div>
-            <div><span>из нормы</span><b>{intake.target.toLocaleString('ru-RU')}</b></div>
+            <div><span>от ориентира</span><b>{intake.target.toLocaleString('ru-RU')}</b></div>
             <div className="green"><span>Осталось</span><b>{intake.remaining.toLocaleString('ru-RU')}</b></div>
           </div>
           <MacroBar
@@ -533,6 +615,12 @@ function MemberProfile({
           <span className="hint">г · ≈ {Math.round((KCAL[extraProduct] ?? 100) * extraGrams / 100)} ккал</span>
           <button className="btn btn-ghost btn-sm" onClick={addExtra}>＋ Добавить</button>
         </div>
+        {extraConflict && (
+          <div className="reliability reliability-specialist">
+            <b>⚠ Продукт противоречит ограничениям этого человека</b>
+            <p className="hint">Дневник фиксирует факт еды, поэтому запись не блокируется, но {extraP?.name}: {extraConflict}. Проверьте состав на упаковке и при реакции обратитесь к врачу.</p>
+          </div>
+        )}
         {intake.extras.length > 0 && (
           <ul className="extra-list">
             {intake.extras.map((e) => (

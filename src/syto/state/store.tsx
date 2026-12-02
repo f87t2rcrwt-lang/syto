@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useReducer, type ReactNode, type Dispatch } from 'react';
-import type { AppState, Member, CartItem, Order, Tx, PartnerApp, EatenRecord, ExtraFood, Restriction } from '../lib/types';
+import type { AppState, Member, CartItem, Order, Tx, PartnerApp, EatenRecord, ExtraFood, Restriction, SpecialState, Measurement } from '../lib/types';
 import { isHardRestriction } from '../lib/types';
 import { STORES, cartTotal, deliveryFor, POINTS_RATE, REGIONS, storesInRegion } from '../data/products';
 
@@ -30,7 +30,8 @@ function deriveLists(restrictions: Restriction[]): { allergies: string[]; dislik
   return { allergies, dislikes };
 }
 
-function seedState(): AppState {
+/** Экспортируется для верификационных тестов. */
+export function seedState(): AppState {
   const demoItems: CartItem[] = [
     { productId: 'chicken', grams: 1200 }, { productId: 'milk', grams: 2000 },
     { productId: 'oats', grams: 500 }, { productId: 'banana', grams: 1000 },
@@ -96,6 +97,10 @@ export function migrate(raw: any): AppState {
       ];
     }
     const derived = deriveLists(restrictions);
+    const specialStates: SpecialState[] = ['none', 'pregnancy', 'lactation', 'chronic-disease'];
+    const measurements: Measurement[] | undefined = Array.isArray(m.measurements)
+      ? m.measurements.filter((x: any) => x && typeof x.date === 'string' && Number.isFinite(Number(x.weight)) && Number.isFinite(Number(x.height))).slice(-50)
+      : undefined;
     return {
       ...m,
       role: m.role ?? 'other',
@@ -104,6 +109,8 @@ export function migrate(raw: any): AppState {
       restrictions,
       allergies: derived.allergies,
       dislikes: derived.dislikes,
+      specialState: specialStates.includes(m.specialState) ? m.specialState : undefined,
+      measurements,
     };
   });
 
@@ -178,7 +185,8 @@ export type Action =
   | { type: 'extra-add'; food: ExtraFood }
   | { type: 'extra-remove'; id: string };
 
-function reducer(s: AppState, a: Action): AppState {
+/** Экспортируется для верификационных тестов (детская цель, измерения, eaten). */
+export function reducer(s: AppState, a: Action): AppState {
   switch (a.type) {
     case 'onboard': {
       const valid = !!a.code && /^SYTO-\d{4,}$/.test(a.code.trim());
@@ -186,17 +194,28 @@ function reducer(s: AppState, a: Action): AppState {
     }
     case 'member-save': {
       const exists = s.members.some((m) => m.id === a.member.id);
-      // Дети: цель принудительно 'keep' (безопасность), restrictions — источник истины
+      // Дети: цель принудительно 'keep' (безопасность — запрет детского похудения), restrictions — источник истины
       const base: Member = a.member.age < 18 ? { ...a.member, goal: 'keep' } : a.member;
       const derived = deriveLists(base.restrictions ?? []);
-      const safe: Member = { ...base, ...derived };
+      // История измерений: добавляем запись при ИЗМЕНЕНИИ веса/роста (без интерпретации), иначе сохраняем прежнюю.
+      // Накопление ведётся от ПРЕДЫДУЩЕГО состояния (prev.measurements), иначе история теряется
+      // при каждом сохранении из формы, которая передаёт только свежие данные.
+      const prev = exists ? s.members.find((m) => m.id === a.member.id) : undefined;
+      const bodyChanged = !prev || prev.weight !== base.weight || prev.height !== base.height;
+      const measurements: Measurement[] = bodyChanged
+        ? [...(prev?.measurements ?? base.measurements ?? []), { date: new Date().toISOString().slice(0, 10), weight: base.weight, height: base.height }].slice(-50)
+        : (prev?.measurements ?? base.measurements);
+      const safe: Member = { ...base, ...derived, measurements };
       const members = exists
         ? s.members.map((m) => (m.id === safe.id ? safe : m))
         : [...s.members, safe];
-      return { ...s, members, swaps: {} };
+      // ВАЖНО: swaps НЕ сбрасываются (ТЗ п.16 — остальные участники не теряют свои блюда).
+      // buildWeek валидирует каждую замену против АКТУАЛЬНОГО пула участника:
+      // ставшая небезопасной замена автоматически игнорируется без потери чужих.
+      return { ...s, members };
     }
     case 'member-remove':
-      return { ...s, members: s.members.filter((m) => m.id !== a.id), swaps: {} };
+      return { ...s, members: s.members.filter((m) => m.id !== a.id) };
     case 'reroll':
       return { ...s, weekSeed: s.weekSeed + 1, swaps: {} };
     case 'swap': {

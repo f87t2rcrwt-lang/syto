@@ -69,7 +69,7 @@ export default function Today({ go }: { go: (tab: string) => void }) {
           </div>
           <h1 className="hero-title">Что приготовить?<br /><em>Уже решено.</em></h1>
           <p className="hero-sub">
-            Рацион на сегодня для {state.members.length} человек · {planKcal.toLocaleString('ru-RU')} ккал на всех
+            Ориентир на сегодня для {state.members.length} человек · ≈{planKcal.toLocaleString('ru-RU')} ккал на всех (расчётная оценка)
           </p>
           <button className="btn btn-dark hero-cta" onClick={buildCart}>
             🧺 Собрать корзину на неделю
@@ -114,7 +114,7 @@ export default function Today({ go }: { go: (tab: string) => void }) {
 
       <section className="section">
         <div className="section-head">
-          <h2>Нормы на сегодня</h2>
+          <h2>Ориентиры на сегодня</h2>
           <button className="link" onClick={() => { setProfileId(null); setFamilyOpen(true); }}>Семья →</button>
         </div>
         <div className="members-row">
@@ -133,7 +133,7 @@ export default function Today({ go }: { go: (tab: string) => void }) {
             );
           })}
         </div>
-        <p className="hint">Кольца — сколько ккал уже отмечено съеденным из нормы каждого. Нажмите на человека, чтобы открыть его профиль.</p>
+        <p className="hint">Кольца — сколько ккал уже отмечено съеденным от расчётного ориентира каждого (это оценка, не медицинская норма). Нажмите на человека, чтобы открыть его профиль.</p>
       </section>
 
       <section className="section">

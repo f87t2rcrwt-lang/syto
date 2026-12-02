@@ -1005,3 +1005,36 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 
 .danger { color: var(--danger); }
 
+
+/* ==================== Научная достоверность и аллергенная сводка (аудит-ТЗ) ==================== */
+
+/* Статусы достоверности расчёта */
+.reliability { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin: 10px 0; background: #fff; }
+.reliability b { display: block; font-size: 13px; margin-bottom: 4px; }
+.reliability-estimate { border-color: rgba(47,122,77,.35); background: rgba(47,122,77,.06); }
+.reliability-specialist,
+.reliability-needs-specialist { border-color: rgba(214,120,32,.45); background: rgba(230,150,50,.09); }
+.reliability-specialist b,
+.reliability-needs-specialist b { color: #b06a12; }
+.reliability-insufficient { border-color: rgba(160,90,20,.4); background: rgba(200,120,40,.08); }
+.reliability-blocked { border-color: rgba(160,40,40,.4); background: rgba(180,60,60,.07); }
+.reliability-blocked b { color: #a03030; }
+
+/* Подробности методики (для взрослых) */
+.method-details { margin-top: 8px; }
+.method-details summary { cursor: pointer; font-size: 12.5px; font-weight: 700; color: var(--ink); opacity: .75; }
+.method-details ul { margin: 8px 0 0 0; padding-left: 18px; }
+.method-details li { font-size: 12.5px; line-height: 1.5; color: rgba(28,27,24,.75); margin-bottom: 4px; }
+
+/* Динамика измерений (без интерпретации) */
+.measure-card { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin: 10px 0; background: #fff; }
+.measure-card b { font-size: 13px; }
+.measure-row { display: flex; flex-direction: column; gap: 2px; margin: 6px 0; font-size: 12.5px; }
+
+/* Аллергенная сводка рецепта */
+.allergen-summary { border: 1px solid rgba(214,120,32,.35); background: rgba(230,150,50,.07); border-radius: 14px; padding: 12px 14px; margin: 10px 0; }
+.allergen-summary b { font-size: 13px; }
+.allergen-summary p { margin: 6px 0 0 0; font-size: 12.5px; line-height: 1.5; }
+
+/* Конфликт корзины */
+.cart-conflict { margin-bottom: 10px; }

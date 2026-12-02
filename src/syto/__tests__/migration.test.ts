@@ -208,3 +208,40 @@ describe('migrate — пустой список участников', () => {
     expect(s.members[0].name).toBeTruthy();
   });
 });
+
+describe('migrate — specialState и measurements (новые поля)', () => {
+  test('валидный specialState сохраняется', () => {
+    const s = migrate({
+      members: [{ id: 'm1', name: 'A', age: 28, specialState: 'pregnancy' }],
+    });
+    expect(s.members[0].specialState).toBe('pregnancy');
+  });
+  test('невалидный specialState отбрасывается (безопасный дефолт undefined)', () => {
+    const s = migrate({
+      members: [{ id: 'm1', name: 'A', age: 28, specialState: 'hacked-value' }],
+    });
+    expect(s.members[0].specialState).toBeUndefined();
+  });
+  test('measurements фильтруются от мусора и обрезаются до 50', () => {
+    const good = { date: '2026-01-01', weight: 70, height: 175 };
+    const bad1 = { date: 123, weight: 70, height: 175 };
+    const bad2 = { date: '2026-01-02', weight: 'abc', height: 175 };
+    const many = Array.from({ length: 60 }, (_, i) => ({ date: '2026-01-03', weight: 70 + i, height: 175 }));
+    const s = migrate({
+      members: [{ id: 'm1', name: 'A', age: 30, measurements: [good, bad1, bad2, ...many] }],
+    });
+    const meas = s.members[0].measurements!;
+    expect(meas.length).toBe(50);
+    expect(meas.every((x) => typeof x.date === 'string' && Number.isFinite(Number(x.weight)))).toBe(true);
+  });
+  test('measurements не переданы → undefined (не падаем)', () => {
+    const s = migrate({ members: [{ id: 'm1', name: 'A', age: 30 }] });
+    expect(s.members[0].measurements).toBeUndefined();
+  });
+  test('идемпотентность: повторная миграция measurements не теряет и не дублирует', () => {
+    const v = { members: [{ id: 'm1', name: 'A', age: 30, measurements: [{ date: '2026-01-01', weight: 70, height: 175 }] }] };
+    const s1 = migrate(v);
+    const s2 = migrate(s1);
+    expect(s2.members[0].measurements?.length).toBe(1);
+  });
+});

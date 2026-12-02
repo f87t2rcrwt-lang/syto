@@ -1,10 +1,13 @@
 import type {
   Member, MealSlot, PlannedMeal, Recipe, CartItem,
-  Restriction, RestrictionKind, EatenRecord, ExtraFood,
+  Restriction, AllergenStatus, Product,
 } from './types';
 import { isHardRestriction } from './types';
 import { RECIPES } from '../data/recipes';
-import { PRODUCTS, DERIVED_ALLERGENS } from '../data/products';
+import {
+  PRODUCTS, DERIVED_ALLERGENS, allergenPresenceFor,
+} from '../data/products';
+import { activityAnchor } from './science';
 
 export const SLOTS: MealSlot[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 export const SLOT_LABEL: Record<MealSlot, string> = {
@@ -35,10 +38,10 @@ function safeNum(v: number, min: number, max: number, fallback: number): number 
 function safeMember(m: Member): Member {
   return {
     ...m,
-    age: safeNum(m.age, 1, 100, 30),
+    age: safeNum(m.age, 1, 120, 30),
     weight: safeNum(m.weight, 3, 300, 60),
     height: safeNum(m.height, 50, 250, 165),
-    activity: safeNum(m.activity, 1.2, 1.9, 1.375),
+    activity: safeNum(m.activity, 1.2, 1.9, 1.6),
   };
 }
 
@@ -70,28 +73,13 @@ export function ageFromBirthDate(iso: string | undefined, now: Date = new Date()
   return age >= 0 && age <= 130 ? age : NaN;
 }
 
-/* ==================== Ограничения ==================== */
+/* ==================== Ограничения и аллергенные статусы ==================== */
 
 /** Все теги ограничений данного типа (для UI и обратной совместимости). */
 export function restrictionTags(m: Member, hard: boolean): string[] {
   return (m.restrictions ?? [])
     .filter((r) => (hard ? isHardRestriction(r.kind) : !isHardRestriction(r.kind)))
     .map((r) => r.tag);
-}
-
-/**
- * Проверка: бьёт ли набор тегов рецепта в конкретное жёсткое ограничение человека.
- * Учитывает прямые теги продуктов и производные источники (скрытые аллергены).
- */
-function hitsRestriction(member: Member, recipeTagSet: Set<string>): Restriction | undefined {
-  const hard = (member.restrictions ?? []).filter((r) => isHardRestriction(r.kind));
-  for (const r of hard) {
-    if (recipeTagSet.has(r.tag)) return r;
-    // Производные: тег аллергена покрывает перечисленные продукты (скрытые источники)
-    const derived = DERIVED_ALLERGENS[r.tag];
-    if (derived?.some((pid) => recipeTagSet.has(pid))) return r;
-  }
-  return undefined;
 }
 
 function recipeTagSetFor(r: Recipe): Set<string> {
@@ -105,16 +93,58 @@ function recipeTagSetFor(r: Recipe): Set<string> {
   return tags;
 }
 
-/** Рецепт блокирован для человека? Возвращает причину (restriction) или undefined. */
+/**
+ * ЕДИНЫЙ механизм аллергенного статуса рецепта по конкретному аллергену (ТЗ п.13–15).
+ * Приоритет: содержит (прямой/производный) → может содержать (mayContain ингредиента)
+ * → состав неизвестен (неизвестный ингредиент) → не обнаружен в проверенном составе.
+ * 'verified-free' НЕ означает абсолютную безопасность.
+ */
+export function recipeAllergenStatus(r: Recipe, tag: string): AllergenStatus {
+  const tagSet = recipeTagSetFor(r);
+  if (tagSet.has(tag)) return 'contains';
+  const derived = DERIVED_ALLERGENS[tag] ?? [];
+  if (derived.some((pid) => tagSet.has(pid))) return 'contains';
+  let anyUnknown = false;
+  let anyMay = false;
+  for (const ing of r.ingredients) {
+    const p = PRODUCTS.find((x) => x.id === ing.productId);
+    if (!p) { anyUnknown = true; continue; }
+    const st = allergenPresenceFor(p, tag);
+    if (st === 'contains') return 'contains';
+    if (st === 'may-contain') anyMay = true;
+    if (st === 'unknown') anyUnknown = true;
+  }
+  if (anyMay) return 'may-contain';
+  return anyUnknown ? 'unknown' : 'verified-free';
+}
+
+/** Причина блокировки: restriction, бьющий в рецепт (жёсткие/все виды — см. параметр). */
+function hitsRestriction(member: Member, r: Recipe, kinds: 'hard' | 'soft' | 'all'): Restriction | undefined {
+  const list = (member.restrictions ?? []).filter((x) =>
+    kinds === 'all' ? true : kinds === 'hard' ? isHardRestriction(x.kind) : !isHardRestriction(x.kind),
+  );
+  for (const res of list) {
+    const st = recipeAllergenStatus(r, res.tag);
+    if (kinds === 'hard') {
+      // Жёсткие ограничения: блокирует ЛЮБОЕ присутствие кроме 'verified-free'
+      // (contains/may-contain/unknown — не считаем безопасным, ТЗ п.13/17).
+      if (st !== 'verified-free') return res;
+    } else {
+      // Мягкие: избегаем только подтверждённого присутствия.
+      if (st === 'contains') return res;
+    }
+  }
+  return undefined;
+}
+
+/** Рецепт блокирован жёсткими ограничениями человека? Возвращает причину или undefined. */
 export function blockedFor(r: Recipe, member: Member): Restriction | undefined {
-  return hitsRestriction(member, recipeTagSetFor(r));
+  return hitsRestriction(member, r, 'hard');
 }
 
 /** Есть ли мягкое (нежёсткое) ограничение на рецепт. */
 function softBlockedFor(r: Recipe, member: Member): boolean {
-  const tags = recipeTagSetFor(r);
-  const soft = (member.restrictions ?? []).filter((r2) => !isHardRestriction(r2.kind));
-  return soft.some((r2) => tags.has(r2.tag));
+  return hitsRestriction(member, r, 'soft') !== undefined;
 }
 
 /**
@@ -167,81 +197,158 @@ export function blockReason(r: Recipe, member: Member): string | undefined {
   return `${kindLabel[hit.kind] ?? 'ограничение'}: ${hit.tag}`;
 }
 
-/* ==================== Пищевые расчёты ==================== */
+/**
+ * Конфликт отдельного ПРОДУКТА с жёсткими ограничениями человека (для корзины/дневника).
+ * Возвращает человекочитаемую строку причины или undefined.
+ */
+export function hardConflictForProduct(p: Product | undefined, m: Member): string | undefined {
+  const kindLabel: Record<string, string> = {
+    allergy: 'аллергия', intolerance: 'непереносимость',
+    never: 'принципиально не ест', religious: 'религ./этика',
+  };
+  for (const res of m.restrictions ?? []) {
+    if (!isHardRestriction(res.kind)) continue;
+    const st = p ? allergenPresenceFor(p, res.tag) : 'unknown';
+    if (st !== 'verified-free') {
+      const extra =
+        st === 'may-contain' ? ' (возможные следы)' :
+        st === 'unknown' ? ' (состав не подтверждён)' : '';
+      return `${kindLabel[res.kind] ?? 'ограничение'}: ${res.tag}${extra}`;
+    }
+  }
+  return undefined;
+}
+
+export interface CartConflict {
+  productId: string;
+  productName: string;
+  memberId: string;
+  memberName: string;
+  reason: string;
+}
 
 /**
- * Суточная потребность в калориях.
+ * ПОВТОРНАЯ проверка корзины против АКТУАЛЬНЫХ ограничений всех участников (ТЗ п.18).
+ * Профиль или состав могли измениться после наполнения корзины — нельзя полагаться
+ * на проверку, выполненную в момент добавления. Запускается при каждом рендере Маркета.
+ */
+export function cartSafetyAudit(items: { productId: string; grams: number }[], members: Member[]): CartConflict[] {
+  const out: CartConflict[] = [];
+  for (const item of items) {
+    const p = PRODUCTS.find((x) => x.id === item.productId);
+    const name = p?.name ?? item.productId;
+    for (const m of members) {
+      const reason = hardConflictForProduct(p, m);
+      if (reason) {
+        out.push({
+          productId: item.productId, productName: name,
+          memberId: m.id, memberName: m.name, reason,
+        });
+      }
+    }
+  }
+  return out;
+}
+
+/* ==================== Энергетика (реестр: science.ts) ==================== */
+
+/**
+ * Основной обмен (BMR). Это НЕ суточная норма и НЕ ориентир потребления!
+ * Возвращает null, когда формулы BMR к возрасту не применимы (дети <3 лет:
+ * расчёт ведётся напрямую от ккал/кг, см. memberKcal).
  *
- * Взрослые (≥18): Mifflin–St Jeor с коэффициентом активности и множителем цели.
- * Дети 3–17: Schofield (ВОЗ/EFSA) c PAL 1.4–1.75; цель всегда «поддержание» —
- *   взрослые множители похудения/набора к детям не применяются никогда.
- * Дети <3: ориентировочные нормы ВОЗ ~80 ккал/кг (значение приблизительное — см. UI).
+ * Дети 3–17: Schofield (FAO/WHO/UNU 1985; мальчики 10–18: 17.686·W + 658.2 —
+ *   коэффициент сверён с публикацией, см. реестр 'schofield-1985').
+ * Взрослые ≥18: Mifflin–St Jeor (1990, ±10%).
+ */
+export function memberBmr(m: Member): number | null {
+  const s = safeMember(m);
+  if (s.age < 3) return null; // BMR-формулы к возрасту <3 не применимы
+  if (isChild(s)) {
+    const w = s.weight;
+    let bmr: number;
+    if (s.sex === 'm') {
+      bmr = s.age <= 10 ? 22.706 * w + 504.3 : 17.686 * w + 658.2;
+    } else {
+      bmr = s.age <= 10 ? 20.315 * w + 485.9 : 13.384 * w + 692.6;
+    }
+    return Number.isFinite(bmr) ? bmr : null;
+  }
+  const bmr =
+    s.sex === 'm'
+      ? 10 * s.weight + 6.25 * s.height - 5 * s.age + 5
+      : 10 * s.weight + 6.25 * s.height - 5 * s.age - 161;
+  return Number.isFinite(bmr) && bmr > 0 ? bmr : null;
+}
+
+/**
+ * ОРИЕНТИР ПОТРЕБЛЕНИЯ (TEE с поправкой на цель у взрослых). Это расчётная оценка,
+ * а не медицинская норма — см. статус достоверности (kcalReliability в science.ts).
+ *
+ * Дети <3: FAO/WHO/UNU ≈80 ккал/кг (грубый ориентир).
+ * Дети 3–17: Schofield × PAL (якоря 1.4/1.6/1.8, EFSA 2013); множители целей к детям НЕ применяются.
+ * Взрослые: Mifflin × PAL; цель «снижение» = умеренный дефицит ×0.85 (NICE PH53, постепенный подход);
+ *   «набор» = ×1.12 (постепенный профицит).
  */
 export function memberKcal(m: Member): number {
   const s = safeMember(m);
   if (s.age < 3) {
     return Math.round(s.weight * 80);
   }
+  const pal = activityAnchor(s.activity);
   if (isChild(s)) {
-    const w = s.weight;
-    let bmr: number;
-    if (s.sex === 'm') {
-      bmr = s.age <= 10 ? 22.706 * w + 504.3 : 17.686 * w + 658.5;
-    } else {
-      bmr = s.age <= 10 ? 20.315 * w + 485.9 : 13.384 * w + 692.6;
-    }
-    const pal = clampPal(s.activity);
-    return Math.round((bmr * pal) / 10) * 10;
+    const bmr = memberBmr(s);
+    if (bmr === null) return 1200;
+    const v = Math.round((bmr * pal) / 10) * 10;
+    return Number.isFinite(v) && v > 0 ? v : 1200;
   }
-  const bmr =
-    s.sex === 'm'
-      ? 10 * s.weight + 6.25 * s.height - 5 * s.age + 5
-      : 10 * s.weight + 6.25 * s.height - 5 * s.age - 161;
+  const bmr = memberBmr(s) ?? (10 * s.weight + 6.25 * s.height - 5 * s.age);
   const goalFactor = s.goal === 'lose' ? 0.85 : s.goal === 'gain' ? 1.12 : 1;
-  const v = Math.round((bmr * s.activity * goalFactor) / 10) * 10;
+  const v = Math.round((bmr * pal * goalFactor) / 10) * 10;
   return Number.isFinite(v) && v > 0 ? v : 1200;
 }
 
-/** Маппим произвольный коэффициент активности в детский безопасный PAL 1.4–1.75. */
-const clampPal = (a: number): number => {
-  if (a <= 1.2) return 1.4;
-  if (a <= 1.375) return 1.5;
-  if (a <= 1.55) return 1.625;
-  return 1.75;
-};
-
 /** Возрастная категория ребёнка (для UI). */
 export function childCategory(age: number): string {
-  if (age < 3) return 'Малыш';
+  if (age < 3) return 'Малыш (1–2)';
   if (age < 7) return 'Дошкольник';
   if (age < 13) return 'Школьник 6–12';
   return 'Подросток';
 }
 
-/** Используемый метод расчёта — для прозрачности в UI. */
+/** Используемый метод расчёта — короткая строка (полные данные: science.ts → kcalReliability). */
 export function kcalMethod(m: Member): string {
-  if (m.age < 3) return 'ВОЗ ~80 ккал/кг (ориентир, уточните у педиатра)';
-  if (isChild(m)) return `Schofield + PAL ${clampPal(safeMember(m).activity)} (ВОЗ/EFSA)`;
-  return 'Mifflin–St Jeor';
+  const rawAge = Number((m as any)?.age);
+  const pal = activityAnchor(Number((m as any)?.activity));
+  if (!Number.isFinite(rawAge) || rawAge < 1) return 'методика не применима';
+  if (rawAge < 3) return 'FAO/WHO/UNU ≈80 ккал/кг (грубый ориентир)';
+  if (isChild(m)) return `Schofield (FAO/WHO/UNU 1985) × PAL ${pal} (EFSA 2013)`;
+  return `Mifflin–St Jeor (1990) × PAL ${pal} (EFSA 2013)`;
 }
 
 /**
- * БЖУ. Белок: взрослые 1.5–1.8 г/кг по цели; дети по DRI 0.85–1.05 г/кг (без цели).
- * Жиры: взрослые 0.9 г/кг, дети 1.0 г/кг. Углеводы — остаток калорий.
+ * БЖУ — расчётный ориентир (класс А), построенный на референсных значениях (класс Б).
+ *
+ * Белок: дети по EFSA 2012 PRI — 1–2 года: 0.97 г/кг; 3–17 лет: 0.85 г/кг.
+ *        Взрослые по целям (см. реестр 'adult-protein-goals'):
+ *        снижение 1.8 г/кг (сохранение тощей массы в дефиците), поддержка/набор 1.6 г/кг.
+ * Жиры:  доля энергии (EFSA 2013 RI): 1–2 года ≈40%E; 3–17 лет 30%E (середина RI 25–35);
+ *        взрослые 30%E (внутри RI 20–35, согласовано с WHO <30%E).
+ * Углеводы: остаток калорий (классический баланс энергий).
+ * Результат — приблизительный популяционный ориентир, НЕ индивидуальное назначение.
  */
 export function memberMacros(m: Member) {
   const kcal = memberKcal(m);
   const s = safeMember(m);
-  let p: number;
+  let pPerKg: number;
   if (isChild(s)) {
-    if (s.age < 3) p = 1.05 * s.weight;
-    else if (s.age < 14) p = 0.95 * s.weight;
-    else p = 0.85 * s.weight;
+    pPerKg = s.age < 3 ? 0.97 : 0.85; // EFSA 2012 PRI
   } else {
-    p = s.goal === 'lose' ? 1.8 * s.weight : s.goal === 'gain' ? 1.5 * s.weight : 1.6 * s.weight;
+    pPerKg = s.goal === 'lose' ? 1.8 : 1.6; // см. реестр 'adult-protein-goals'
   }
-  p = Math.max(0, Math.round(p));
-  const f = Math.max(0, Math.round((isChild(s) ? 1.0 : 0.9) * s.weight));
+  const p = Math.max(0, Math.round(pPerKg * s.weight));
+  const fatPctE = isChild(s) ? (s.age < 3 ? 0.4 : 0.3) : 0.3;
+  const f = Math.max(0, Math.round((kcal * fatPctE) / 9));
   const c = Math.max(0, Math.round((kcal - p * 4 - f * 9) / 4));
   return { kcal, p, f, c };
 }
@@ -272,6 +379,7 @@ function mulberry(seed: number) {
  * 2. Если общего безопасного нет — каждому подбирается личное блюдо из его
  *    жёстко-безопасного пула (сначала без мягких конфликтов).
  * 3. Человеку без безопасных вариантов — null (пустой слот), никакого случайного fallback.
+ *    Неизвестный состав не считается безопасным (ТЗ п.17).
  *
  * Замены: ключ `day:slot:memberId` меняет блюдо конкретному человеку (если рецепт
  * входит в его жёстко-безопасный пул, иначе замена игнорируется — безопасность выше выбора).
@@ -426,7 +534,7 @@ export function recipeByIdSafe(id: string | null): Recipe | null {
 export const eatenKey = (day: number, slot: MealSlot, memberId: string) => `${day}:${slot}:${memberId}`;
 
 /** Граммы, которые человек фактически съел в слоте (0 — пропустил, undefined-статус — не отмечено). */
-export function eatenGrams(meal: PlannedMeal, memberId: string, rec?: EatenRecord): number | undefined {
+export function eatenGrams(meal: PlannedMeal, memberId: string, rec?: { status: string; grams?: number }): number | undefined {
   const planned = meal.gramsByMember[memberId] ?? 0;
   if (!rec) return undefined; // не отмечено — считаем «план», не съеденное
   if (rec.status === 'skipped') return 0;
@@ -435,7 +543,7 @@ export function eatenGrams(meal: PlannedMeal, memberId: string, rec?: EatenRecor
 }
 
 /** Ккал фактически съеденного в слоте. */
-export function eatenKcalForMember(meal: PlannedMeal, memberId: string, rec?: EatenRecord): number {
+export function eatenKcalForMember(meal: PlannedMeal, memberId: string, rec?: { status: string; grams?: number }): number {
   const g = eatenGrams(meal, memberId, rec);
   if (g === undefined) return 0;
   const r = mealForMember(meal, memberId);
@@ -443,7 +551,7 @@ export function eatenKcalForMember(meal: PlannedMeal, memberId: string, rec?: Ea
   return Math.round((g * r.kcal100) / 100);
 }
 
-export function eatenMacrosForMember(meal: PlannedMeal, memberId: string, rec?: EatenRecord) {
+export function eatenMacrosForMember(meal: PlannedMeal, memberId: string, rec?: { status: string; grams?: number }) {
   const g = eatenGrams(meal, memberId, rec);
   const r = mealForMember(meal, memberId);
   if (g === undefined || !r) return { kcal: 0, p: 0, f: 0, c: 0 };
@@ -457,7 +565,7 @@ export function eatenMacrosForMember(meal: PlannedMeal, memberId: string, rec?: 
 }
 
 /** Ккал дополнительных продуктов человека за день. */
-export function extraKcalForMember(extra: ExtraFood[]): number {
+export function extraKcalForMember(extra: { kcal100: number; grams: number }[]): number {
   return Math.round(extra.reduce((s, e) => s + (e.kcal100 * e.grams) / 100, 0));
 }
 
@@ -466,8 +574,8 @@ export function dayIntakeForMember(
   week: PlannedMeal[][],
   day: number,
   m: Member,
-  eaten: Record<string, EatenRecord>,
-  extra: ExtraFood[],
+  eaten: Record<string, { status: string; grams?: number }>,
+  extra: { memberId: string; day: number; kcal100: number; grams: number }[],
 ) {
   const target = memberKcal(m);
   let plannedKcal = 0;
@@ -494,7 +602,9 @@ export function dayIntakeForMember(
 /**
  * Агрегация корзины из недели по ИНДИВИДУАЛЬНЫМ блюдам.
  * Ингредиенты одинаковых продуктов суммируются; пустые слоты пропускаются.
- * Аллергенная безопасность гарантирована построением week (only safe recipes).
+ * Аллергенная безопасность гарантирована построением week (only safe recipes),
+ * НО при рендере корзины выполняется повторный аудит (cartSafetyAudit — ТЗ п.18):
+ * профиль или состав могли измениться после добавления.
  */
 export function aggregateCart(week: PlannedMeal[][]): CartItem[] {
   const acc: Record<string, number> = {};

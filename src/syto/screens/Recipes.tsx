@@ -8,9 +8,12 @@ import StepTimer, { parseDuration } from '../components/StepTimer';
 import { kcalFor, colorFor } from '../lib/dishArt';
 import { useStore } from '../state/store';
 import { RECIPES, recipeById } from '../data/recipes';
-import { PRODUCTS } from '../data/products';
-import { memberKcal, recipeToCart, recipeSafeForFamily, SLOT_LABEL, SLOT_SHARE, fmtRub } from '../lib/nutrition';
-import type { MealSlot } from '../lib/types';
+import {
+  PRODUCTS, ALLERGEN_CATALOG, ALLERGEN_STATUS_LABELS, ALLERGEN_SOURCE_LABELS,
+  DEMO_ALLERGEN_SOURCE, DEMO_ALLERGEN_CHECKED_AT,
+} from '../data/products';
+import { memberKcal, recipeToCart, recipeSafeForFamily, recipeAllergenStatus, SLOT_LABEL, SLOT_SHARE, fmtRub } from '../lib/nutrition';
+import type { MealSlot, Recipe } from '../lib/types';
 
 const FILTERS = ['все', 'фитнес', 'детское', 'быстро', 'вегетарианское'];
 const SLOT_FILTERS: { v: MealSlot | 'all'; label: string }[] = [
@@ -86,6 +89,39 @@ export default function Recipes() {
   );
 }
 
+/**
+ * Аллергенная сводка рецепта (ТЗ п.13–14, п.19): статусы по 16 категориям каталога,
+ * источник сведений и дата проверки, честная оговорка о перекрёстном загрязнении.
+ */
+export function AllergenSummary({ recipe }: { recipe: Recipe }) {
+  const contains: string[] = [];
+  const may: string[] = [];
+  const unknown: string[] = [];
+  for (const a of ALLERGEN_CATALOG) {
+    const st = recipeAllergenStatus(recipe, a.tag);
+    if (st === 'contains') contains.push(a.label);
+    else if (st === 'may-contain') may.push(a.label);
+    else if (st === 'unknown') unknown.push(a.label);
+  }
+  return (
+    <div className="allergen-summary">
+      <b>Аллергенная сводка</b>
+      {contains.length > 0 ? (
+        <p><span className="tag tag-warn">⚠ Содержит</span> {contains.join(', ')} — подтверждено в составе ингредиентов</p>
+      ) : (
+        <p><span className="tag">В проверенном составе этого каталога аллергены не обнаружены (НЕ абсолютная гарантия)</span></p>
+      )}
+      {may.length > 0 && <p>⚠ Может содержать следы: {may.join(', ')} — {ALLERGEN_STATUS_LABELS['may-contain']}</p>}
+      {unknown.length > 0 && <p>⚠ Состав не подтверждён: {unknown.join(', ')} — {ALLERGEN_STATUS_LABELS.unknown}</p>}
+      <p className="hint">
+        Источник сведений: {ALLERGEN_SOURCE_LABELS[DEMO_ALLERGEN_SOURCE]} (проверено {DEMO_ALLERGEN_CHECKED_AT}), НЕ этикетка производителя.
+        {' '}Информация о перекрёстном загрязнении отсутствует — это не доказательство безопасности.
+        {' '}Всегда проверяйте состав на упаковке: приложение не гарантирует отсутствие аллергенов и не заменяет консультацию врача.
+      </p>
+    </div>
+  );
+}
+
 export function RecipeSheet({ recipeId, onClose }: { recipeId: string | null; onClose: () => void }) {
   const { state, dispatch } = useStore();
   const toast = useToast();
@@ -129,6 +165,8 @@ export function RecipeSheet({ recipeId, onClose }: { recipeId: string | null; on
         </div>
         <MacroBar p={r.p100} f={r.f100} c={r.c100} />
         <p className="hint">БЖУ на 100 г · порции ниже рассчитаны под нормы каждого</p>
+
+        <AllergenSummary recipe={r} />
 
         <div className="portions">
           {portions.map(({ m, grams, kcal }) => (

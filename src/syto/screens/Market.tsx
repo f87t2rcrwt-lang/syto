@@ -4,7 +4,7 @@ import Tilt from '../components/Tilt';
 import ProdGlyph from '../components/ProdGlyph';
 import { useStore } from '../state/store';
 import { PRODUCTS, STORES, cartTotal, deliveryFor, itemCost, POINTS_RATE, POINTS_SPEND_CAP, REGIONS, regionById, storesInRegion } from '../data/products';
-import { fmtRub } from '../lib/nutrition';
+import { fmtRub, cartSafetyAudit } from '../lib/nutrition';
 import type { Order } from '../lib/types';
 
 export default function Market({ go }: { go: (tab: string) => void }) {
@@ -34,6 +34,10 @@ export default function Market({ go }: { go: (tab: string) => void }) {
     const max = Math.max(...rows.map((r) => r.total));
     return { rows, min, max };
   }, [cart, region.id, regionStores]);
+
+  // ПОВТОРНАЯ аллергенная проверка корзины против АКТУАЛЬНЫХ профилей (ТЗ п.18):
+  // профиль или состав могли измениться после добавления товаров.
+  const cartConflicts = useMemo(() => cartSafetyAudit(cart, state.members), [cart, state.members]);
 
   if (cart.length === 0 && !success) {
     return (
@@ -125,6 +129,15 @@ export default function Market({ go }: { go: (tab: string) => void }) {
           <h2>Корзина · {cart.length} позиций</h2>
           <button className="link" onClick={() => { dispatch({ type: 'cart-clear' }); toast('Корзина очищена'); }}>Очистить</button>
         </div>
+        {cartConflicts.length > 0 && (
+          <div className="reliability reliability-specialist cart-conflict">
+            <b>⚠ {cartConflicts.length} позиция(и) корзины противоречат ограничениям участников</b>
+            {cartConflicts.map((c, i) => (
+              <p key={i} className="hint">{c.productName} — {c.memberName}: {c.reason}</p>
+            ))}
+            <p className="hint">Товары семейной корзины могут быть нужны одному человеку и запрещены другому. Состав — демо-каталог; перед покупкой проверьте этикетку. Приложение не гарантирует отсутствие аллергенов.</p>
+          </div>
+        )}
         <ul className="cart-list">
           {cart.map((i) => {
             const p = PRODUCTS.find((x) => x.id === i.productId)!;

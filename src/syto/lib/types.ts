@@ -32,6 +32,26 @@ export function isHardRestriction(kind: RestrictionKind): boolean {
   return kind === 'allergy' || kind === 'intolerance' || kind === 'never' || kind === 'religious';
 }
 
+/**
+ * Статус присутствия аллергена в продукте/рецепте (4 состояния, см. ТЗ п.13).
+ * verified-free НЕ означает «100% безопасно»: он означает, что аллерген
+ * не обнаружен в проверенном составе доступного источника.
+ */
+export type AllergenStatus = 'contains' | 'may-contain' | 'unknown' | 'verified-free';
+
+/** Источник сведений о составе. Приравнивание источников по достоверности запрещено. */
+export type AllergenSource = 'label' | 'database' | 'supplier-catalog' | 'user' | 'demo' | 'unconfirmed';
+
+/** Особые физиологические состояния взрослого (влияют на статус достоверности расчёта). */
+export type SpecialState = 'none' | 'pregnancy' | 'lactation' | 'chronic-disease';
+
+/** Запись антропометрии: хранится БЕЗ медицинской интерпретации (см. WHO 2006/2007 — не реализовано). */
+export interface Measurement {
+  date: string;   // ISO YYYY-MM-DD
+  weight: number; // кг
+  height: number; // см
+}
+
 export interface Restriction {
   tag: string;       // тег продукта или произвольная метка
   kind: RestrictionKind;
@@ -52,8 +72,12 @@ export interface Member {
   birthDate?: string;
   weight: number; // кг
   height: number; // см
-  activity: number; // коэффициент
+  activity: number; // коэффициент (при расчёте приводится к PAL-якорю EFSA 1.4/1.6/1.8)
   goal: Goal; // для детей принудительно 'keep' в логике расчёта
+  /** Особое состояние взрослого: требует статуса «подтверждение специалиста». */
+  specialState?: SpecialState;
+  /** История измерений роста/веса (без интерпретации; добавляется при изменении веса/роста). */
+  measurements?: Measurement[];
   /** Полный список ограничений с категориями (источник истины). */
   restrictions: Restriction[];
   /** Совместимость со старыми версиями: производные от restrictions (аллергии и «не ест»). */
@@ -69,6 +93,14 @@ export interface Product {
   basePrice: number; // ₽ за 1000 г/мл, базовый рынок
   tags: string[];
   fresh?: boolean; // скоропорт — дешевле на рынке
+  /** Состав подтверждён по доступному источнику? false → статус 'unknown' для любого аллергена. */
+  compositionKnown?: boolean;
+  /** Предупреждения производителя о возможных следах (перекрёстное загрязнение), теги аллергенов. */
+  mayContain?: string[];
+  /** Откуда сведения о составе. Отсутствие поля = источник не подтверждён ('unconfirmed'). */
+  allergenSource?: AllergenSource;
+  /** Дата получения/проверки сведений о составе (ISO). */
+  allergenCheckedAt?: string;
 }
 
 /** Регион — определяет доступные магазины и ценообразование */

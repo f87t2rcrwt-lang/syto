@@ -1,4 +1,4 @@
-import type { Product, Store, Region } from '../lib/types';
+import type { Product, Store, Region, AllergenStatus, AllergenSource } from '../lib/types';
 
 export const PRODUCTS: Product[] = [
   { id: 'oats', name: 'Овсяные хлопья', emoji: '🌾', unit: 'г', basePrice: 90, tags: [] },
@@ -212,6 +212,88 @@ export const DERIVED_ALLERGENS: Record<string, string[]> = {
   'мёд': ['honey'],
   'цитрус': ['lemon'],
 };
+
+/* ==================== Источники сведений о составе (ТЗ п.19) ==================== */
+
+/**
+ * Демо-каталог: состав всех 62 продуктов подтверждён ВНУТРЕННЕЙ картой
+ * ингредиентов проекта (дата проверки ниже), а НЕ этикеткой производителя.
+ * Источник приравнивается к «демонстрационному каталогу» и НЕ считается
+ * этикеточным/официальным. При подключении реальных товаров поля
+ * compositionKnown/allergenSource/allergenCheckedAt/mayContain заполняются
+ * из внешнего источника данных.
+ */
+export const DEMO_ALLERGEN_SOURCE: AllergenSource = 'demo';
+export const DEMO_ALLERGEN_CHECKED_AT = '2026-12-02';
+
+export const ALLERGEN_SOURCE_LABELS: Record<AllergenSource, string> = {
+  label: 'этикетка производителя',
+  database: 'официальная база данных',
+  'supplier-catalog': 'подтверждённый каталог поставщика',
+  user: 'ручной ввод пользователя',
+  demo: 'демонстрационный каталог СЫТО',
+  unconfirmed: 'источник не подтверждён',
+};
+
+// Enrichment демо-каталога: состав известен (по внутренней карте), но источник — демо
+for (const p of PRODUCTS) {
+  p.compositionKnown = true;
+  p.allergenSource = DEMO_ALLERGEN_SOURCE;
+  p.allergenCheckedAt = DEMO_ALLERGEN_CHECKED_AT;
+}
+
+/**
+ * 14 обязательных категорий аллергенов ЕС (Регламент (ЕС) 1169/2011, Annex II),
+ * отображённых на теги каталога. Список НЕ исчерпывающий: пользователь может
+ * добавить индивидуальные аллергены и конкретные продукты своими тегами.
+ */
+export const EU14_ALLERGEN_TAGS: { eu: string; tag: string; label: string }[] = [
+  { eu: 'Злаки, содержащие глютен', tag: 'глютен', label: 'Глютен / пшеница' },
+  { eu: 'Ракообразные', tag: 'ракообразные', label: 'Ракообразные' },
+  { eu: 'Яйца', tag: 'яйца', label: 'Яйца' },
+  { eu: 'Рыба', tag: 'рыба', label: 'Рыба' },
+  { eu: 'Арахис', tag: 'арахис', label: 'Арахис' },
+  { eu: 'Соя', tag: 'соя', label: 'Соя' },
+  { eu: 'Молоко', tag: 'молочное', label: 'Молоко и молочные' },
+  { eu: 'Орехи', tag: 'орехи', label: 'Орехи' },
+  { eu: 'Сельдерей', tag: 'сельдерей', label: 'Сельдерей' },
+  { eu: 'Горчица', tag: 'горчица', label: 'Горчица' },
+  { eu: 'Кунжут', tag: 'кунжут', label: 'Кунжут' },
+  { eu: 'Диоксид серы и сульфиты', tag: 'сульфиты', label: 'Сульфиты' },
+  { eu: 'Люпин', tag: 'люпин', label: 'Люпин' },
+  { eu: 'Моллюски', tag: 'моллюски', label: 'Моллюски' },
+];
+
+/* ==================== Статусы аллергенной совместимости (ТЗ п.13–14) ==================== */
+
+export const ALLERGEN_STATUS_LABELS: Record<AllergenStatus, string> = {
+  'contains': 'Содержит аллерген (подтверждено в составе источника)',
+  'may-contain': 'Может содержать следы (предупреждение производителя)',
+  'unknown': 'Состав неизвестен или недостаточен — требуется проверка',
+  'verified-free': 'Аллерген не обнаружен в проверенном составе (НЕ абсолютная гарантия)',
+};
+
+/**
+ * Статус присутствия аллергена (тег) в конкретном продукте.
+ * Приоритет обнаружения: прямой состав/производные → 'contains';
+ * mayContain → 'may-contain'; состав неизвестен → 'unknown'; иначе 'verified-free'.
+ * Статусы 'may-contain' и 'unknown' НЕ считаются безопасными для жёстких ограничений.
+ */
+export function allergenPresenceFor(p: Product, tag: string): AllergenStatus {
+  const derived = DERIVED_ALLERGENS[tag] ?? [];
+  if (p.tags.includes(tag) || derived.includes(p.id)) return 'contains';
+  if (p.mayContain?.includes(tag)) return 'may-contain';
+  if (!p.compositionKnown) return 'unknown';
+  return 'verified-free';
+}
+
+/** Информация о перекрёстном загрязнении в виде человекочитаемой строки. */
+export function crossContaminationInfo(p: Product): string {
+  if (p.mayContain && p.mayContain.length > 0) {
+    return `Возможные следы: ${p.mayContain.join(', ')} (предупреждение производителя, источник: ${ALLERGEN_SOURCE_LABELS[p.allergenSource ?? 'unconfirmed']}).`;
+  }
+  return 'Информация о перекрёстном загрязнении отсутствует. Отсутствие предупреждения не доказывает отсутствие риска.';
+}
 
 /** Мягкие ограничения (не любит / не ест принципиально) — быстрый выбор. */
 export const SOFT_TAGS = DISLIKE_TAGS;
