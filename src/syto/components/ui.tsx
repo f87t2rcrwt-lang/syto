@@ -5,7 +5,7 @@ export function Ring({
   value, max, size = 84, stroke = 8, color = 'var(--green)', label, sub,
 }: {
   value: number; max: number; size?: number; stroke?: number;
-  color?: string; label?: string; sub?: string;
+  color?: string; label?: ReactNode; sub?: ReactNode;
 }) {
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
@@ -22,7 +22,7 @@ export function Ring({
         />
       </svg>
       <div className="ring-center">
-        {label && <b>{label}</b>}
+        {label && <b className="ring-label">{label}</b>}
         {sub && <span>{sub}</span>}
       </div>
     </div>

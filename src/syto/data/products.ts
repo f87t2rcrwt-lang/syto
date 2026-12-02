@@ -1,4 +1,4 @@
-import type { Product, Store } from '../lib/types';
+import type { Product, Store, Region } from '../lib/types';
 
 export const PRODUCTS: Product[] = [
   { id: 'oats', name: 'Овсяные хлопья', emoji: '🌾', unit: 'г', basePrice: 90, tags: [] },
@@ -67,32 +67,54 @@ export const STORES: Store[] = [
     factor: 0.96, freshFactor: 1.0, delivery: 149, freeFrom: 3000,
     cashback: 3, commission: 9, eta: '60–90 мин',
     slots: ['Сегодня, 18:00–20:00', 'Завтра, 10:00–12:00', 'Завтра, 18:00–20:00'],
+    demo: true, // реальные API цен/остатков не подключены — цены рассчитываются по формуле
   },
   {
     id: 'lenta', name: 'Лента', emoji: '🛒', kind: 'Сеть',
     factor: 0.9, freshFactor: 1.0, delivery: 199, freeFrom: 4000,
     cashback: 4, commission: 8, eta: '90–120 мин',
     slots: ['Сегодня, 19:00–21:00', 'Завтра, 09:00–11:00', 'Завтра, 17:00–19:00'],
+    demo: true,
   },
   {
     id: 'perek', name: 'Перекрёсток', emoji: '✳️', kind: 'Сеть',
     factor: 1.08, freshFactor: 0.98, delivery: 249, freeFrom: 5000,
     cashback: 4, commission: 7, eta: '60 мин',
     slots: ['Сегодня, 17:00–18:00', 'Сегодня, 20:00–21:00', 'Завтра, 11:00–13:00'],
+    demo: true,
   },
   {
     id: 'vill', name: 'ВкусВилл', emoji: '🌿', kind: 'ООО',
     factor: 1.22, freshFactor: 1.1, delivery: 0, freeFrom: 2000,
     cashback: 5, commission: 9, eta: '45–60 мин',
     slots: ['Сегодня, 16:00–17:00', 'Сегодня, 19:00–20:00', 'Завтра, 10:00–11:00'],
+    demo: true,
   },
   {
     id: 'market', name: 'Фермерский рынок', emoji: '🧺', kind: 'ИП',
     factor: 1.05, freshFactor: 0.8, delivery: 299, freeFrom: 6000,
     cashback: 8, commission: 12, eta: 'завтра до 12:00',
     slots: ['Завтра, 08:00–10:00', 'Завтра, 10:00–12:00', 'Послезавтра, 08:00–10:00'],
+    demo: true,
   },
 ];
+
+/**
+ * Регионы. Пока — Москва и Санкт-Петербург как демонстрация региональной архитектуры.
+ * В продакшене список берётся из API регионов и пополняется по мере подключения магазинов.
+ * priceFactor — региональный множитель цен (в Москве дороже, чем в регионах).
+ */
+export const REGIONS: Region[] = [
+  { id: 'moscow', name: 'Москва', storeIds: ['magnit', 'lenta', 'perek', 'vill', 'market'], priceFactor: 1.0 },
+  { id: 'spb', name: 'Санкт-Петербург', storeIds: ['magnit', 'lenta', 'perek', 'vill', 'market'], priceFactor: 0.94 },
+  { id: 'kzn', name: 'Казань', storeIds: ['magnit', 'lenta', 'market'], priceFactor: 0.88 },
+  { id: 'ekb', name: 'Екатеринбург', storeIds: ['magnit', 'lenta', 'market'], priceFactor: 0.9 },
+  { id: 'nsk', name: 'Новосибирск', storeIds: ['magnit', 'lenta', 'market'], priceFactor: 0.92 },
+];
+
+export function regionById(id: string): Region | undefined {
+  return REGIONS.find((r) => r.id === id);
+}
 
 function hash(s: string): number {
   let h = 2166136261;
@@ -103,25 +125,38 @@ function hash(s: string): number {
   return (h >>> 0) / 4294967296;
 }
 
-export function priceFor(productId: string, storeId: string): number {
+/**
+ * Цена продукта в магазине с учётом региона.
+ * Все цены демо — рассчитываются по формуле (factor · freshFactor · regionFactor · jitter).
+ * Реальные API цен/остатков не подключены — см. флаг Store.demo.
+ */
+export function priceFor(productId: string, storeId: string, regionId?: string): number {
   const p = PRODUCTS.find((x) => x.id === productId)!;
   const s = STORES.find((x) => x.id === storeId)!;
   const jitter = 0.94 + hash(productId + storeId) * 0.12;
   const factor = p.fresh ? s.freshFactor : s.factor;
-  return Math.round(p.basePrice * factor * jitter);
+  const regionFactor = regionId ? (regionById(regionId)?.priceFactor ?? 1) : 1;
+  return Math.round(p.basePrice * factor * regionFactor * jitter);
 }
 
-export function itemCost(productId: string, grams: number, storeId: string): number {
-  return (priceFor(productId, storeId) * grams) / 1000;
+export function itemCost(productId: string, grams: number, storeId: string, regionId?: string): number {
+  return (priceFor(productId, storeId, regionId) * grams) / 1000;
 }
 
-export function cartTotal(items: { productId: string; grams: number }[], storeId: string): number {
-  return Math.round(items.reduce((s, i) => s + itemCost(i.productId, i.grams, storeId), 0));
+export function cartTotal(items: { productId: string; grams: number }[], storeId: string, regionId?: string): number {
+  return Math.round(items.reduce((s, i) => s + itemCost(i.productId, i.grams, storeId, regionId), 0));
 }
 
-export function deliveryFor(items: { productId: string; grams: number }[], storeId: string): number {
+export function deliveryFor(items: { productId: string; grams: number }[], storeId: string, regionId?: string): number {
   const s = STORES.find((x) => x.id === storeId)!;
-  return cartTotal(items, storeId) >= s.freeFrom ? 0 : s.delivery;
+  return cartTotal(items, storeId, regionId) >= s.freeFrom ? 0 : s.delivery;
+}
+
+/** Доступные магазины в регионе. */
+export function storesInRegion(regionId: string): Store[] {
+  const r = regionById(regionId);
+  if (!r) return STORES; // fallback: все магазины (для обратной совместимости)
+  return STORES.filter((s) => r.storeIds.includes(s.id));
 }
 
 export const POINTS_RATE = 0.02; // баллы = 2% от заказа, фондируются платформой из комиссии

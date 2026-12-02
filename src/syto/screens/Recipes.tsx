@@ -9,7 +9,7 @@ import { kcalFor, colorFor } from '../lib/dishArt';
 import { useStore } from '../state/store';
 import { RECIPES, recipeById } from '../data/recipes';
 import { PRODUCTS } from '../data/products';
-import { memberKcal, recipeToCart, SLOT_LABEL, SLOT_SHARE, fmtRub } from '../lib/nutrition';
+import { memberKcal, recipeToCart, recipeSafeForFamily, SLOT_LABEL, SLOT_SHARE, fmtRub } from '../lib/nutrition';
 import type { MealSlot } from '../lib/types';
 
 const FILTERS = ['все', 'фитнес', 'детское', 'быстро', 'вегетарианское'];
@@ -105,6 +105,10 @@ export function RecipeSheet({ recipeId, onClose }: { recipeId: string | null; on
   );
 
   const addCart = () => {
+    if (!recipeSafeForFamily(r, state.members)) {
+      toast('⚠️ Рецепт нарушает аллергии/ограничения семьи — нельзя добавить в корзину');
+      return;
+    }
     dispatch({ type: 'cart-add', items: recipeToCart(r, state.members, r.slot) });
     toast('Ингредиенты добавлены в корзину 🧺');
   };
@@ -140,6 +144,12 @@ export function RecipeSheet({ recipeId, onClose }: { recipeId: string | null; on
           <h2>Ингредиенты на семью</h2>
           <button className="btn btn-green btn-sm" onClick={addCart}>＋ В корзину</button>
         </div>
+        {!recipeSafeForFamily(r, state.members) && (
+          <div className="recipe-unsafe-warn">
+            <b>⚠️ Рецепт небезопасен для семьи</b>
+            <p className="hint">Кто-то из семьи имеет аллергию или dislike на ингредиенты этого блюда. Добавление в корзину заблокировано.</p>
+          </div>
+        )}
         <ul className="ingredients">
           {r.ingredients.map((i) => {
             const p = PRODUCTS.find((x) => x.id === i.productId)!;

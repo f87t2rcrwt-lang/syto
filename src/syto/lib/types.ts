@@ -2,16 +2,30 @@ export type Sex = 'f' | 'm';
 export type Goal = 'lose' | 'keep' | 'gain';
 export type MealSlot = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 
+/** Родственная роль в семье — для визуальной ясности профилей */
+export type FamilyRole =
+  | 'father'
+  | 'mother'
+  | 'son'
+  | 'daughter'
+  | 'brother'
+  | 'sister'
+  | 'grandfather'
+  | 'grandmother'
+  | 'other';
+
 export interface Member {
   id: string;
   name: string;
-  emoji: string;
+  emoji: string; // резервный эмодзи-аватар
+  photo?: string; // data URL загруженного фото
+  role: FamilyRole; // кем приходится семье
   sex: Sex;
   age: number;
   weight: number; // кг
   height: number; // см
   activity: number; // коэффициент
-  goal: Goal;
+  goal: Goal; // для детей принудительно 'keep' в логике расчёта
   dislikes: string[]; // теги продуктов
   allergies: string[];
 }
@@ -26,12 +40,20 @@ export interface Product {
   fresh?: boolean; // скоропорт — дешевле на рынке
 }
 
+/** Регион — определяет доступные магазины и ценообразование */
+export interface Region {
+  id: string;
+  name: string;
+  storeIds: string[]; // какие магазины работают в регионе
+  priceFactor: number; // региональный множитель цен
+}
+
 export interface Store {
   id: string;
   name: string;
   emoji: string;
   kind: 'ООО' | 'ИП' | 'Сеть';
-  factor: number; // множитель цены
+  factor: number; // множитель цены относительно базового рынка
   freshFactor: number;
   delivery: number;
   freeFrom: number;
@@ -39,6 +61,8 @@ export interface Store {
   commission: number; // % комиссия платформы
   slots: string[];
   eta: string;
+  /** Демо-режим: реальные API/остатки не подключены — цены рассчитываются по формуле */
+  demo: boolean;
 }
 
 export interface RecipeIngredient {
@@ -67,10 +91,15 @@ export interface CartItem {
   grams: number;
 }
 
+/** Запланированный приём пищи. recipeId = null — слот не заполнен (нет безопасного рецепта). */
 export interface PlannedMeal {
-  recipeId: string;
+  recipeId: string | null;
   slot: MealSlot;
   gramsByMember: Record<string, number>;
+  /** true, если подходящих рецептов не нашлось — показать пользователю, что слот пуст не случайно */
+  empty?: boolean;
+  /** Причина, по которой слот пуст (для понятной обратной связи) */
+  emptyReason?: string;
 }
 
 export interface Order {
@@ -87,6 +116,8 @@ export interface Order {
   pointsEarned: number;
   slot: string;
   status: string;
+  /** true — заказ создан в демо-режиме, без реальной оплаты */
+  demo: boolean;
 }
 
 export interface Tx {
@@ -95,6 +126,7 @@ export interface Tx {
   label: string;
   amount: number; // ₽, + или −
   kind: 'cashback' | 'topup' | 'payment' | 'referral';
+  demo?: boolean;
 }
 
 export interface PartnerApp {
@@ -124,6 +156,7 @@ export interface Invite {
 export interface AppState {
   onboarded: boolean;
   role: Role;
+  regionId: string; // выбранный регион пользователя
   invites: Invite[];
   members: Member[];
   weekSeed: number;

@@ -3,7 +3,7 @@ import { Sheet, Segmented, Empty, useToast } from '../components/ui';
 import Tilt from '../components/Tilt';
 import ProdGlyph from '../components/ProdGlyph';
 import { useStore } from '../state/store';
-import { PRODUCTS, STORES, cartTotal, deliveryFor, itemCost, POINTS_RATE, POINTS_SPEND_CAP } from '../data/products';
+import { PRODUCTS, STORES, cartTotal, deliveryFor, itemCost, POINTS_RATE, POINTS_SPEND_CAP, REGIONS, regionById, storesInRegion } from '../data/products';
 import { fmtRub } from '../lib/nutrition';
 import type { Order } from '../lib/types';
 
@@ -17,18 +17,23 @@ export default function Market({ go }: { go: (tab: string) => void }) {
   const [success, setSuccess] = useState<Order | null>(null);
 
   const cart = state.cart;
-  const store = STORES.find((s) => s.id === state.storeId)!;
+  const region = useMemo(() => regionById(state.regionId) ?? REGIONS[0], [state.regionId]);
+  const regionStores = useMemo(() => storesInRegion(region.id), [region.id]);
+  const store = useMemo(
+    () => regionStores.find((s) => s.id === state.storeId) ?? regionStores[0] ?? STORES[0],
+    [regionStores, state.storeId],
+  );
 
   const comparison = useMemo(() => {
-    const rows = STORES.map((s) => {
-      const items = cartTotal(cart, s.id);
-      const delivery = deliveryFor(cart, s.id);
+    const rows = regionStores.map((s) => {
+      const items = cartTotal(cart, s.id, region.id);
+      const delivery = deliveryFor(cart, s.id, region.id);
       return { s, items, delivery, total: items + delivery, cashback: Math.round(((items + delivery) * s.cashback) / 100) };
     });
     const min = Math.min(...rows.map((r) => r.total));
     const max = Math.max(...rows.map((r) => r.total));
     return { rows, min, max };
-  }, [cart]);
+  }, [cart, region.id, regionStores]);
 
   if (cart.length === 0 && !success) {
     return (
@@ -66,6 +71,7 @@ export default function Market({ go }: { go: (tab: string) => void }) {
       pointsEarned,
       slot: slot ?? store.slots[0],
       status: 'Собирается',
+      demo: true, // демо-заказ: реальная оплата не проводится
     };
     dispatch({ type: 'checkout', order });
     setCheckoutOpen(false);
@@ -99,6 +105,21 @@ export default function Market({ go }: { go: (tab: string) => void }) {
     <div className="screen">
       <div className="page-head"><h1>Маркет</h1><p>Сравните цены и выберите магазин</p></div>
 
+      <section className="section region-section">
+        <div className="section-head"><h2>Регион</h2><span className="hint">цены и доступные магазины зависят от региона</span></div>
+        <div className="chips">
+          {REGIONS.map((r) => (
+            <button
+              key={r.id}
+              className={'chip' + (r.id === region.id ? ' chip-on' : '')}
+              onClick={() => dispatch({ type: 'region-set', id: r.id })}
+            >
+              {r.name}
+            </button>
+          ))}
+        </div>
+      </section>
+
       <section className="section">
         <div className="section-head">
           <h2>Корзина · {cart.length} позиций</h2>
@@ -112,7 +133,7 @@ export default function Market({ go }: { go: (tab: string) => void }) {
                 <span className="cart-emoji"><ProdGlyph id={p.id} emoji={p.emoji} size={22} /></span>
                 <div className="cart-info">
                   <b>{p.name}</b>
-                  <span>{fmtRub(Math.round(itemCost(i.productId, i.grams, store.id)))} в {store.name}</span>
+                  <span>{fmtRub(Math.round(itemCost(i.productId, i.grams, store.id, region.id)))} в {store.name}</span>
                 </div>
                 <div className="stepper">
                   <button onClick={() => dispatch({ type: 'cart-grams', productId: i.productId, grams: i.grams - 50 })}>−</button>
@@ -160,7 +181,7 @@ export default function Market({ go }: { go: (tab: string) => void }) {
           })}
         </div>
         {comparison.max > comparison.min && (
-          <p className="hint">Экономия до {fmtRub(comparison.max - comparison.min)} на одной корзине. Цены обновляются от партнёров ежедневно.</p>
+          <p className="hint">Экономия до {fmtRub(comparison.max - comparison.min)} на одной корзине. <span className="demo-mark">Цены демо — рассчитываются по формуле, реальные API партнёров не подключены.</span></p>
         )}
       </section>
 

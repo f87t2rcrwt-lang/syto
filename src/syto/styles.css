@@ -786,3 +786,86 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   animation: toastIn 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 @keyframes toastIn { from { transform: translateY(-16px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* ============================================
+   НОВЫЕ СТИЛИ — доработка (без ломания старого)
+   ============================================ */
+
+/* --- Аватары (иллюстрированные по умолчанию + фото) --- */
+.avatar { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; overflow: hidden; flex-shrink: 0; line-height: 0; }
+.avatar-svg { display: block; }
+.avatar-photo { background: #fff; border: 1px solid var(--line); }
+.avatar-photo img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.ring-center .ring-label { font-size: 0; display: flex; align-items: center; justify-content: center; }
+.hero-family-avatar { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; overflow: hidden; }
+
+/* --- Семейные карточки с аватаром --- */
+.avatar-row { display: flex; align-items: center; gap: 16px; margin-bottom: 18px; }
+.avatar-actions { display: flex; flex-direction: column; gap: 8px; }
+.family-card { display: flex; align-items: center; gap: 14px; text-align: left; }
+.family-card .avatar { flex-shrink: 0; }
+.child-safety-note {
+  background: rgba(47, 122, 77, 0.08); border: 1px solid rgba(47, 122, 77, 0.2);
+  border-radius: var(--r-md); padding: 12px 14px; margin: 12px 0;
+}
+.child-safety-note b { display: block; color: var(--green-deep); font-size: 13px; margin-bottom: 4px; }
+
+/* --- Маркер «демо» --- */
+.demo-mark {
+  display: inline-block; background: rgba(232, 184, 75, 0.18); color: #8a6510;
+  font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 6px;
+  margin-left: 6px; vertical-align: middle; letter-spacing: 0.3px;
+}
+
+/* --- Пустые слоты (нет безопасного рецепта) --- */
+.meal-empty, .day-meal-empty-card {
+  background: rgba(192, 57, 43, 0.05); border: 1px dashed rgba(192, 57, 43, 0.3);
+}
+.meal-thumb-empty {
+  display: flex; align-items: center; justify-content: center; width: 64px; height: 64px;
+  border-radius: 12px; background: rgba(192, 57, 43, 0.08); font-size: 28px;
+}
+.meal-empty .meal-info b { color: var(--danger); font-size: 14px; }
+.day-meal-empty-card {
+  padding: 12px 14px; border-radius: 12px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; flex: 1;
+}
+.day-meal-empty-card .btn { margin-top: 6px; }
+
+/* --- Раздел «Неделя» — обновлённая структура --- */
+.week-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+.week-fill-badge {
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md);
+  padding: 8px 14px; text-align: right; box-shadow: var(--shadow); flex-shrink: 0;
+}
+.week-fill-badge b { font-family: var(--font-display); font-size: 18px; color: var(--green); display: block; }
+.week-fill-badge span { font-size: 10px; color: var(--muted); font-weight: 700; }
+.week-warn {
+  background: rgba(192, 57, 43, 0.07); border: 1px solid rgba(192, 57, 43, 0.2);
+  border-radius: var(--r-md); padding: 12px 14px; margin: 12px 0;
+}
+.week-warn b { color: var(--danger); font-size: 13px; display: block; margin-bottom: 4px; }
+.week-warn p { color: var(--muted); font-size: 12px; font-weight: 600; }
+.day-card.day-today { border-color: var(--green); background: linear-gradient(180deg, rgba(47,122,77,0.04), #fff 30%); }
+.day-head-left { display: flex; align-items: center; gap: 8px; }
+.day-emojis { font-size: 14px; flex: 1; text-align: right; padding-right: 4px; }
+.day-warn-pill {
+  background: rgba(192, 57, 43, 0.15); color: var(--danger);
+  font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 8px;
+  font-style: normal;
+}
+.day-meal-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.day-meal-meta span { font-size: 11px; color: var(--muted); font-weight: 700; }
+.day-meal-empty { padding: 0; }
+.swap-empty { padding: 24px 12px; text-align: center; }
+.swap-empty b { display: block; margin-bottom: 8px; color: var(--danger); }
+
+/* --- Предупреждение о небезопасном рецепте --- */
+.recipe-unsafe-warn {
+  background: rgba(192, 57, 43, 0.07); border: 1px solid rgba(192, 57, 43, 0.25);
+  border-radius: var(--r-md); padding: 12px 14px; margin: 10px 0 16px;
+}
+.recipe-unsafe-warn b { color: var(--danger); font-size: 14px; display: block; margin-bottom: 4px; }
+
+/* --- Регион в маркете --- */
+.region-section { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md); padding: 14px 16px; box-shadow: var(--shadow); }
+

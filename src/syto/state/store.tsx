@@ -1,20 +1,20 @@
 import { createContext, useContext, useEffect, useReducer, type ReactNode, type Dispatch } from 'react';
 import type { AppState, Member, CartItem, Order, Tx, PartnerApp } from '../lib/types';
-import { STORES, cartTotal, deliveryFor, POINTS_RATE } from '../data/products';
+import { STORES, cartTotal, deliveryFor, POINTS_RATE, REGIONS, storesInRegion } from '../data/products';
 
-const KEY = '***';
+const KEY = 'syto:v1';
 
 const DEMO_MEMBERS: Member[] = [
   {
-    id: 'm1', name: 'Аня', emoji: '👩', sex: 'f', age: 32, weight: 62, height: 168,
+    id: 'm1', name: 'Аня', emoji: '👩', role: 'mother', sex: 'f', age: 32, weight: 62, height: 168,
     activity: 1.375, goal: 'keep', dislikes: ['грибы'], allergies: [],
   },
   {
-    id: 'm2', name: 'Дмитрий', emoji: '👨', sex: 'm', age: 34, weight: 84, height: 182,
+    id: 'm2', name: 'Дмитрий', emoji: '👨', role: 'father', sex: 'm', age: 34, weight: 84, height: 182,
     activity: 1.55, goal: 'keep', dislikes: [], allergies: [],
   },
   {
-    id: 'm3', name: 'Миша', emoji: '👦', sex: 'm', age: 8, weight: 26, height: 130,
+    id: 'm3', name: 'Миша', emoji: '👦', role: 'son', sex: 'm', age: 8, weight: 26, height: 130,
     activity: 1.55, goal: 'keep', dislikes: ['брокколи'], allergies: [],
   },
 ];
@@ -26,8 +26,9 @@ function seedState(): AppState {
     { productId: 'eggs', grams: 550 }, { productId: 'tomato', grams: 800 },
     { productId: 'buckwheat', grams: 900 }, { productId: 'yogurt', grams: 600 },
   ];
-  const itemsTotal = cartTotal(demoItems, 'lenta');
-  const delivery = deliveryFor(demoItems, 'lenta');
+  const regionId = REGIONS[0].id; // Москва по умолчанию
+  const itemsTotal = cartTotal(demoItems, 'lenta', regionId);
+  const delivery = deliveryFor(demoItems, 'lenta', regionId);
   const paid = itemsTotal + delivery;
   const cashback = Math.round((paid * STORES[1].cashback) / 100);
   const pointsEarned = Math.round(paid * POINTS_RATE);
@@ -36,10 +37,12 @@ function seedState(): AppState {
     id: 'S-1042', date, storeId: 'lenta', items: demoItems, itemsTotal, delivery,
     pointsSpent: 0, paid, method: 'sbp', cashback, pointsEarned,
     slot: '19:00–21:00', status: 'Доставлен',
+    demo: true, // демо-заказ — реальной оплаты не было
   };
   return {
     onboarded: false,
     role: 'client',
+    regionId,
     invites: [],
     members: DEMO_MEMBERS,
     weekSeed: 7,
@@ -49,17 +52,54 @@ function seedState(): AppState {
     balance: cashback,
     points: pointsEarned,
     orders: [order],
-    txs: [{ id: 't1', date, label: 'Кэшбэк · Лента', amount: cashback, kind: 'cashback' }],
+    txs: [{ id: 't1', date, label: 'Кэшбэк · Лента (демо)', amount: cashback, kind: 'cashback', demo: true }],
     partners: [],
     invited: 0,
     doneSteps: {},
   };
 }
 
+/** Миграция старых данных localStorage к новой схеме (role, demo, regionId). */
+function migrate(raw: any): AppState {
+  const seeded = seedState();
+  const parsed = raw as Partial<AppState>;
+  // Миграция членов: добавляем role, если отсутствует
+  const members: Member[] = (parsed.members ?? []).map((m: any) => ({
+    ...m,
+    role: m.role ?? 'other',
+    photo: m.photo,
+  }));
+  // Миграция заказов: помечаем старые как демо, если поле отсутствует
+  const orders: Order[] = (parsed.orders ?? []).map((o: any) => ({
+    ...o,
+    demo: o.demo ?? true, // все заказы из старой версии — демо
+  }));
+  // Миграция транзакций: демо-флаг
+  const txs: Tx[] = (parsed.txs ?? []).map((t: any) => ({
+    ...t,
+    demo: t.demo ?? true,
+  }));
+  // Если выбранный магазин недоступен в регионе — берём первый доступный
+  let regionId = parsed.regionId ?? seeded.regionId;
+  if (!REGIONS.find((r) => r.id === regionId)) regionId = seeded.regionId;
+  let storeId = parsed.storeId ?? seeded.storeId;
+  const regionStores = storesInRegion(regionId);
+  if (!regionStores.find((s) => s.id === storeId)) storeId = regionStores[0]?.id ?? storeId;
+  return {
+    ...seeded,
+    ...parsed,
+    regionId,
+    storeId,
+    members,
+    orders,
+    txs,
+  };
+}
+
 function load(): AppState {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return { ...seedState(), ...JSON.parse(raw) };
+    if (raw) return migrate(JSON.parse(raw));
   } catch { /* повреждённое хранилище — начинаем заново */ }
   return seedState();
 }
@@ -76,6 +116,7 @@ export type Action =
   | { type: 'cart-remove'; productId: string }
   | { type: 'cart-clear' }
   | { type: 'store-set'; id: string }
+  | { type: 'region-set'; id: string }
   | { type: 'checkout'; order: Order }
   | { type: 'topup'; amount: number }
   | { type: 'invite-create'; code: string }
@@ -94,9 +135,11 @@ function reducer(s: AppState, a: Action): AppState {
     }
     case 'member-save': {
       const exists = s.members.some((m) => m.id === a.member.id);
+      // Принудительная безопасность для детей: цель всегда 'keep'
+      const safe: Member = a.member.age < 18 ? { ...a.member, goal: 'keep' } : a.member;
       const members = exists
-        ? s.members.map((m) => (m.id === a.member.id ? a.member : m))
-        : [...s.members, a.member];
+        ? s.members.map((m) => (m.id === safe.id ? safe : m))
+        : [...s.members, safe];
       return { ...s, members, swaps: {} };
     }
     case 'member-remove':
@@ -108,6 +151,8 @@ function reducer(s: AppState, a: Action): AppState {
     case 'cart-set':
       return { ...s, cart: a.items };
     case 'cart-add': {
+      // не добавляем пустой список (рецепт мог быть небезопасен)
+      if (a.items.length === 0) return s;
       const acc = new Map(s.cart.map((i) => [i.productId, i.grams]));
       for (const i of a.items) acc.set(i.productId, (acc.get(i.productId) ?? 0) + i.grams);
       return { ...s, cart: [...acc].map(([productId, grams]) => ({ productId, grams })) };
@@ -123,15 +168,21 @@ function reducer(s: AppState, a: Action): AppState {
       return { ...s, cart: [] };
     case 'store-set':
       return { ...s, storeId: a.id };
+    case 'region-set': {
+      // при смене региона проверяем, что выбранный магазин там доступен
+      const stores = storesInRegion(a.id);
+      const storeId = stores.find((st) => st.id === s.storeId) ? s.storeId : stores[0]?.id ?? s.storeId;
+      return { ...s, regionId: a.id, storeId };
+    }
     case 'checkout': {
       const o = a.order;
       const txs: Tx[] = [];
       if (o.cashback > 0)
-        txs.push({ id: 't' + o.id, date: o.date, label: `Кэшбэк · ${STORES.find((x) => x.id === o.storeId)?.name}`, amount: o.cashback, kind: 'cashback' });
+        txs.push({ id: 't' + o.id, date: o.date, label: `Кэшбэк · ${STORES.find((x) => x.id === o.storeId)?.name}${o.demo ? ' (демо)' : ''}`, amount: o.cashback, kind: 'cashback', demo: o.demo });
       let balance = s.balance + o.cashback;
       if (o.method === 'balance') {
         balance -= o.paid;
-        txs.push({ id: 'p' + o.id, date: o.date, label: `Оплата · ${STORES.find((x) => x.id === o.storeId)?.name}`, amount: -o.paid, kind: 'payment' });
+        txs.push({ id: 'p' + o.id, date: o.date, label: `Оплата · ${STORES.find((x) => x.id === o.storeId)?.name}${o.demo ? ' (демо)' : ''}`, amount: -o.paid, kind: 'payment', demo: o.demo });
       }
       return {
         ...s, cart: [], balance, points: s.points - o.pointsSpent + o.pointsEarned,
@@ -141,7 +192,7 @@ function reducer(s: AppState, a: Action): AppState {
     case 'topup':
       return {
         ...s, balance: s.balance + a.amount,
-        txs: [{ id: 't' + Date.now(), date: new Date().toISOString(), label: 'Пополнение · СБП', amount: a.amount, kind: 'topup' }, ...s.txs],
+        txs: [{ id: 't' + Date.now(), date: new Date().toISOString(), label: 'Пополнение · СБП (демо)', amount: a.amount, kind: 'topup', demo: true }, ...s.txs],
       };
     case 'invite-create':
       // отправка ссылки не начисляет баллы — только создаёт ожидание

@@ -42,11 +42,11 @@ function ClientCabinet() {
         <div className="wallet-inner">
           <div className="wallet-row">
             <div>
-              <span className="wallet-label">Баланс</span>
+              <span className="wallet-label">Баланс <i className="demo-mark">демо</i></span>
               <b className="wallet-value">{fmtRub(state.balance)}</b>
             </div>
             <div>
-              <span className="wallet-label">Баллы</span>
+              <span className="wallet-label">Баллы <i className="demo-mark">демо</i></span>
               <b className="wallet-value">⭐ {state.points.toLocaleString('ru-RU')}</b>
             </div>
           </div>
@@ -68,7 +68,7 @@ function ClientCabinet() {
               Пригласить · +300 ⭐
             </button>
           </div>
-          <p className="wallet-hint">1 балл = 1 ₽ · баллами до 30% заказа · кэшбэк приходит после доставки</p>
+          <p className="wallet-hint">1 балл = 1 ₽ · баллами до 30% заказа · кэшбэк приходит после доставки. Баланс и баллы — демо, реальных платежей нет.</p>
         </div>
       </section>
 
@@ -81,7 +81,7 @@ function ClientCabinet() {
             return (
               <div key={o.id} className="order-card">
                 <div className="order-top">
-                  <b>{s.emoji} {o.id}</b>
+                  <b>{s.emoji} {o.id}{o.demo && <i className="demo-mark">демо</i>}</b>
                   <span className={'order-status' + (o.status === 'Доставлен' ? ' ok' : '')}>{o.status}</span>
                 </div>
                 <span className="order-meta">
