@@ -3,6 +3,7 @@ import { Sheet, Segmented, Empty, useToast } from '../components/ui';
 import Tilt from '../components/Tilt';
 import ProdGlyph from '../components/ProdGlyph';
 import Avatar from '../components/Avatar';
+import FridgeCard from '../components/FridgeCard';
 import { useStore } from '../state/store';
 import {
   PRODUCTS, STORES, cartTotal, deliveryFor, itemCost, POINTS_RATE, POINTS_SPEND_CAP,
@@ -176,6 +177,11 @@ export default function Market({ go }: { go: (tab: string) => void }) {
           sub="Соберите её из недельного меню или добавьте ингредиенты любого рецепта."
           action={<button className="btn btn-green" onClick={() => go('week')}>Собрать из меню</button>}
         />
+        {/* Холодильник доступен даже с пустой корзиной — остатки всегда под рукой */}
+        <section className="section">
+          <div className="section-head"><h2>Холодильник</h2><span className="hint">что есть дома</span></div>
+          <FridgeCard />
+        </section>
       </div>
     );
   }
@@ -280,6 +286,12 @@ export default function Market({ go }: { go: (tab: string) => void }) {
         </button>
       </section>
 
+      {/* Холодильник: что есть дома — вычитается из корзины (рядом с корзиной, где ему место) */}
+      <section className="section">
+        <div className="section-head"><h2>Холодильник</h2><span className="hint">вычитается из корзины</span></div>
+        <FridgeCard />
+      </section>
+
       <section className="section">
         <div className="section-head">
           <h2>Корзина · {cart.length} позиций</h2>
@@ -289,7 +301,7 @@ export default function Market({ go }: { go: (tab: string) => void }) {
         </div>
         <p className="hint" style={{ marginTop: -6, marginBottom: 10 }}>
           Одна корзина на всю семью: продукты посчитаны из меню <b>каждого</b> — под карточкой видно, кому и сколько.
-          Кнопка «🏠 есть дома» исключает товар из оплаты (чек-лист остатков).
+          Граммовки из холодильника вычитаются; кнопка «🏠 есть дома» исключает товар из оплаты.
         </p>
         {allHome && (
           <div className="week-info">

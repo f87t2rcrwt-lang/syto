@@ -196,20 +196,40 @@ export default function Week({ go }: { go: (tab: string) => void }) {
         </button>
       </div>
 
-      {/* Бар «Поделиться»: компактная ссылка + кнопки «копировать / поделиться / QR» */}
-      <div className="share-week-bar">
-        <div>
-          <b>🔗 Поделиться неделей</b>
-          <span>отправьте подруге — увидит ту же неделю и сможет применить</span>
+      {/* Шеринг недели ссылкой — виральная петля «покажи меню подруге» */}
+      <div className="share-card">
+        <div className="share-card-head">
+          <span className="share-card-emoji" aria-hidden>🔗</span>
+          <div className="share-card-title">
+            <b>Показать меню подруге</b>
+            <span>ссылка откроет эту же неделю — ей останется нажать «Начать»</span>
+          </div>
         </div>
-        <button
-          className="btn btn-dark btn-sm"
-          onClick={async () => {
-            const url = shareWeekUrl({ seed: state.weekSeed, swaps: state.swaps, mode: state.planMode });
-            try { await navigator.clipboard.writeText(url); toast('Ссылка скопирована ✓'); }
-            catch { toast(url); }
-          }}
-        >Копировать</button>
+        <div className="share-card-actions">
+          <button
+            className="btn btn-green"
+            onClick={async () => {
+              const url = shareWeekUrl({ seed: state.weekSeed, swaps: state.swaps, mode: state.planMode });
+              const text = `СЫТО — наша неделька. Открой ссылку и увидишь то же меню: ${url}`;
+              try {
+                if (navigator.share) await navigator.share({ title: 'СЫТО · неделя', text, url });
+                else {
+                  try { await navigator.clipboard.writeText(url); toast('Ссылка на неделю скопирована ✓'); }
+                  catch { toast('Скопируйте ссылку из адресной строки'); }
+                }
+              } catch { /* отмена */ }
+            }}
+          >📤 Поделиться…</button>
+          <button
+            className="btn btn-dark"
+            onClick={async () => {
+              const url = shareWeekUrl({ seed: state.weekSeed, swaps: state.swaps, mode: state.planMode });
+              try { await navigator.clipboard.writeText(url); toast('Ссылка скопирована ✓'); }
+              catch { toast(url); }
+            }}
+          >📋 Копировать</button>
+        </div>
+        <p className="hint">Ссылка кодирует меню недели (seed, замены, режим). Работает даже для тех, у кого ещё нет СЫТО: откроется приветствие, неделя применится сама.</p>
       </div>
 
       {state.favWeeks.length > 0 && (

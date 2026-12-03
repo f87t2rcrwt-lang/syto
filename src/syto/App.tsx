@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { StoreProvider, useStore } from './state/store';
 import { ToastProvider, useToast } from './components/ui';
 import Shader from './components/Shader';
+import { HowToSteps } from './components/HowTo';
 import { DISH_PHOTOS } from './data/dishPhotos';
 import { pullFamily } from './lib/familySync';
 import { activeCartItems } from './lib/nutrition';
@@ -47,28 +48,43 @@ function Welcome() {
     dispatch({ type: 'onboard', code });
     if (valid) toast('+300 баллов за вход по приглашению 🎁');
   };
-  const slides = [
+  const slides: { emoji: string; title: string; text: string; howto?: boolean }[] = [
     { emoji: '🍲', title: 'Что приготовить?\nУже решено.', text: 'Меню на неделю для всей семьи: калории и порции под каждого, без того, что кто-то не ест.' },
     { emoji: '🧺', title: 'Одна корзина —\nвсе магазины.', text: 'Сравниваем цены сетей и фермеров, привозим доставку к ужину. Кэшбэк и баллы за каждый заказ.' },
+    // Слайд-инструкция: 4 простых шага — понятно даже ребёнку (по просьбе перенести сюда из кабинета)
+    { emoji: '📖', title: 'Как пользоваться —\n4 простых шага.', text: '', howto: true },
     { emoji: '💚', title: 'Для семьи —\nбесплатно. Навсегда.', text: 'Платят магазины и блогеры за продажи и аудиторию. Вы просто готовите вкусно.' },
   ];
   const s = slides[slide];
   return (
     <div className="welcome">
       <Shader seed={11} />
-      <div className="welcome-photo">
-        <img
-          key={slide}
-          src={[DISH_PHOTOS['borscht'], DISH_PHOTOS['plov-chicken'], DISH_PHOTOS['syrniki']][slide] ?? Object.values(DISH_PHOTOS)[0]}
-          alt=""
-        />
-      </div>
+      {/* Фото-круг — только на обычных слайдах (на слайде-инструкции он мешает тексту) */}
+      {!s.howto && (
+        <div className="welcome-photo">
+          <img
+            key={slide}
+            src={[DISH_PHOTOS['borscht'], DISH_PHOTOS['plov-chicken'], DISH_PHOTOS['shchi'], DISH_PHOTOS['syrniki']][slide] ?? Object.values(DISH_PHOTOS)[0]}
+            alt=""
+          />
+        </div>
+      )}
       <div className="welcome-inner">
-        <div className="welcome-logo">СЫТО<span>.</span></div>
-        <div className="welcome-slide" key={slide}>
-          <div className="welcome-emoji">{s.emoji}</div>
-          <h1>{s.title.split('\n').map((l, i) => <span key={i}>{l}<br /></span>)}</h1>
-          <p>{s.text}</p>
+        {/* Логотип скрываем на слайде-инструкции: он накладывается на заголовок */}
+        {!s.howto && <div className="welcome-logo">СЫТО<span>.</span></div>}
+        <div className={'welcome-slide' + (s.howto ? ' howto-slide' : '')} key={slide}>
+          {s.howto ? (
+            <>
+              <h1>{s.title.split('\n').map((l, i) => <span key={i}>{l}<br /></span>)}</h1>
+              <HowToSteps compact />
+            </>
+          ) : (
+            <>
+              <div className="welcome-emoji">{s.emoji}</div>
+              <h1>{s.title.split('\n').map((l, i) => <span key={i}>{l}<br /></span>)}</h1>
+              <p>{s.text}</p>
+            </>
+          )}
         </div>
         <div className="welcome-dots">
           {slides.map((_, i) => (

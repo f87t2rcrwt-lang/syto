@@ -379,7 +379,7 @@ export function FamilySheet({
               </div>
             )}
           </Field>
-          <Field label="Своя причина (например, редкий продукт)">
+          <Field label="Свой вариант" hint="Чего нет в списке: впишите и нажмите Enter — добавится в «строго исключить»">
             <input
               placeholder="Например: кинза"
               onKeyDown={(e) => {
@@ -398,7 +398,23 @@ export function FamilySheet({
               {SOFT_TAGS.map((t) => (
                 <Chip key={t} active={softTags.has(t)} onClick={() => toggleSoft(t)}>{t}</Chip>
               ))}
+              {/* Свои варианты, добавленные через поле ниже, — тоже чипсами (снятие по клику) */}
+              {softList.filter((r) => !SOFT_TAGS.includes(r.tag)).map((r) => (
+                <Chip key={'custom-' + r.tag} tone="warn" active onClick={() => toggleSoft(r.tag)}>{r.tag} ✕</Chip>
+              ))}
             </div>
+            <input
+              placeholder="Свой вариант — впишите и нажмите Enter"
+              aria-label="Свой вариант мягкого ограничения"
+              onKeyDown={(e) => {
+                const el = e.currentTarget;
+                if (e.key === 'Enter' && el.value.trim()) {
+                  toggleSoft(el.value.trim());
+                  el.value = '';
+                }
+              }}
+              style={{ marginTop: 8 }}
+            />
           </Field>
 
           <div className="btn-row">
