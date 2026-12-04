@@ -9,6 +9,7 @@ import CookMode from '../components/CookMode';
 import { kcalFor, colorFor } from '../lib/dishArt';
 import { useStore } from '../state/store';
 import { RECIPES, recipeById } from '../data/recipes';
+import { DISH_PHOTOS } from '../data/dishPhotos';
 import {
   PRODUCTS, ALLERGEN_CATALOG, ALLERGEN_SOURCE_LABELS,
   DEMO_ALLERGEN_SOURCE, DEMO_ALLERGEN_CHECKED_AT,
@@ -28,10 +29,16 @@ const SLOT_FILTERS: { v: MealSlot | 'all'; label: string }[] = [
   { v: 'dinner', label: 'Ужины' },
   { v: 'snack', label: 'Перекусы' },
 ];
+/* Плитки-категории как на главной Food.ru: живое фото + тёмный скрим + белая подпись */
+const SLOT_TILES: { v: MealSlot; label: string; photo: string }[] = [
+  { v: 'breakfast', label: 'Завтраки', photo: DISH_PHOTOS['syrniki'] ?? '' },
+  { v: 'lunch', label: 'Обеды', photo: DISH_PHOTOS['shchi'] ?? '' },
+  { v: 'dinner', label: 'Ужины', photo: DISH_PHOTOS['baked-chicken-veg'] ?? '' },
+  { v: 'snack', label: 'Перекусы', photo: DISH_PHOTOS['baked-apple'] ?? '' },
+];
 
-export default function Recipes() {
+export default function Recipes({ query, onQuery }: { query: string; onQuery: (v: string) => void }) {
   const { state } = useStore();
-  const [q, setQ] = useState('');
   const [filter, setFilter] = useState('все');
   const [slot, setSlot] = useState<MealSlot | 'all'>('all');
   const [openId, setOpenId] = useState<string | null>(null);
@@ -42,9 +49,9 @@ export default function Recipes() {
         (r) =>
           (slot === 'all' || r.slot === slot) &&
           (filter === 'все' || r.tags.includes(filter)) &&
-          (q.trim() === '' || r.title.toLowerCase().includes(q.trim().toLowerCase())),
+          (query.trim() === '' || r.title.toLowerCase().includes(query.trim().toLowerCase())),
       ),
-    [q, filter, slot],
+    [query, filter, slot],
   );
 
   return (
@@ -55,7 +62,21 @@ export default function Recipes() {
       </div>
       <div className="search">
         <span>🔎</span>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Найти блюдо…" />
+        <input value={query} onChange={(e) => onQuery(e.target.value)} placeholder="Найти блюдо…" />
+      </div>
+      {/* Плитки-категории приёмов пищи — как «Приготовить сегодня» на Food.ru */}
+      <div className="cat-tiles" role="group" aria-label="Приёмы пищи">
+        {SLOT_TILES.map((s) => (
+          <button
+            key={s.v}
+            className={'cat-tile' + (slot === s.v ? ' cat-tile-on' : '')}
+            onClick={() => setSlot(slot === s.v ? 'all' : s.v)}
+            aria-label={`Показать рецепты: ${s.label}`}
+          >
+            {s.photo && <span className="cat-tile-img" style={{ backgroundImage: `url(${s.photo})` }} aria-hidden="true" />}
+            <i className="cat-tile-label">{s.label}</i>
+          </button>
+        ))}
       </div>
       <div className="chips chips-scroll">
         {SLOT_FILTERS.map((s) => (
@@ -78,19 +99,27 @@ export default function Recipes() {
               ? `⚠️ Не всем: ${softBlocked.map((m) => m.name).join(', ')}`
               : '✅ Можно всей семье';
           const fitTone = hardBlocked.length > 0 ? ' fit-hard' : softBlocked.length > 0 ? ' fit-warn' : ' fit-ok';
+          // Живое фото блюда (если есть) — крупный прямоугольник, как в ленте Food.ru;
+          // без фото — иллюстрация-тарелка на тёплом градиенте
+          const photo = DISH_PHOTOS[r.id];
           return (
             <Tilt key={r.id}>
             <button className="recipe-card" onClick={() => setOpenId(r.id)}>
               <div
-                className="recipe-thumb"
-                style={{ background: `radial-gradient(120% 95% at 50% 0%, #ffffff 0%, ${colorFor(r.ingredients[0]?.productId ?? 'rice')}2e 120%)` }}
+                className={'recipe-thumb' + (photo ? ' photo-thumb' : '')}
+                style={photo ? undefined : { background: `radial-gradient(120% 95% at 50% 0%, #ffffff 0%, ${colorFor(r.ingredients[0]?.productId ?? 'rice')}2e 120%)` }}
               >
-                <DishVisual recipe={r} size={150} />
+                {photo ? (
+                  <img className="recipe-photo" src={photo} alt={r.title} loading="lazy" draggable={false} />
+                ) : (
+                  <DishVisual recipe={r} size={150} />
+                )}
+                {/* Плашки на фото — как в ленте рецептов Food.ru: белая категория слева, тёмное время справа */}
                 <i className="recipe-slot-chip">{SLOT_LABEL[r.slot]}</i>
+                <i className="recipe-time-chip">⏱ {r.time} мин</i>
               </div>
               <b>{r.title}</b>
               <div className="recipe-meta">
-                <span>⏱ {r.time} мин</span>
                 <span>{r.kcal100} ккал/100 г</span>
               </div>
               <div className="recipe-nutri">

@@ -146,7 +146,7 @@ export default function Today({ go }: { go: (tab: string) => void }) {
           <p className="hero-sub">
             План на сегодня для {state.members.length} человек · ≈{planKcal.toLocaleString('ru-RU')} ккал на всех
           </p>
-          <button className="btn btn-dark hero-cta" onClick={buildCart}>
+          <button className="btn btn-green hero-cta" onClick={buildCart}>
             🧺 Собрать корзину на неделю
           </button>
         </div>

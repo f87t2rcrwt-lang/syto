@@ -1,0 +1,727 @@
+     1→import { useEffect, useState } from 'react';
+     2→import Shader from '../components/Shader';
+     3→import SyncCard from '../components/SyncCard';
+     4→import NotificationsCard from '../components/NotificationsCard';
+     5→import WeekHistoryCard from '../components/WeekHistoryCard';
+     6→import { HowToFull } from '../components/HowTo';
+     7→import Avatar from '../components/Avatar';
+     8→import { Sheet, Segmented, Field, Chip, useToast } from '../components/ui';
+     9→import { useStore } from '../state/store';
+    10→import { STORES, regionNameById } from '../data/products';
+    11→import { fmtRub } from '../lib/nutrition';
+    12→import type { PartnerApp } from '../lib/types';
+    13→
+    14→const STORE_PLANS = [
+    15→  { id: 'start', name: 'Старт', price: 4900, commission: 9, features: ['До 300 SKU', '1 точка', 'Витрина в сравнении цен', 'Заказы в личном кабинете'] },
+    16→  { id: 'business', name: 'Бизнес', price: 14900, commission: 7, features: ['SKU без лимита', 'Автообновление цен из 1С', 'Аналитика спроса', 'Промо-полки в рецептах'] },
+    17→  { id: 'network', name: 'Сеть', price: 39900, commission: 5, features: ['API-интеграция', 'Мультирегион', 'Приоритет в выдаче', 'Персональный менеджер'] },
+    18→];
+    19→const BLOGGER_PLAN = { id: 'author', name: 'Автор', price: 990, features: ['Публикация рецептов со ссылками на магазины', 'До 12% с продаж по вашим ссылкам', 'Бейдж «Проверенный автор»', 'Статистика кликов и заказов'] };
+    20→
+    21→export default function Cabinet({ go }: { go?: (tab: string) => void }) {
+    22→  const { state } = useStore();
+    23→  useEffect(() => { window.scrollTo({ top: 0 }); }, [state.role]);
+    24→  const app = state.partners.find((p) => p.role === state.role && p.status === 'approved');
+    25→  if (state.role === 'store' && app) return <StoreCabinet app={app} />;
+    26→  if (state.role === 'blogger' && app) return <BloggerCabinet app={app} />;
+    27→  return <ClientCabinet go={go} />;
+    28→}
+    29→
+    30→/* ---------------- клиент ---------------- */
+    31→
+    32→function ClientCabinet({ go }: { go?: (tab: string) => void }) {
+    33→  const { state, dispatch } = useStore();
+    34→  const toast = useToast();
+    35→  const [topupOpen, setTopupOpen] = useState(false);
+    36→  const [topupAmount, setTopupAmount] = useState(1000);
+    37→  const [partnerOpen, setPartnerOpen] = useState(false);
+    38→  const [howtoOpen, setHowtoOpen] = useState(false);
+    39→  const approved = state.partners.find((p) => p.status === 'approved');
+    40→  const favorites = state.favWeeks;
+    41→
+    42→  return (
+    43→    <div className="screen">
+    44→      <div className="page-head"><h1>Кабинет</h1><p>Семья, кошелёк и заказы — всё в одном месте</p></div>
+    45→
+    46→      {/* 1. КОШЕЛЁК: баланс, баллы, пополнение, приглашение */}
+    47→      <section className="wallet">
+    48→        <Shader seed={5} />
+    49→        <div className="wallet-inner">
+    50→          <div className="wallet-row">
+    51→            <div>
+    52→              <span className="wallet-label">Баланс <i className="demo-mark">демо</i></span>
+    53→              <b className="wallet-value">{fmtRub(state.balance)}</b>
+    54→            </div>
+    55→            <div>
+    56→              <span className="wallet-label">Баллы <i className="demo-mark">демо</i></span>
+    57→              <b className="wallet-value">⭐ {state.points.toLocaleString('ru-RU')}</b>
+    58→            </div>
+    59→          </div>
+    60→          <div className="wallet-actions">
+    61→            <button className="btn btn-dark btn-sm" onClick={() => setTopupOpen(true)}>Пополнить</button>
+    62→            <button
+    63→              className="btn btn-light btn-sm"
+    64→              onClick={async () => {
+    65→                const code = `SYTO-${1000 + state.invited}`;
+    66→                const text = `СЫТО 🍲 — семейное меню, калории и корзина со сравнением цен. Присоединяйся по коду ${code}: +300 баллов нам обоим.`;
+    67→                try {
+    68→                  if (navigator.share) await navigator.share({ text });
+    69→                  else await navigator.clipboard.writeText(text);
+    70→                } catch { /* отмена шаринга */ }
+    71→                dispatch({ type: 'invite-create', code });
+    72→                toast('Приглашение отправлено · +300 ⭐, когда друг присоединится');
+    73→              }}
+    74→            >
+    75→              Пригласить · +300 ⭐
+    76→            </button>
+    77→          </div>
+    78→          <p className="wallet-hint">💰 Демо-баланс и баллы лояльности. 1 балл = 1 ₽, баллами до 30% заказа. Кэшбэк — после доставки. Реальных платежей нет.</p>
+    79→        </div>
+    80→      </section>
+    81→
+    82→      {/* 2. СЕМЬЯ НА ВСЕХ УСТРОЙСТВАХ: код + синхронизация */}
+    83→      <section className="section">
+    84→        <div className="section-head"><h2>Семья на всех устройствах</h2></div>
+    85→        <p className="section-purpose">
+    86→          <span className="section-purpose-icon">🔗 Для чего это</span>
+    87→          Один код связывает телефоны близких: меню, корзина и любимые недели — одинаковые везде.
+    88→        </p>
+    89→        <SyncCard />
+    90→      </section>
+    91→
+    92→      {/* 3. НАПОМИНАНИЯ */}
+    93→      <section className="section">
+    94→        <div className="section-head"><h2>Напоминания</h2></div>
+    95→        <p className="section-purpose">
+    96→          <span className="section-purpose-icon">🔔 Для чего это</span>
+    97→          «Пора готовить ужин» в выбранное время и «доставка приедет в 19:00» — за час до слота.
+    98→        </p>
+    99→        <NotificationsCard />
+   100→      </section>
+   101→
+   102→      {/* 4. ИСТОРИЯ НЕДЕЛЬ */}
+   103→      <section className="section">
+   104→        <div className="section-head"><h2>История недель</h2></div>
+   105→        <p className="section-purpose">
+   106→          <span className="section-purpose-icon">📚 Для чего это</span>
+   107→          Что готовили: план vs съедено в %. Сохраните неделю — и повторите её в любой момент.
+   108→        </p>
+   109→        <WeekHistoryCard />
+   110→      </section>
+   111→
+   112→      {/* 5. СЕМЬЯ: профили */}
+   113→      <section className="section">
+   114→        <div className="section-head">
+   115→          <h2>Моя семья</h2>
+   116→          <button className="link" onClick={() => go?.('today')}>Профили →</button>
+   117→        </div>
+   118→        <p className="section-purpose">
+   119→          <span className="section-purpose-icon">👨‍👩‍👦 Для чего это</span>
+   120→          Кто в семье и нормы каждого. Нажмите «Профили», чтобы открыть личную карточку.
+   121→        </p>
+   122→        <div className="cabinet-family">
+   123→          {state.members.map((m) => (
+   124→            <div key={m.id} className="cabinet-family-chip">
+   125→              <Avatar member={m} size={36} />
+   126→              <div>
+   127→                <b>{m.name}</b>
+   128→                <span>{m.age} лет · {m.weight} кг</span>
+   129→              </div>
+   130→            </div>
+   131→          ))}
+   132→        </div>
+   133→        <div className="info-card">
+   134→          <div className="info-row"><span>Режим плана</span><b>{state.planMode === 'personal' ? 'каждому своё' : 'одно на всех'}</b></div>
+   135→          <div className="info-row"><span>Город</span><b>{regionNameById(state.regionId)}</b></div>
+   136→          <div className="info-row"><span>Любимых недель</span><b>{favorites.length}</b></div>
+   137→          <div className="info-row"><span>Архив недель</span><b>{state.weekHistory.length}</b></div>
+   138→          <div className="info-row"><span>Человек в семье</span><b>{state.members.length}</b></div>
+   139→          <button className="info-row info-row-link" onClick={() => go?.('market')}>
+   140→            <span>🧊 В холодильнике</span>
+   141→            <b>{state.fridge.length} поз. <i className="link-arrow">в Маркете →</i></b>
+   142→          </button>
+   143→        </div>
+   144→      </section>
+   145→
+   146→      {/* 6. ЗАКАЗЫ: с этапами доставки */}
+   147→      <section className="section">
+   148→        <div className="section-head"><h2>Заказы</h2></div>
+   149→        <p className="section-purpose">
+   150→          <span className="section-purpose-icon">🧾 Для чего это</span>
+   151→          История заказов с этапами доставки: от «принят» до «доставлен». Статусы — демо, можно продвинуть вручную.
+   152→        </p>
+   153→        {state.orders.length === 0 && <p className="hint">Заказов пока нет — соберите корзину из меню.</p>}
+   154→        <div className="order-list">
+   155→          {state.orders.map((o) => {
+   156→            const s = STORES.find((x) => x.id === o.storeId)!;
+   157→            const steps = o.deliverySteps ?? [];
+   158→            return (
+   159→              <div key={o.id} className="order-card">
+   160→                <div className="order-top">
+   161→                  <b>{s.emoji} {o.id}{o.demo && <i className="demo-mark">демо</i>}</b>
+   162→                  <span className={'order-status' + (o.status === 'Доставлен' ? ' ok' : '')}>{o.status}</span>
+   163→                </div>
+   164→                <span className="order-meta">
+   165→                  {new Date(o.date).toLocaleDateString('ru-RU')} · {s.name} · {o.items.length} позиций · {o.slot}
+   166→                </span>
+   167→                {steps.length > 0 && (
+   168→                  <div className="delivery-steps">
+   169→                    {steps.map((st) => (
+   170→                      <div key={st.id} className={'delivery-step' + (st.done ? ' done' : '')}>
+   171→                        <span className="delivery-step-icon">{st.done ? '✓' : st.emoji}</span>
+   172→                        <div className="delivery-step-info">
+   173→                          <b>{st.label}</b>
+   174→                          <span>{st.at ? new Date(st.at).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'ожидается'}</span>
+   175→                        </div>
+   176→                        {!st.done && o.status !== 'Доставлен' && (
+   177→                          <button
+   178→                            className="delivery-step-action"
+   179→                            onClick={() => dispatch({ type: 'order-step', orderId: o.id, stepId: st.id })}
+   180→                          >Отметить</button>
+   181→                        )}
+   182→                      </div>
+   183→                    ))}
+   184→                  </div>
+   185→                )}
+   186→                <div className="order-bottom">
+   187→                  <b>{fmtRub(o.paid)}</b>
+   188→                  <span className="green">кэшбэк +{fmtRub(o.cashback)} · +{o.pointsEarned} ⭐</span>
+   189→                </div>
+   190→              </div>
+   191→            );
+   192→          })}
+   193→        </div>
+   194→        <button className="btn btn-ghost btn-block" style={{ marginTop: 10 }} onClick={() => go?.('market')}>
+   195→          🧺 В корзину
+   196→        </button>
+   197→      </section>
+   198→
+   199→      {/* 7. ЛЮБИМЫЕ НЕДЕЛИ */}
+   200→      {favorites.length > 0 && (
+   201→        <section className="section">
+   202→          <div className="section-head">
+   203→            <h2>Любимые недели</h2>
+   204→            <button className="link" onClick={() => go?.('week')}>К неделе →</button>
+   205→          </div>
+   206→          <p className="section-purpose">
+   207→            <span className="section-purpose-icon">♡ Для чего это</span>
+   208→            Сохранённые недели с заменами и режимом. Один тап — и меню той недели снова актуально.
+   209→          </p>
+   210→          {favorites.map((w) => (
+   211→            <div key={w.id} className="favweek-row">
+   212→              <div className="favweek-info">
+   213→                <b>♡ {w.name}</b>
+   214→                <span>{new Date(w.savedAt).toLocaleDateString('ru-RU')}</span>
+   215→              </div>
+   216→              <button
+   217→                className="btn btn-green btn-sm"
+   218→                onClick={() => {
+   219→                  dispatch({ type: 'favweek-apply', id: w.id });
+   220→                  toast(`Повторяем «${w.name}» ✓ Смотрите вкладку «Неделя»`);
+   221→                }}
+   222→              >Повторить</button>
+   223→            </div>
+   224→          ))}
+   225→        </section>
+   226→      )}
+   227→
+   228→      {/* 8. ИСТОРИЯ БАЛАНСА */}
+   229→      <section className="section">
+   230→        <div className="section-head"><h2>История баланса</h2></div>
+   231→        <p className="section-purpose">
+   232→          <span className="section-purpose-icon">📊 Для чего это</span>
+   233→          Все движения по балансу: пополнения, кэшбэк, оплаты. Свежие — сверху.
+   234→        </p>
+   235→        <ul className="tx-list">
+   236→          {state.txs.map((t) => (
+   237→            <li key={t.id}>
+   238→              <div>
+   239→                <b>{t.label}</b>
+   240→                <span>{new Date(t.date).toLocaleDateString('ru-RU')}</span>
+   241→              </div>
+   242→              <b className={t.amount >= 0 ? 'green' : ''}>{t.amount >= 0 ? '+' : ''}{fmtRub(t.amount)}</b>
+   243→            </li>
+   244→          ))}
+   245→        </ul>
+   246→      </section>
+   247→
+   248→      {/* 9. ПРИГЛАШЕНИЯ */}
+   249→      {state.invites.length > 0 && (
+   250→        <section className="section">
+   251→          <div className="section-head"><h2>Приглашения</h2></div>
+   252→          <p className="section-purpose">
+   253→            <span className="section-purpose-icon">🎁 Для чего это</span>
+   254→            +300 баллов вам и другу, когда друг присоединится по коду.
+   255→          </p>
+   256→          <div className="invite-list">
+   257→            {state.invites.map((i) => (
+   258→              <div key={i.id} className="invite-row">
+   259→                <div>
+   260→                  <b>{i.code}</b>
+   261→                  <span>{new Date(i.date).toLocaleDateString('ru-RU')} · {i.status === 'joined' ? 'друг в СЫТО' : 'ждём друга'}</span>
+   262→                </div>
+   263→                {i.status === 'joined' ? (
+   264→                  <span className="order-status ok">+300 ⭐</span>
+   265→                ) : (
+   266→                  <button
+   267→                    className="btn btn-ghost btn-sm"
+   268→                    onClick={() => { dispatch({ type: 'invite-join', id: i.id }); toast('+300 баллов · друг присоединился 🎉'); }}
+   269→                  >
+   270→                    Друг присоединился (демо)
+   271→                  </button>
+   272→                )}
+   273→              </div>
+   274→            ))}
+   275→          </div>
+   276→        </section>
+   277→      )}
+   278→
+   279→      {/* 10. КАК ПОЛЬЗОВАТЬСЯ: инструкция под рукой (основная версия — в приветствии) */}
+   280→      <section className="section">
+   281→        <div className="section-head"><h2>Как пользоваться</h2></div>
+   282→        <p className="section-purpose">
+   283→          <span className="section-purpose-icon">📖 Для чего это</span>
+   284→          Инструкция из приветствия — всегда под рукой: 4 шага и подсказки по функциям.
+   285→        </p>
+   286→        <button className="entry-card" onClick={() => setHowtoOpen(true)}>
+   287→          <div>
+   288→            <b>📖 Открыть инструкцию</b>
+   289→            <p>4 простых шага: семья → неделя → корзина → готовка.</p>
+   290→          </div>
+   291→          <span>→</span>
+   292→        </button>
+   293→      </section>
+   294→
+   295→      {/* 11. ПАРТНЁРАМ */}
+   296→      <section className="section">
+   297→        <div className="section-head"><h2>Партнёрам</h2></div>
+   298→        <p className="section-purpose">
+   299→          <span className="section-purpose-icon">🤝 Для чего это</span>
+   300→          Отдельный кабинет для магазинов и блогеров: заказы, выплаты, аналитика.
+   301→        </p>
+   302→        {approved && (
+   303→          <button className="btn btn-ghost btn-block" style={{ marginBottom: 10 }} onClick={() => dispatch({ type: 'role-set', role: approved.role })}>
+   304→            {approved.role === 'store' ? '🧺' : '✍️'} Открыть кабинет партнёра · {approved.name}
+   305→          </button>
+   306→        )}
+   307→        <button className="entry-card" onClick={() => setPartnerOpen(true)}>
+   308→          <div>
+   309→            <b>Вы магазин или блогер?</b>
+   310→            <p>Отдельный кабинет, заказы и выплаты — подключение за 1–2 дня.</p>
+   311→          </div>
+   312→          <span>→</span>
+   313→        </button>
+   314→      </section>
+   315→
+   316→      <Sheet open={topupOpen} onClose={() => setTopupOpen(false)} title="Пополнить баланс">
+   317→        <div className="chips">
+   318→          {[500, 1000, 3000, 5000].map((a) => (
+   319→            <Chip key={a} active={topupAmount === a} onClick={() => setTopupAmount(a)}>{fmtRub(a)}</Chip>
+   320→          ))}
+   321→        </div>
+   322→        <Field label="Своя сумма, ₽">
+   323→          <input type="number" inputMode="numeric" value={topupAmount} onChange={(e) => setTopupAmount(Math.max(0, +e.target.value))} />
+   324→        </Field>
+   325→        <button
+   326→          className="btn btn-green btn-block"
+   327→          disabled={topupAmount < 100}
+   328→          onClick={() => { dispatch({ type: 'topup', amount: topupAmount }); setTopupOpen(false); toast(`Баланс пополнен на ${fmtRub(topupAmount)} ✓`); }}
+   329→        >
+   330→          Пополнить через СБП · {fmtRub(topupAmount)}
+   331→        </button>
+   332→        <p className="hint">Демо-пополнение. В продакшн — платёжный шлюз ЮKassa / СБП с фискализацией.</p>
+   333→      </Sheet>
+   334→
+   335→      <Sheet open={howtoOpen} onClose={() => setHowtoOpen(false)} title="Как пользоваться СЫТО" tall>
+   336→        <HowToFull />
+   337→      </Sheet>
+   338→
+   339→      <PartnerSheet open={partnerOpen} onClose={() => setPartnerOpen(false)} />
+   340→    </div>
+   341→  );
+   342→}
+   343→
+   344→/* ---------------- партнёрское подключение ---------------- */
+   345→
+   346→function PartnerSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+   347→  const { state } = useStore();
+   348→  const [role, setRole] = useState<'store' | 'blogger'>('store');
+   349→  return (
+   350→    <Sheet open={open} onClose={onClose} title="Кабинет партнёра" tall>
+   351→      <p className="hint">Клиентам СЫТО бесплатен. Партнёры платят за доступ к аудитории и продажи — и получают отдельный кабинет с аналитикой и выплатами.</p>
+   352→      <Segmented
+   353→        options={[{ value: 'store', label: 'Я магазин' }, { value: 'blogger', label: 'Я блогер' }]}
+   354→        value={role}
+   355→        onChange={setRole}
+   356→      />
+   357→      {state.partners.filter((p) => p.role === role).map((p) => (
+   358→        <PartnerStatus key={p.id} app={p} />
+   359→      ))}
+   360→      <PartnerForm key={role} role={role} />
+   361→    </Sheet>
+   362→  );
+   363→}
+   364→
+   365→function PartnerStatus({ app }: { app: PartnerApp }) {
+   366→  const { dispatch } = useStore();
+   367→  const toast = useToast();
+   368→  return (
+   369→    <div className="partner-status">
+   370→      <div>
+   371→        <b>{app.name} · {app.form}</b>
+   372→        <span>Тариф «{app.plan}» · заявка от {new Date(app.date).toLocaleDateString('ru-RU')}</span>
+   373→      </div>
+   374→      {app.status === 'review' ? (
+   375→        <button className="btn btn-ghost btn-sm" onClick={() => { dispatch({ type: 'partner-approve', id: app.id }); toast('Партнёр подключён ✓ Кабинет активирован'); }}>
+   376→          Проверить статус
+   377→        </button>
+   378→      ) : (
+   379→        <span className="order-status ok">Подключён</span>
+   380→      )}
+   381→    </div>
+   382→  );
+   383→}
+   384→
+   385→/* ---------------- кабинет магазина ---------------- */
+   386→
+   387→function StoreCabinet({ app }: { app: PartnerApp }) {
+   388→  const { dispatch } = useStore();
+   389→  const toast = useToast();
+   390→  const [open, setOpen] = useState<string | null>(null);
+   391→  const plan = STORE_PLANS.find((p) => p.name === app.plan) ?? STORE_PLANS[0];
+   392→
+   393→  return (
+   394→    <div className="screen">
+   395→      <div className="role-head">
+   396→        <span className="role-emoji">🧺</span>
+   397→        <div>
+   398→          <h1>{app.name}</h1>
+   399→          <div className="role-badges">
+   400→            <i className="tag">{app.form}</i>
+   401→            <i className="tag">тариф «{app.plan}»</i>
+   402→            <i className="tag tag-warn">{app.nds}</i>
+   403→          </div>
+   404→        </div>
+   405→      </div>
+   406→
+   407→      <section className="section">
+   408→        <div className="section-head"><h2>Продажи через СЫТО</h2><span className="hint">демо-данные</span></div>
+   409→        <p className="section-purpose">
+   410→          <span className="section-purpose-icon">📊 Для чего это</span>
+   411→          Заказы и выручка, пришедшие через СЫТО. Комиссия — по тарифу. График — число заказов по неделям месяца.
+   412→        </p>
+   413→        <div className="stats-grid">
+   414→          <div><b>128</b><span>заказов за месяц</span></div>
+   415→          <div><b>{fmtRub(412300)}</b><span>выручка</span></div>
+   416→          <div><b className="green">{fmtRub(32984)}</b><span>комиссия {plan.commission}%</span></div>
+   417→        </div>
+   418→        <div className="mini-bars" aria-hidden aria-label="Заказы по неделям месяца: 42, 55, 38, 61">
+   419→          {['Нд 1', 'Нд 2', 'Нд 3', 'Нд 4'].map((label, i) => {
+   420→            const v = [42, 55, 38, 61][i];
+   421→            return (
+   422→              <div key={i} className="mini-bar" style={{ height: `${v}%` }} title={`Неделя ${i + 1}: ${v} заказов`} aria-label={`${label}: ${v} заказов`}>
+   423→                <span>{v}</span>
+   424→              </div>
+   425→            );
+   426→          })}
+   427→        </div>
+   428→        <p className="hint" style={{ marginTop: 6 }}>Столбцы — заказы по 4 неделям текущего месяца. Цифра над столбцом — количество заказов.</p>
+   429→      </section>
+   430→
+   431→      <section className="section">
+   432→        <div className="section-head"><h2>Выплаты</h2></div>
+   433→        <p className="section-purpose">
+   434→          <span className="section-purpose-icon">💸 Для чего это</span>
+   435→          Когда и сколько придёт на расчётный счёт. Отчёт агента формируется автоматически и доступен в этом кабинете.
+   436→        </p>
+   437→        <div className="info-card">
+   438→          <div className="info-row"><span>Следующая выплата</span><b>в понедельник</b></div>
+   439→          <div className="info-row"><span>К выплате</span><b className="green">{fmtRub(78400)}</b></div>
+   440→          <div className="info-row"><span>Схема</span><b>раз в неделю · р/с</b></div>
+   441→        </div>
+   442→      </section>
+   443→
+   444→      <section className="section">
+   445→        <div className="section-head"><h2>Подписка</h2></div>
+   446→        <p className="section-purpose">
+   447→          <span className="section-purpose-icon">📦 Для чего это</span>
+   448→          Тариф, цена, дата следующего списания. Список возможностей тарифа — ниже.
+   449→        </p>
+   450→        <div className="info-card">
+   451→          <div className="info-row"><span>Тариф «{plan.name}»</span><b>{fmtRub(plan.price)}/мес</b></div>
+   452→          <div className="info-row"><span>Следующее списание</span><b>30.12.2026</b></div>
+   453→          <div className="info-row"><span>Статус</span><span className="order-status ok">Активна</span></div>
+   454→          <ul className="plan-features">{plan.features.map((f) => <li key={f}>{f}</li>)}</ul>
+   455→        </div>
+   456→      </section>
+   457→
+   458→      <section className="section">
+   459→        <div className="section-head"><h2>Документы</h2></div>
+   460→        <p className="section-purpose">
+   461→          <span className="section-purpose-icon">🧾 Для чего это</span>
+   462→          Юридические данные вашей организации и статус агентского договора с платформой.
+   463→        </p>
+   464→        <div className="info-card">
+   465→          <div className="info-row"><span>ИНН</span><b>{app.inn}</b></div>
+   466→          <div className="info-row"><span>{app.form === 'ИП' ? 'ОГРНИП' : 'ОГРН'}</span><b>{app.ogrn}</b></div>
+   467→          <div className="info-row"><span>Налогообложение</span><b>{app.tax} · {app.nds}</b></div>
+   468→          <div className="info-row"><span>Агентский договор</span><span className="order-status ok">Подписан · ЭДО</span></div>
+   469→        </div>
+   470→      </section>
+   471→
+   472→      <section className="section">
+   473→        <div className="section-head"><h2>Партнёру</h2></div>
+   474→        {[
+   475→          { id: 'pay', t: '💸 Комиссии и выплаты', body: `Комиссия по вашему тарифу — ${plan.commission}% с оплаченного заказа. Выручка за вычетом комиссии поступает на ваш расчётный счёт раз в неделю; отчёт агента формируется автоматически в этом кабинете.` },
+   476→          { id: 'nds', t: '🧾 НДС и чеки', body: 'Чек клиенту пробиваете вы через свой ОФД: продовольственные товары — НДС 10%, непродовольственные — 20%; на УСН — без НДС. Платформа фискализирует только своё агентское вознаграждение.' },
+   477→          { id: 'price', t: '🏷 Цены и ассортимент', body: 'Прайс загружается Excel / 1С / API и обновляется ежедневно — именно он участвует в сравнении цен на экране клиента. Скоропорт выделяется отдельной категорией: у фермеров он дешевле сетей.' },
+   478→        ].map((a) => (
+   479→          <div key={a.id} className="accordion">
+   480→            <button onClick={() => setOpen(open === a.id ? null : a.id)}>
+   481→              <b>{a.t}</b>
+   482→              <span>{open === a.id ? '−' : '+'}</span>
+   483→            </button>
+   484→            {open === a.id && <p>{a.body}</p>}
+   485→          </div>
+   486→        ))}
+   487→      </section>
+   488→
+   489→      <section className="section">
+   490→        <button className="btn btn-ghost btn-block" onClick={() => { dispatch({ type: 'role-set', role: 'client' }); toast('Режим клиента'); }}>
+   491→          👛 Режим клиента
+   492→        </button>
+   493→      </section>
+   494→    </div>
+   495→  );
+   496→}
+   497→
+   498→/* ---------------- кабинет блогера ---------------- */
+   499→
+   500→function BloggerCabinet({ app }: { app: PartnerApp }) {
+   501→  const { dispatch } = useStore();
+   502→  const toast = useToast();
+   503→  const [open, setOpen] = useState<string | null>(null);
+   504→  const link = `syto.ru/@${app.name.replace(/\s+/g, '').toLowerCase()}`;
+   505→
+   506→  return (
+   507→    <div className="screen">
+   508→      <div className="role-head">
+   509→        <span className="role-emoji">✍️</span>
+   510→        <div>
+   511→          <h1>{app.name}</h1>
+   512→          <div className="role-badges">
+   513→            <i className="tag">{app.form}</i>
+   514→            <i className="tag">тариф «Автор»</i>
+   515→            <i className="tag">проверенный автор</i>
+   516→          </div>
+   517→        </div>
+   518→      </div>
+   519→
+   520→      <section className="section">
+   521→        <div className="section-head"><h2>Ваш доход</h2><span className="hint">демо-данные</span></div>
+   522→        <p className="section-purpose">
+   523→          <span className="section-purpose-icon">📊 Для чего это</span>
+   524→          Кликнут по ссылке, заказали через неё, заработано. График — клики по месяцам.
+   525→        </p>
+   526→        <div className="stats-grid">
+   527→          <div><b>4 210</b><span>кликов по ссылкам</span></div>
+   528→          <div><b>86</b><span>заказов</span></div>
+   529→          <div><b className="green">{fmtRub(9540)}</b><span>заработок · до 12%</span></div>
+   530→        </div>
+   531→        <div className="mini-bars" aria-hidden aria-label="Клики по месяцам: 280, 384, 480, 416, 576">
+   532→          {[280, 384, 480, 416, 576].map((v, i) => (
+   533→            <div key={i} className="mini-bar" style={{ height: `${(v / 600) * 100}%` }} title={`Месяц ${i + 1}: ${v} кликов`} aria-label={`Месяц ${i + 1}: ${v} кликов`}>
+   534→              <span>{v}</span>
+   535→            </div>
+   536→          ))}
+   537→        </div>
+   538→        <p className="hint" style={{ marginTop: 6 }}>Столбцы — клики по 5 месяцам. Цифра над столбцом — количество кликов. Растёт — значит, рецепты работают.</p>
+   539→      </section>
+   540→
+   541→      <section className="section">
+   542→        <div className="section-head"><h2>Ваша ссылка</h2></div>
+   543→        <p className="section-purpose">
+   544→          <span className="section-purpose-icon">🔗 Для чего это</span>
+   545→          Ставьте её под рецептами и в профилях соцсетей. Каждый заказ по ссылке приносит вам до 12%.
+   546→        </p>
+   547→        <button
+   548→          className="link-card"
+   549→          onClick={async () => {
+   550→            try { await navigator.clipboard.writeText('https://' + link); } catch { /* нет доступа к буферу */ }
+   551→            toast('Ссылка скопирована ✓');
+   552→          }}
+   553→        >
+   554→          <b>{link}</b>
+   555→          <span>копировать</span>
+   556→        </button>
+   557→        <p className="hint">Ставьте её под рецептами: каждый заказ по ссылке приносит вам до 12%.</p>
+   558→      </section>
+   559→
+   560→      <section className="section">
+   561→        <div className="section-head"><h2>Подписка и выплаты</h2></div>
+   562→        <p className="section-purpose">
+   563→          <span className="section-purpose-icon">💸 Для чего это</span>
+   564→          Тариф, дата следующей выплаты заработка на карту.
+   565→        </p>
+   566→        <div className="info-card">
+   567→          <div className="info-row"><span>Тариф «Автор»</span><b>{fmtRub(BLOGGER_PLAN.price)}/мес</b></div>
+   568→          <div className="info-row"><span>Выплата заработка</span><b>5 числа · на карту</b></div>
+   569→          <div className="info-row"><span>Статус</span><span className="order-status ok">Активна</span></div>
+   570→        </div>
+   571→      </section>
+   572→
+   573→      <section className="section">
+   574→        <div className="section-head"><h2>Автору</h2></div>
+   575→        {[
+   576→          { id: 'more', t: '🚀 Как зарабатывать больше', body: 'Публикуйте рецепты со ссылкой на готовую корзину: аудитория приходит за «что приготовить», а вы получаете процент с каждого заказа. Семейные меню и недельные подборки конвертируются лучше одиночных рецептов.' },
+   577→          { id: 'rules', t: '📋 Правила и документы', body: 'Самозанятые платят НПД со своего дохода, ИП — по своей системе налогообложения. Выплаты — раз в месяц, отчёт по кликам и заказам доступен в этом кабинете.' },
+   578→        ].map((a) => (
+   579→          <div key={a.id} className="accordion">
+   580→            <button onClick={() => setOpen(open === a.id ? null : a.id)}>
+   581→              <b>{a.t}</b>
+   582→              <span>{open === a.id ? '−' : '+'}</span>
+   583→            </button>
+   584→            {open === a.id && <p>{a.body}</p>}
+   585→          </div>
+   586→        ))}
+   587→      </section>
+   588→
+   589→      <section className="section">
+   590→        <button className="btn btn-ghost btn-block" onClick={() => { dispatch({ type: 'role-set', role: 'client' }); toast('Режим клиента'); }}>
+   591→          👛 Режим клиента
+   592→        </button>
+   593→      </section>
+   594→    </div>
+   595→  );
+   596→}
+   597→
+   598→/* ---------------- форма заявки ---------------- */
+   599→
+   600→function PartnerForm({ role }: { role: 'store' | 'blogger' }) {
+   601→  const { dispatch } = useStore();
+   602→  const toast = useToast();
+   603→  const [form, setForm] = useState<'ИП' | 'ООО' | 'Самозанятый'>(role === 'store' ? 'ИП' : 'Самозанятый');
+   604→  const [name, setName] = useState('');
+   605→  const [inn, setInn] = useState('');
+   606→  const [ogrn, setOgrn] = useState('');
+   607→  const [tax, setTax] = useState<'УСН' | 'ОСНО'>('УСН');
+   608→  const [ndsRate, setNdsRate] = useState<'10%' | '20%'>('10%');
+   609→  const [plan, setPlan] = useState(role === 'store' ? 'business' : 'author');
+   610→  const [contact, setContact] = useState('');
+   611→  const [platform, setPlatform] = useState('Telegram');
+   612→  const [audience, setAudience] = useState('');
+   613→
+   614→  const nds: PartnerApp['nds'] = form === 'Самозанятый' ? 'без НДС' : tax === 'УСН' ? 'без НДС' : ndsRate;
+   615→  const plans = role === 'store' ? STORE_PLANS : [BLOGGER_PLAN];
+   616→  const selectedPlan = plans.find((p) => p.id === plan) ?? plans[0];
+   617→
+   618→  const submit = () => {
+   619→    if (!name.trim()) return toast('Укажите название');
+   620→    if (form !== 'Самозанятый') {
+   621→      const innLen = form === 'ИП' ? 12 : 10;
+   622→      if (!new RegExp(`^\\d{${innLen}}$`).test(inn)) return toast(`ИНН ${form} — ${innLen} цифр`);
+   623→      const ogrnLen = form === 'ИП' ? 15 : 13;
+   624→      if (!new RegExp(`^\\d{${ogrnLen}}$`).test(ogrn)) return toast(`${form === 'ИП' ? 'ОГРНИП' : 'ОГРН'} — ${ogrnLen} цифр`);
+   625→    }
+   626→    if (!contact.trim()) return toast('Укажите телефон или email');
+   627→    const app: PartnerApp = {
+   628→      id: 'p' + Date.now(),
+   629→      role,
+   630→      form,
+   631→      name: name.trim(),
+   632→      inn,
+   633→      ogrn,
+   634→      tax: form === 'Самозанятый' ? 'УСН' : tax,
+   635→      nds,
+   636→      plan: selectedPlan.name,
+   637→      contact: contact.trim(),
+   638→      status: 'review',
+   639→      date: new Date().toISOString(),
+   640→    };
+   641→    dispatch({ type: 'partner-submit', app });
+   642→    toast('Заявка отправлена на модерацию ✓');
+   643→    setName(''); setInn(''); setOgrn(''); setContact('');
+   644→  };
+   645→
+   646→  return (
+   647→    <div className="form partner-form">
+   648→      <Field label="Форма регистрации">
+   649→        <Segmented
+   650→          options={role === 'store'
+   651→            ? [{ value: 'ИП', label: 'ИП' }, { value: 'ООО', label: 'ООО' }]
+   652→            : [{ value: 'Самозанятый', label: 'Самозанятый' }, { value: 'ИП', label: 'ИП' }, { value: 'ООО', label: 'ООО' }]}
+   653→          value={form}
+   654→          onChange={setForm}
+   655→        />
+   656→      </Field>
+   657→      <Field label={role === 'store' ? 'Название магазина' : 'Имя / никнейм'}>
+   658→        <input value={name} onChange={(e) => setName(e.target.value)} placeholder={role === 'store' ? 'Например, «Ферма у дома»' : '@foodblog'} />
+   659→      </Field>
+   660→      {form !== 'Самозанятый' && (
+   661→        <>
+   662→          <div className="grid-2">
+   663→            <Field label={`ИНН (${form === 'ИП' ? 12 : 10} цифр)`}>
+   664→              <input inputMode="numeric" value={inn} onChange={(e) => setInn(e.target.value.replace(/\D/g, ''))} placeholder={form === 'ИП' ? '12 цифр' : '10 цифр'} />
+   665→            </Field>
+   666→            <Field label={form === 'ИП' ? 'ОГРНИП (15 цифр)' : 'ОГРН (13 цифр)'}>
+   667→              <input inputMode="numeric" value={ogrn} onChange={(e) => setOgrn(e.target.value.replace(/\D/g, ''))} />
+   668→            </Field>
+   669→          </div>
+   670→          <Field label="Налогообложение" hint={tax === 'УСН' ? 'УСН — без НДС' : 'ОСНО — НДС 10% на продовольствие, 20% на остальное'}>
+   671→            <Segmented
+   672→              options={[{ value: 'УСН', label: 'УСН' }, { value: 'ОСНО', label: 'ОСНО' }]}
+   673→              value={tax}
+   674→              onChange={setTax}
+   675→            />
+   676→          </Field>
+   677→          {tax === 'ОСНО' && (
+   678→            <Field label="Ставка НДС для каталога">
+   679→              <Segmented
+   680→                options={[{ value: '10%', label: '10% · продукты' }, { value: '20%', label: '20% · прочее' }]}
+   681→                value={ndsRate}
+   682→                onChange={setNdsRate}
+   683→              />
+   684→            </Field>
+   685→          )}
+   686→        </>
+   687→      )}
+   688→      {role === 'blogger' && (
+   689→        <div className="grid-2">
+   690→          <Field label="Площадка">
+   691→            <select value={platform} onChange={(e) => setPlatform(e.target.value)}>
+   692→              {['Telegram', 'VK', 'YouTube', 'Instagram*', 'Дзен'].map((p) => <option key={p}>{p}</option>)}
+   693→            </select>
+   694→          </Field>
+   695→          <Field label="Аудитория">
+   696→            <input inputMode="numeric" value={audience} onChange={(e) => setAudience(e.target.value)} placeholder="например, 25000" />
+   697→          </Field>
+   698→        </div>
+   699→      )}
+   700→      <Field label="Тариф">
+   701→        <div className="plan-list">
+   702→          {plans.map((p) => (
+   703→            <button key={p.id} className={'plan-card' + (plan === p.id ? ' plan-on' : '')} onClick={() => setPlan(p.id)}>
+   704→              <div className="plan-top">
+   705→                <b>{p.name}</b>
+   706→                <span>{fmtRub(p.price)}<i>/мес</i></span>
+   707→              </div>
+   708→              {'commission' in p && <span className="plan-commission">комиссия с заказа {(p as any).commission}%</span>}
+   709→              <ul>{p.features.map((f) => <li key={f}>{f}</li>)}</ul>
+   710→            </button>
+   711→          ))}
+   712→        </div>
+   713→      </Field>
+   714→      <Field label="Телефон или email">
+   715→        <input value={contact} onChange={(e) => setContact(e.target.value)} placeholder="+7 900 000-00-00" />
+   716→      </Field>
+   717→      <button className="btn btn-dark btn-block" onClick={submit}>
+   718→        Отправить заявку · {selectedPlan.name} {fmtRub(selectedPlan.price)}/мес
+   719→      </button>
+   720→      <p className="hint">
+   721→        Проверка по ЕГРИП/ЕГРЮЛ и агентский договор через ЭДО — 1–2 дня.
+   722→        {role === 'store' ? ' Прайс загружается Excel/1С/API после подключения.' : ' Выплаты — раз в месяц на карту или счёт.'}
+   723→      </p>
+   724→    </div>
+   725→  );
+   726→}
+   727→

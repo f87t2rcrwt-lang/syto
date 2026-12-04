@@ -1,0 +1,725 @@
+     1→import { useState, useRef } from 'react';
+     2→import { Sheet, Chip, Segmented, Field, useToast } from '../components/ui';
+     3→import { useStore } from '../state/store';
+     4→import type { Member, Goal, FamilyRole, RestrictionKind, SpecialState } from '../lib/types';
+     5→import {
+     6→  memberMacros, kcalMethod, childCategory, isChild,
+     7→  buildWeek, SLOT_LABEL, dayIntakeForMember, eatenKey, mealForMember, mealKcalForMember,
+     8→  ageFromBirthDate, hardConflictForProduct,
+     9→} from '../lib/nutrition';
+    10→import { activityAnchor, kcalReliability, populationMacroGuides } from '../lib/science';
+    11→import { PRODUCTS, SOFT_TAGS, ALLERGEN_CATALOG, DEMO_ALLERGEN_SOURCE, ALLERGEN_SOURCE_LABELS } from '../data/products';
+    12→import { KCAL } from '../lib/dishArt';
+    13→import { MacroBar } from '../components/ui';
+    14→import Avatar, { roleLabel } from '../components/Avatar';
+    15→
+    16→const EMOJIS = ['👩', '👨', '👧', '👦', '👵', '👴', '🧑', '👶'];
+    17→// PAL-якоря EFSA 2013 (см. lib/science.ts, реестр 'efsa-2013-pal'). Старые значения 1.2/1.375/1.55/1.725
+    18→// из сохранённых данных при расчёте автоматически приводятся к ближайшему якорю.
+    19→const ACTIVITIES = [
+    20→  { v: 1.4, label: 'PAL 1.4 · малоподвижный' },
+    21→  { v: 1.6, label: 'PAL 1.6 · умеренная активность' },
+    22→  { v: 1.8, label: 'PAL 1.8 · высокая активность' },
+    23→];
+    24→const SPECIAL_STATES: { v: SpecialState; label: string }[] = [
+    25→  { v: 'none', label: 'Нет' },
+    26→  { v: 'pregnancy', label: 'Беременность' },
+    27→  { v: 'lactation', label: 'Кормление' },
+    28→  { v: 'chronic-disease', label: 'Заболевание' },
+    29→];
+    30→
+    31→const ROLES: FamilyRole[] = [
+    32→  'father', 'mother', 'son', 'daughter',
+    33→  'brother', 'sister', 'grandfather', 'grandmother', 'other',
+    34→];
+    35→
+    36→const HARD_KINDS: { v: RestrictionKind; label: string }[] = [
+    37→  { v: 'allergy', label: 'Аллергия' },
+    38→  { v: 'intolerance', label: 'Неперенос.' },
+    39→  { v: 'religious', label: 'Религ./этика' },
+    40→  { v: 'never', label: 'Не ест' },
+    41→];
+    42→
+    43→function blank(): Member {
+    44→  return {
+    45→    id: 'm' + Date.now(), name: '', emoji: '🧑', avatarMode: 'illustration', role: 'other',
+    46→    sex: 'f', age: 30, weight: 65, height: 170, activity: 1.375, goal: 'keep', appetite: 1,
+    47→    restrictions: [], allergies: [], dislikes: [],
+    48→  };
+    49→}
+    50→
+    51→function emptyRestrictionLists(m: Member): Member {
+    52→  return { ...m, restrictions: m.restrictions ?? [], allergies: m.allergies ?? [], dislikes: m.dislikes ?? [], avatarMode: m.avatarMode ?? (m.photo ? 'photo' : 'illustration') };
+    53→}
+    54→
+    55→export function FamilySheet({
+    56→  open, onClose, initialMemberId,
+    57→}: { open: boolean; onClose: () => void; initialMemberId?: string | null }) {
+    58→  const { state, dispatch } = useStore();
+    59→  const toast = useToast();
+    60→  const [editing, setEditing] = useState<Member | null>(null);
+    61→  const [viewingId, setViewingId] = useState<string | null>(null);
+    62→  const fileRef = useRef<HTMLInputElement>(null);
+    63→  const [openedOnce, setOpenedOnce] = useState(false);
+    64→
+    65→  // Открытие конкретного профиля по внешней команде (навигация «клик по участнику»)
+    66→  if (open && !openedOnce) {
+    67→    setOpenedOnce(true);
+    68→    if (initialMemberId && state.members.some((m) => m.id === initialMemberId)) {
+    69→      setViewingId(initialMemberId);
+    70→    }
+    71→  }
+    72→  if (!open && openedOnce) {
+    73→    setOpenedOnce(false);
+    74→    setViewingId(null);
+    75→    setEditing(null);
+    76→  }
+    77→
+    78→  const viewing = state.members.find((m) => m.id === viewingId) ?? null;
+    79→
+    80→  const save = () => {
+    81→    if (!editing) return;
+    82→    if (!editing.name.trim()) { toast('Введите имя'); return; }
+    83→    let age = Math.round(Number(editing.age));
+    84→    // Если задана дата рождения — age пересчитывается из неё автоматически (точнее)
+    85→    if (editing.birthDate) {
+    86→      const fromBirth = ageFromBirthDate(editing.birthDate);
+    87→      if (!Number.isFinite(fromBirth) || fromBirth < 1 || fromBirth > 100) {
+    88→        toast('Проверьте дату рождения — возраст должен быть 1–100 лет');
+    89→        return;
+    90→      }
+    91→      age = fromBirth;
+    92→    } else {
+    93→      if (!Number.isFinite(age) || age < 1 || age > 100) { toast('Возраст от 1 до 100'); return; }
+    94→    }
+    95→    const weight = Number(editing.weight);
+    96→    if (!Number.isFinite(weight) || weight < 3 || weight > 300) { toast('Вес от 3 до 300 кг'); return; }
+    97→    const height = Number(editing.height);
+    98→    if (!Number.isFinite(height) || height < 50 || height > 250) { toast('Рост от 50 до 250 см'); return; }
+    99→    const safe: Member = age < 18 ? { ...editing, goal: 'keep', age } : { ...editing, age };
+   100→    dispatch({ type: 'member-save', member: { ...safe, name: safe.name.trim(), age, weight, height } });
+   101→    toast('Профиль сохранён ✓');
+   102→    setEditing(null);
+   103→    setViewingId(safe.id);
+   104→  };
+   105→
+   106→  const toggleHard = (tag: string) => {
+   107→    if (!editing) return;
+   108→    const list = editing.restrictions ?? [];
+   109→    const has = list.find((r) => r.tag === tag && r.kind !== 'hate' && r.kind !== 'lifestyle' && r.kind !== 'temporary');
+   110→    setEditing({
+   111→      ...editing,
+   112→      restrictions: has
+   113→        ? list.filter((r) => r !== has)
+   114→        : [...list, { tag, kind: 'allergy' }],
+   115→    });
+   116→  };
+   117→
+   118→  const toggleSoft = (tag: string) => {
+   119→    if (!editing) return;
+   120→    const list = editing.restrictions ?? [];
+   121→    const has = list.find((r) => r.tag === tag && (r.kind === 'hate' || r.kind === 'lifestyle' || r.kind === 'temporary'));
+   122→    setEditing({
+   123→      ...editing,
+   124→      restrictions: has ? list.filter((r) => r !== has) : [...list, { tag, kind: 'hate' }],
+   125→    });
+   126→  };
+   127→
+   128→  const setKind = (tag: string, kind: RestrictionKind) => {
+   129→    if (!editing) return;
+   130→    setEditing({
+   131→      ...editing,
+   132→      restrictions: (editing.restrictions ?? []).map((r) => (r.tag === tag ? { ...r, kind } : r)),
+   133→    });
+   134→  };
+   135→
+   136→  const onPhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
+   137→    if (!editing) return;
+   138→    const f = e.target.files?.[0];
+   139→    if (!f) return;
+   140→    if (f.size > 1.5 * 1024 * 1024) { toast('Фото до 1.5 МБ'); return; }
+   141→    const reader = new FileReader();
+   142→    reader.onload = () => {
+   143→      setEditing({ ...editing, photo: reader.result as string, avatarMode: 'photo' });
+   144→    };
+   145→    reader.readAsDataURL(f);
+   146→  };
+   147→
+   148→  /* ================== РЕДАКТИРОВАНИЕ ================== */
+   149→  if (editing) {
+   150→    const child = isChild(editing);
+   151→    const macros = memberMacros(editing);
+   152→    const hardList = (editing.restrictions ?? []).filter((r) => r.kind !== 'hate' && r.kind !== 'lifestyle' && r.kind !== 'temporary');
+   153→    const softList = (editing.restrictions ?? []).filter((r) => r.kind === 'hate' || r.kind === 'lifestyle' || r.kind === 'temporary');
+   154→    const hardTags = new Set(hardList.map((r) => r.tag));
+   155→    const softTags = new Set(softList.map((r) => r.tag));
+   156→
+   157→    return (
+   158→      <Sheet open={open} onClose={() => { setEditing(null); setViewingId(viewingId); }} title={editing.name || 'Новый член семьи'} tall>
+   159→        <div className="form">
+   160→          {/* Аватар: фото / эмодзи / иллюстрация */}
+   161→          <div className="avatar-row">
+   162→            <Avatar member={editing} size={72} />
+   163→            <div className="avatar-actions">
+   164→              <input ref={fileRef} type="file" accept="image/*" onChange={onPhoto} hidden />
+   165→              <button className="btn btn-ghost btn-sm" onClick={() => fileRef.current?.click()}>
+   166→                📷 Загрузить фото
+   167→              </button>
+   168→              <div className="seg-mini">
+   169→                <button
+   170→                  className={editing.avatarMode === 'illustration' ? 'seg-mini-on' : ''}
+   171→                  onClick={() => setEditing({ ...editing, avatarMode: 'illustration' })}
+   172→                >Рисунок</button>
+   173→                <button
+   174→                  className={editing.avatarMode === 'emoji' ? 'seg-mini-on' : ''}
+   175→                  onClick={() => setEditing({ ...editing, avatarMode: 'emoji' })}
+   176→                >Эмодзи</button>
+   177→                {editing.photo && (
+   178→                  <button
+   179→                    className={editing.avatarMode === 'photo' ? 'seg-mini-on' : ''}
+   180→                    onClick={() => setEditing({ ...editing, avatarMode: 'photo' })}
+   181→                  >Фото</button>
+   182→                )}
+   183→              </div>
+   184→            </div>
+   185→          </div>
+   186→
+   187→          <Field label="Эмодзи-аватар" hint="Используется в режиме «Эмодзи»; выбор сразу применяется к превью">
+   188→            <div className="emoji-row">
+   189→              {EMOJIS.map((e) => (
+   190→                <button
+   191→                  key={e}
+   192→                  className={'emoji-pick' + (editing.emoji === e && editing.avatarMode === 'emoji' ? ' on' : '')}
+   193→                  onClick={() => setEditing({ ...editing, emoji: e, avatarMode: 'emoji' })}
+   194→                >{e}</button>
+   195→              ))}
+   196→            </div>
+   197→          </Field>
+   198→
+   199→          <Field label="Кем приходится семье" hint="Помогает мгновенно понять, кто есть кто в карточках">
+   200→            <div className="chips">
+   201→              {ROLES.map((r) => (
+   202→                <Chip key={r} active={editing.role === r} onClick={() => setEditing({ ...editing, role: r })}>
+   203→                  {roleLabel(r)}
+   204→                </Chip>
+   205→              ))}
+   206→            </div>
+   207→          </Field>
+   208→
+   209→          <Field label="Имя">
+   210→            <input value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} placeholder="Например, Аня" />
+   211→          </Field>
+   212→          <div className="grid-2">
+   213→            <Field label="Пол">
+   214→              <Segmented
+   215→                options={[{ value: 'f', label: 'Ж' }, { value: 'm', label: 'М' }]}
+   216→                value={editing.sex}
+   217→                onChange={(sex) => setEditing({ ...editing, sex })}
+   218→              />
+   219→            </Field>
+   220→            <Field
+   221→              label="Возраст"
+   222→              hint={child ? `Категория: ${childCategory(editing.age)}${editing.birthDate ? ' · по дате рождения' : ''}` : (editing.birthDate ? 'Обновится из даты рождения' : undefined)}
+   223→            >
+   224→              <input
+   225→                type="number"
+   226→                inputMode="numeric"
+   227→                value={editing.age}
+   228→                disabled={!!editing.birthDate}
+   229→                onChange={(e) => setEditing({ ...editing, age: +e.target.value })}
+   230→              />
+   231→            </Field>
+   232→          </div>
+   233→          <Field label="Дата рождения" hint="Необязательно. Если указать — возраст пересчитается автоматически (точнее). Без даты просто введите возраст.">
+   234→            <input
+   235→              type="date"
+   236→              value={editing.birthDate ?? ''}
+   237→              max={new Date().toISOString().slice(0, 10)}
+   238→              min="1925-01-01"
+   239→              onChange={(e) => {
+   240→                const v = e.target.value || undefined;
+   241→                setEditing({ ...editing, birthDate: v, age: v ? (ageFromBirthDate(v) || editing.age) : editing.age });
+   242→              }}
+   243→            />
+   244→          </Field>
+   245→          <div className="grid-2">
+   246→            <Field label="Вес, кг">
+   247→              <input type="number" inputMode="decimal" value={editing.weight} onChange={(e) => setEditing({ ...editing, weight: +e.target.value })} />
+   248→            </Field>
+   249→            <Field label="Рост, см">
+   250→              <input type="number" inputMode="numeric" value={editing.height} onChange={(e) => setEditing({ ...editing, height: +e.target.value })} />
+   251→            </Field>
+   252→          </div>
+   253→          <Field label="Активность" hint="EFSA 2013: PAL — популяционные категории, индивидуальный разброс ±15%">
+   254→            <select
+   255→              value={activityAnchor(Number(editing.activity))}
+   256→              onChange={(e) => setEditing({ ...editing, activity: +e.target.value })}
+   257→            >
+   258→              {ACTIVITIES.map((a) => <option key={a.v} value={a.v}>{a.label}</option>)}
+   259→            </select>
+   260→          </Field>
+   261→          {!child && (
+   262→            <Field label="Особые состояния" hint="Влияет на статус достоверности расчёта">
+   263→              <div className="segmented">
+   264→                {SPECIAL_STATES.map((o) => (
+   265→                  <button
+   266→                    key={o.v}
+   267→                    className={(editing.specialState ?? 'none') === o.v ? 'seg-on' : ''}
+   268→                    onClick={() => setEditing({ ...editing, specialState: o.v })}
+   269→                  >
+   270→                    {o.label}
+   271→                  </button>
+   272→                ))}
+   273→              </div>
+   274→            </Field>
+   275→          )}
+   276→          {!child && (
+   277→            <Field label="Цель" hint="Индивидуальная цель взрослого">
+   278→              <Segmented<Goal>
+   279→                options={[{ value: 'lose', label: 'Снизить вес' }, { value: 'keep', label: 'Держать' }, { value: 'gain', label: 'Набрать' }]}
+   280→                value={editing.goal}
+   281→                onChange={(goal) => setEditing({ ...editing, goal })}
+   282→              />
+   283→            </Field>
+   284→          )}
+   285→          {child && (
+   286→            <div className="child-safety-note">
+   287→              <b>Ребёнок: безопасный режим</b>
+   288→              <p className="hint">Нормы считаются по возрастной методике ({kcalMethod(editing)}). Похудение и наборы веса детям не назначаются — при вопросах веса обратитесь к педиатру.</p>
+   289→              <p className="hint">Рост и вес хранятся без медицинской интерпретации: стандарты ВОЗ 0–5 (2006) и 5–19 (2007) в приложении не реализованы — оценку развития даёт педиатр. Категории ИМТ взрослых к детям не применяются.</p>
+   290→            </div>
+   291→          )}
+   292→
+   293→          {/* ===== Тонкая настройка порций: «аппетит ±20%» ===== */}
+   294→          <Field label="Аппетит" hint="Сдвиньте, если человек ест меньше или больше ориентира. Меню пересчитает порции под аппетит — ориентир ккал в профиле не меняется.">
+   295→            <div className="appetite-field">
+   296→              <div className="appetite-field-top">
+   297→                <b>{Math.round((Number(editing.appetite ?? 1)) * 100)}% от ориентира</b>
+   298→                <span className="appetite-value">
+   299→                  {Number(editing.appetite ?? 1) < 1
+   300→                    ? 'ест меньше'
+   301→                    : Number(editing.appetite ?? 1) > 1
+   302→                      ? 'ест больше'
+   303→                      : 'по норме'}
+   304→                </span>
+   305→              </div>
+   306→              <input
+   307→                type="range"
+   308→                min={0.8}
+   309→                max={1.2}
+   310→                step={0.05}
+   311→                value={Number(editing.appetite ?? 1)}
+   312→                onChange={(e) => setEditing({ ...editing, appetite: +e.target.value })}
+   313→                className="appetite-slider"
+   314→                aria-label="Аппетит от 80% до 120%"
+   315→              />
+   316→              <div className="appetite-presets">
+   317→                {[0.8, 0.9, 1, 1.1, 1.2].map((v) => (
+   318→                  <button
+   319→                    key={v}
+   320→                    className={Number(editing.appetite ?? 1) === v ? 'on' : ''}
+   321→                    onClick={() => setEditing({ ...editing, appetite: v })}
+   322→                    type="button"
+   323→                  >{Math.round(v * 100)}%</button>
+   324→                ))}
+   325→              </div>
+   326→            </div>
+   327→          </Field>
+   328→
+   329→          {/* ===== Статус достоверности + расчётный ориентир (ТЗ п.1/8) ===== */}
+   330→          {(() => {
+   331→            const rel = kcalReliability(editing);
+   332→            if (rel.status === 'not-applicable') {
+   333→              return (
+   334→                <div className="reliability reliability-blocked">
+   335→                  <b>{rel.label}</b>
+   336→                  <p className="hint">{rel.explanation}</p>
+   337→                </div>
+   338→              );
+   339→            }
+   340→            return (
+   341→              <div className="kcal-preview">
+   342→                <b>≈ {macros.kcal.toLocaleString('ru-RU')} ккал/день · расчётный ориентир</b>
+   343→                <MacroBar p={macros.p} f={macros.f} c={macros.c} />
+   344→                {rel.status !== 'estimate' && (
+   345→                  <div className={'reliability reliability-' + rel.status}>
+   346→                    <b>{rel.label}</b>
+   347→                    <p className="hint">{rel.explanation}</p>
+   348→                  </div>
+   349→                )}
+   350→                <span className="hint">Методика: {kcalMethod(editing)}. Это оценка по популяционной методике, а не индивидуальное медицинское назначение; основной обмен ≠ ориентиру потребления.</span>
+   351→              </div>
+   352→            );
+   353→          })()}
+   354→
+   355→          {/* ===== Жёсткие ограничения ===== */}
+   356→          <Field label="Строго исключить" hint="Аллергии, непереносимости, религиозное — блюда с этим никогда не попадут в рацион этого человека">
+   357→            <div className="chips">
+   358→              {ALLERGEN_CATALOG.map((a) => (
+   359→                <Chip key={a.tag} tone="warn" active={hardTags.has(a.tag)} onClick={() => toggleHard(a.tag)}>{a.label}</Chip>
+   360→              ))}
+   361→            </div>
+   362→            {hardList.length > 0 && (
+   363→              <div className="restriction-list">
+   364→                {hardList.map((r) => (
+   365→                  <div key={r.tag} className="restriction-row">
+   366→                    <b>{ALLERGEN_CATALOG.find((a) => a.tag === r.tag)?.label ?? r.tag}</b>
+   367→                    <div className="restriction-kinds">
+   368→                      {HARD_KINDS.map((k) => (
+   369→                        <button
+   370→                          key={k.v}
+   371→                          className={r.kind === k.v ? 'seg-mini-on' : ''}
+   372→                          onClick={() => setKind(r.tag, k.v)}
+   373→                        >{k.label}</button>
+   374→                      ))}
+   375→                    </div>
+   376→                    <button className="icon-btn" onClick={() => toggleHard(r.tag)} aria-label="Убрать">✕</button>
+   377→                  </div>
+   378→                ))}
+   379→              </div>
+   380→            )}
+   381→          </Field>
+   382→          <Field label="Свой вариант" hint="Чего нет в списке: впишите и нажмите Enter — добавится в «строго исключить»">
+   383→            <input
+   384→              placeholder="Например: кинза"
+   385→              onKeyDown={(e) => {
+   386→                const el = e.currentTarget;
+   387→                if (e.key === 'Enter' && el.value.trim()) {
+   388→                  toggleHard(el.value.trim());
+   389→                  el.value = '';
+   390→                }
+   391→              }}
+   392→            />
+   393→          </Field>
+   394→
+   395→          {/* ===== Мягкие ограничения ===== */}
+   396→          <Field label="Не любит / старается избегать" hint="Автоподбор старается не предлагать такое, но вручную выбрать можно">
+   397→            <div className="chips">
+   398→              {SOFT_TAGS.map((t) => (
+   399→                <Chip key={t} active={softTags.has(t)} onClick={() => toggleSoft(t)}>{t}</Chip>
+   400→              ))}
+   401→              {/* Свои варианты, добавленные через поле ниже, — тоже чипсами (снятие по клику) */}
+   402→              {softList.filter((r) => !SOFT_TAGS.includes(r.tag)).map((r) => (
+   403→                <Chip key={'custom-' + r.tag} tone="warn" active onClick={() => toggleSoft(r.tag)}>{r.tag} ✕</Chip>
+   404→              ))}
+   405→            </div>
+   406→            <input
+   407→              placeholder="Свой вариант — впишите и нажмите Enter"
+   408→              aria-label="Свой вариант мягкого ограничения"
+   409→              onKeyDown={(e) => {
+   410→                const el = e.currentTarget;
+   411→                if (e.key === 'Enter' && el.value.trim()) {
+   412→                  toggleSoft(el.value.trim());
+   413→                  el.value = '';
+   414→                }
+   415→              }}
+   416→              style={{ marginTop: 8 }}
+   417→            />
+   418→          </Field>
+   419→
+   420→          <div className="btn-row">
+   421→            <button className="btn btn-green btn-block" onClick={save}>Сохранить</button>
+   422→            {state.members.some((m) => m.id === editing.id) && state.members.length > 1 && (
+   423→              <button
+   424→                className="btn btn-ghost btn-danger"
+   425→                onClick={() => {
+   426→                  if (confirm(`Удалить профиль «${editing.name}»? Блюдо этого человека исчезнет из планов, история съеденного очистится.`)) {
+   427→                    dispatch({ type: 'member-remove', id: editing.id });
+   428→                    setEditing(null);
+   429→                    setViewingId(null);
+   430→                    toast('Профиль удалён');
+   431→                  }
+   432→                }}
+   433→              >
+   434→                Удалить
+   435→              </button>
+   436→            )}
+   437→          </div>
+   438→        </div>
+   439→      </Sheet>
+   440→    );
+   441→  }
+   442→
+   443→  /* ================== ПРОФИЛЬ УЧАСТНИКА ================== */
+   444→  if (viewing) {
+   445→    return (
+   446→      <MemberProfile
+   447→        member={viewing}
+   448→        onEdit={() => setEditing({ ...emptyRestrictionLists(viewing) })}
+   449→        onClose={onClose}
+   450→        onBack={() => setViewingId(null)}
+   451→      />
+   452→    );
+   453→  }
+   454→
+   455→  /* ================== ОБЩИЙ СПИСОК СЕМЬИ ================== */
+   456→  return (
+   457→    <Sheet open={open} onClose={onClose} title="Моя семья" tall>
+   458→      <p className="hint">Нажмите на человека, чтобы открыть его личный профиль: меню, съеденное и ограничения.</p>
+   459→      <div className="family-list">
+   460→        {state.members.map((m) => {
+   461→          const macros = memberMacros(m);
+   462→          const child = isChild(m);
+   463→          const hard = (m.restrictions ?? []).filter((r) => r.kind !== 'hate' && r.kind !== 'lifestyle' && r.kind !== 'temporary');
+   464→          const soft = (m.restrictions ?? []).filter((r) => r.kind === 'hate' || r.kind === 'lifestyle' || r.kind === 'temporary');
+   465→          return (
+   466→            <button key={m.id} className="family-card" onClick={() => setViewingId(m.id)}>
+   467→              <Avatar member={m} size={56} />
+   468→              <div className="family-info">
+   469→                <b>{m.name} · {roleLabel(m.role)}</b>
+   470→                <span>
+   471→                  {m.age} {ageWord(m.age)}{child && ` · ${childCategory(m.age)}`} · {macros.kcal.toLocaleString('ru-RU')} ккал · {m.weight} кг
+   472→                </span>
+   473→                {(hard.length > 0 || soft.length > 0) && (
+   474→                  <span className="family-tags">
+   475→                    {hard.map((r) => <i key={r.tag + r.kind} className="tag tag-warn">⚠ {r.tag}</i>)}
+   476→                    {soft.map((r) => <i key={r.tag} className="tag">не ест {r.tag}</i>)}
+   477→                  </span>
+   478→                )}
+   479→              </div>
+   480→              <span className="meal-arrow">✎</span>
+   481→            </button>
+   482→          );
+   483→        })}
+   484→      </div>
+   485→      <button className="btn btn-dark btn-block" onClick={() => setEditing(blank())}>＋ Добавить члена семьи</button>
+   486→    </Sheet>
+   487→  );
+   488→}
+   489→
+   490→/* ================== ПРОФИЛЬ: план, съеденное, ограничения ================== */
+   491→
+   492→function MemberProfile({
+   493→  member, onEdit, onClose, onBack,
+   494→}: { member: Member; onEdit: () => void; onClose: () => void; onBack: () => void }) {
+   495→  const { state, dispatch } = useStore();
+   496→  const toast = useToast();
+   497→  const dayIdx = (new Date().getDay() + 6) % 7;
+   498→  const week = buildWeek(state.members, state.weekSeed, state.swaps, state.planMode);
+   499→  const macros = memberMacros(member);
+   500→  const child = isChild(member);
+   501→  const [extraProduct, setExtraProduct] = useState<string>('banana');
+   502→  const [extraGrams, setExtraGrams] = useState(100);
+   503→
+   504→  const intake = dayIntakeForMember(week, dayIdx, member, state.eaten, state.extraFoods);
+   505→
+   506→  const rel = kcalReliability(member);
+   507→  const guides = populationMacroGuides(member, macros.kcal);
+   508→  const birthDateStr = member.birthDate
+   509→    ? new Date(member.birthDate).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })
+   510→    : null;
+   511→  const measures = member.measurements ?? [];
+   512→  const lastTwo = measures.slice(-2);
+   513→
+   514→  const extraP = PRODUCTS.find((x) => x.id === extraProduct);
+   515→  const extraConflict = extraP ? hardConflictForProduct(extraP, member) : undefined;
+   516→
+   517→  const setEaten = (slot: string, status: 'full' | 'partial' | 'skipped' | null, grams?: number) => {
+   518→    dispatch({
+   519→      type: 'eaten-set',
+   520→      day: dayIdx,
+   521→      slot,
+   522→      memberId: member.id,
+   523→      record: status === null ? null : status === 'partial' ? { status: 'partial', grams: grams ?? 0 } : { status },
+   524→    });
+   525→  };
+   526→
+   527→  const addExtra = () => {
+   528→    const p = PRODUCTS.find((x) => x.id === extraProduct);
+   529→    if (!p) return;
+   530→    dispatch({
+   531→      type: 'extra-add',
+   532→      food: {
+   533→        id: 'x' + Date.now(),
+   534→        memberId: member.id,
+   535→        day: dayIdx,
+   536→        name: p.name,
+   537→        grams: extraGrams,
+   538→        kcal100: KCAL[p.id] ?? 100,
+   539→        productId: p.id,
+   540→      },
+   541→    });
+   542→    toast(`Добавлено: ${p.name} ${extraGrams} г`);
+   543→  };
+   544→
+   545→  return (
+   546→    <Sheet open onClose={onClose} title={`${member.name} · профиль`} tall>
+   547→      <div className="member-profile">
+   548→        <div className="profile-head">
+   549→          <Avatar member={member} size={64} />
+   550→          <div>
+   551→            <b>{member.name}</b>
+   552→            <span>{roleLabel(member.role)} · {member.age} {ageWord(member.age)}{child && ` · ${childCategory(member.age)}`}</span>
+   553→            {birthDateStr && <span className="hint">Дата рождения: {birthDateStr}</span>}
+   554→            <span className="hint">Ориентир потребления: ≈{macros.kcal.toLocaleString('ru-RU')} ккал · {kcalMethod(member)}</span>
+   555→          </div>
+   556→          <button className="btn btn-ghost btn-sm" onClick={onEdit}>✎ Данные</button>
+   557→        </div>
+   558→
+   559→        {/* Статус достоверности (ТЗ п.8) */}
+   560→        <div className={'reliability reliability-' + rel.status}>
+   561→          <b>{rel.label}</b>
+   562→          <p className="hint">{rel.explanation}</p>
+   563→          {rel.details.length > 0 && (
+   564→            <details className="method-details">
+   565→              <summary>Как рассчитан ориентир (подробности для взрослых)</summary>
+   566→              <ul>
+   567→                {rel.details.map((d, i) => <li key={i}>{d}</li>)}
+   568→                <li>Популяционные ориентиры (не индивидуальные): клетчатка ≥ {guides.fibre} г/сут (EFSA 2010), свободные сахара &lt; {guides.freeSugarsPctE}% энергии (WHO 2015), насыщенные жиры &lt; {guides.satFatPctE}% энергии (WHO 2018).</li>
+   569→                <li>Источник сведений о составе продуктов: {ALLERGEN_SOURCE_LABELS[DEMO_ALLERGEN_SOURCE]} — НЕ этикетка производителя.</li>
+   570→              </ul>
+   571→            </details>
+   572→          )}
+   573→        </div>
+   574→
+   575→        {/* Динамика измерений — БЕЗ медицинской интерпретации */}
+   576→        {lastTwo.length === 2 && (
+   577→          <div className="measure-card">
+   578→            <b>Динамика измерений</b>
+   579→            <div className="measure-row">
+   580→              <span>{new Date(lastTwo[0].date).toLocaleDateString('ru-RU')}: {lastTwo[0].weight} кг · {lastTwo[0].height} см</span>
+   581→              <span>{new Date(lastTwo[1].date).toLocaleDateString('ru-RU')}: {lastTwo[1].weight} кг · {lastTwo[1].height} см</span>
+   582→            </div>
+   583→            <p className="hint">Изменение веса: {lastTwo[1].weight - lastTwo[0].weight >= 0 ? '+' : ''}{Math.round((lastTwo[1].weight - lastTwo[0].weight) * 10) / 10} кг. Хранится и показывается БЕЗ интерпретации: стандарты ВОЗ 0–5 (2006) и 5–19 (2007) в приложении не реализованы, оценка развития — у педиатра. Приложение не диагностирует избыток/недостаток массы.</p>
+   584→          </div>
+   585→        )}
+   586→
+   587→        {/* Съедено сегодня */}
+   588→        <div className="intake-card">
+   589→          <div className="intake-row">
+   590→            <div><span>Съедено</span><b>{intake.eatenKcal.toLocaleString('ru-RU')}</b></div>
+   591→            <div><span>от ориентира</span><b>{intake.target.toLocaleString('ru-RU')}</b></div>
+   592→            <div className="green"><span>Осталось</span><b>{intake.remaining.toLocaleString('ru-RU')}</b></div>
+   593→          </div>
+   594→          <MacroBar
+   595→            p={Math.round((intake.eatenKcal / Math.max(1, intake.target)) * macros.p)}
+   596→            f={Math.round((intake.eatenKcal / Math.max(1, intake.target)) * macros.f)}
+   597→            c={Math.round((intake.eatenKcal / Math.max(1, intake.target)) * macros.c)}
+   598→          />
+   599→          <p className="hint">Заполняется, когда отмечаете блюда съеденными ниже. Пропущенные и частичные учитываются точно.</p>
+   600→        </div>
+   601→
+   602→        {/* Рацион на сегодня */}
+   603→        <div className="section-head"><h2>Рацион на сегодня</h2></div>
+   604→        <div className="plan-list">
+   605→          {(week[dayIdx] ?? []).map((meal) => {
+   606→            const r = mealForMember(meal, member.id);
+   607→            const rec = state.eaten[eatenKey(dayIdx, meal.slot, member.id)];
+   608→            const planned = meal.gramsByMember[member.id] ?? 0;
+   609→            const kcal = r ? mealKcalForMember(meal, member.id) : 0;
+   610→            return (
+   611→              <div key={meal.slot} className={'plan-row' + (rec ? ' eaten-' + rec.status : '')}>
+   612→                <div className="plan-row-info">
+   613→                  <span className="meal-slot">{SLOT_LABEL[meal.slot]}</span>
+   614→                  {r ? <b>{r.title}</b> : <b className="danger">Нет безопасного блюда</b>}
+   615→                  <span className="hint">{r ? `${planned} г · ${kcal} ккал` : 'Смягчите ограничения в данных'}</span>
+   616→                </div>
+   617→                {r && (
+   618→                  <div className="eaten-controls">
+   619→                    <button
+   620→                      className={'eaten-btn' + (rec?.status === 'full' ? ' on' : '')}
+   621→                      onClick={() => setEaten(meal.slot, rec?.status === 'full' ? null : 'full')}
+   622→                      title="Съел всё"
+   623→                    >✓ Съел</button>
+   624→                    <button
+   625→                      className={'eaten-btn' + (rec?.status === 'skipped' ? ' skip-on' : '')}
+   626→                      onClick={() => setEaten(meal.slot, rec?.status === 'skipped' ? null : 'skipped')}
+   627→                      title="Пропустил"
+   628→                    >✕ Пропустил</button>
+   629→                    {rec?.status === 'partial' && (
+   630→                      <span className="partial-grams">
+   631→                        <input
+   632→                          type="number"
+   633→                          inputMode="numeric"
+   634→                          value={rec.grams ?? planned}
+   635→                          min={0}
+   636→                          max={planned}
+   637→                          onChange={(e) => setEaten(meal.slot, 'partial', Math.max(0, Math.min(planned, +e.target.value)))}
+   638→                        /> г
+   639→                      </span>
+   640→                    )}
+   641→                    <button
+   642→                      className={'eaten-btn' + (rec?.status === 'partial' ? ' part-on' : '')}
+   643→                      onClick={() => setEaten(meal.slot, rec?.status === 'partial' ? null : 'partial', planned)}
+   644→                      title="Съел частично"
+   645→                    >½ Частично</button>
+   646→                  </div>
+   647→                )}
+   648→              </div>
+   649→            );
+   650→          })}
+   651→        </div>
+   652→
+   653→        {/* Дополнительная еда */}
+   654→        <div className="section-head"><h2>Еда вне плана</h2></div>
+   655→        <div className="extra-add">
+   656→          <select value={extraProduct} onChange={(e) => setExtraProduct(e.target.value)}>
+   657→            {PRODUCTS.map((p) => <option key={p.id} value={p.id}>{p.emoji} {p.name}</option>)}
+   658→          </select>
+   659→          <input
+   660→            type="number"
+   661→            inputMode="numeric"
+   662→            value={extraGrams}
+   663→            min={10}
+   664→            step={10}
+   665→            onChange={(e) => setExtraGrams(Math.max(10, +e.target.value))}
+   666→          />
+   667→          <span className="hint">г · ≈ {Math.round((KCAL[extraProduct] ?? 100) * extraGrams / 100)} ккал</span>
+   668→          <button className="btn btn-ghost btn-sm" onClick={addExtra}>＋ Добавить</button>
+   669→        </div>
+   670→        {extraConflict && (
+   671→          <div className="reliability reliability-specialist">
+   672→            <b>⚠ Продукт противоречит ограничениям этого человека</b>
+   673→            <p className="hint">Дневник фиксирует факт еды, поэтому запись не блокируется, но {extraP?.name}: {extraConflict}. Проверьте состав на упаковке и при реакции обратитесь к врачу.</p>
+   674→          </div>
+   675→        )}
+   676→        {intake.extras.length > 0 && (
+   677→          <ul className="extra-list">
+   678→            {intake.extras.map((e) => (
+   679→              <li key={e.id}>
+   680→                <span>{e.name} · {e.grams} г</span>
+   681→                <div>
+   682→                  <b>{Math.round((e.kcal100 * e.grams) / 100)} ккал</b>
+   683→                  <button className="icon-btn" onClick={() => dispatch({ type: 'extra-remove', id: e.id })} aria-label="Убрать">✕</button>
+   684→                </div>
+   685→              </li>
+   686→            ))}
+   687→          </ul>
+   688→        )}
+   689→
+   690→        {/* Ограничения */}
+   691→        <div className="section-head"><h2>Ограничения питания</h2></div>
+   692→        {(() => {
+   693→          const hard = (member.restrictions ?? []).filter((r) => r.kind !== 'hate' && r.kind !== 'lifestyle' && r.kind !== 'temporary');
+   694→          const soft = (member.restrictions ?? []).filter((r) => r.kind === 'hate' || r.kind === 'lifestyle' || r.kind === 'temporary');
+   695→          const kindLabel: Record<string, string> = {
+   696→            allergy: 'аллергия', intolerance: 'непереносимость', never: 'не ест', religious: 'религ./этика',
+   697→            hate: 'не любит', lifestyle: 'образ жизни', temporary: 'временно',
+   698→          };
+   699→          return (
+   700→            <div className="restrict-summary">
+   701→              {hard.length === 0 && soft.length === 0 && <p className="hint">Ограничений нет — подходят любые блюда.</p>}
+   702→              {hard.map((r) => <i key={r.tag + r.kind} className="tag tag-warn">⚠ {r.tag} ({kindLabel[r.kind]})</i>)}
+   703→              {soft.map((r) => <i key={r.tag + r.kind} className="tag">{r.tag} ({kindLabel[r.kind]})</i>)}
+   704→              <p className="hint">Меняется в разделе «✎ Данные».</p>
+   705→            </div>
+   706→          );
+   707→        })()}
+   708→
+   709→        <div className="btn-row">
+   710→          <button className="btn btn-ghost btn-block" onClick={onBack}>← Назад к семье</button>
+   711→          <button className="btn btn-dark btn-block" onClick={onClose}>Закрыть</button>
+   712→        </div>
+   713→      </div>
+   714→    </Sheet>
+   715→  );
+   716→}
+   717→
+   718→function ageWord(age: number): string {
+   719→  const d = age % 10, h = age % 100;
+   720→  if (h >= 11 && h <= 14) return 'лет';
+   721→  if (d === 1) return 'год';
+   722→  if (d >= 2 && d <= 4) return 'года';
+   723→  return 'лет';
+   724→}
+   725→

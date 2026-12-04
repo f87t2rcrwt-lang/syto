@@ -6,7 +6,8 @@
  * В продакшн добавится Web Push API (VAPID-ключи, push-подписка, сервер).
  */
 
-const CACHE_NAME = 'syto-v1';
+/* v2 — полный редизайн интерфейса под Food.ru: сбрасываем старый кеш оболочки */
+const CACHE_NAME = 'syto-v2';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

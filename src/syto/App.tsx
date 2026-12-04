@@ -1,5 +1,5 @@
 "use client";
-import { useState, type ReactNode } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { StoreProvider, useStore } from './state/store';
 import { ToastProvider, useToast } from './components/ui';
 import Shader from './components/Shader';
@@ -13,7 +13,7 @@ import Recipes from './screens/Recipes';
 import Market from './screens/Market';
 import Cabinet from './screens/Cabinet';
 
-/* Filled SVG-иконки таббара в стиле Food.ru (fill: currentColor, 24px) */
+/* Иконки таббара и шапки — контурные, fill: currentColor, 24px (как у Food.ru) */
 const TAB_ICONS: Record<string, ReactNode> = {
   today: (
     <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -38,6 +38,11 @@ const TAB_ICONS: Record<string, ReactNode> = {
   cabinet: (
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
+    </svg>
+  ),
+  search: (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" />
     </svg>
   ),
 };
@@ -102,7 +107,7 @@ function Welcome() {
         {/* Логотип скрываем на слайде-инструкции: он накладывается на заголовок */}
         {!s.howto && (
           <div className="welcome-logo">
-            <span className="logo-mark" aria-hidden="true">С<span>.</span></span>
+            <span className="logo-mark" aria-hidden="true">СЫ<br />ТО</span>
             <span className="welcome-logo-word">СЫТО</span>
           </div>
         )}
@@ -149,25 +154,72 @@ function Welcome() {
 function Shell() {
   const { state } = useStore();
   const [tab, setTab] = useState('today');
+  // Поиск живёт на уровне оболочки: поле в шапке и поле на «Рецептах» — одно состояние
+  const [query, setQuery] = useState('');
   const go = (t: string) => { setTab(t); window.scrollTo({ top: 0 }); };
+  const searchGo = (e: FormEvent) => { e.preventDefault(); go('recipes'); };
+  const cartCount = activeCartItems(state.cart, state.pantry).length;
 
   if (!state.onboarded) return <Welcome />;
 
   return (
     <div className="app">
-      <header className="app-head">
-        <div className="logo-mark" aria-hidden="true">С<span>.</span></div>
-        <div className="logo">СЫТО</div>
-        <span className="app-tag">семейное питание</span>
+      {/* Шапка как у Food.ru: жёлтая плитка-логотип, поиск, навигация, корзина, профиль */}
+      <header className="site-header">
+        <div className="site-header-in">
+          <button className="brand" onClick={() => go('today')} aria-label="СЫТО — на главную">
+            <span className="brand-tile" aria-hidden="true">СЫ<br />ТО</span>
+            <span className="brand-word">СЫТО</span>
+          </button>
+
+          {/* Навигация разделов — видна на десктопе (на мобильном таббар внизу) */}
+          <nav className="site-nav" aria-label="Разделы">
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                className={'nav-link' + (tab === t.id ? ' nav-on' : '')}
+                onClick={() => go(t.id)}
+                aria-current={tab === t.id ? 'page' : undefined}
+              >{t.label}</button>
+            ))}
+          </nav>
+
+          {/* Поиск по рецептам и материалам — как у Food.ru */}
+          <form className="hd-search" role="search" onSubmit={searchGo}>
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Поиск по рецептам и продуктам"
+              aria-label="Поиск по рецептам и продуктам"
+            />
+            <button type="submit" className="hd-search-btn" aria-label="Найти">
+              {TAB_ICONS.search}
+            </button>
+          </form>
+
+          <span className="app-tag">семейное питание</span>
+
+          <div className="hd-actions">
+            <button className="hd-icon-btn" onClick={() => go('market')} aria-label="Корзина и маркет">
+              {TAB_ICONS.market}
+              {cartCount > 0 && <i className="tab-badge">{cartCount}</i>}
+            </button>
+            <button className="hd-icon-btn" onClick={() => go('cabinet')} aria-label="Кабинет и профиль">
+              {TAB_ICONS.cabinet}
+            </button>
+          </div>
+        </div>
       </header>
+
       <main key={tab} className="fade-in">
         {tab === 'today' && <Today go={go} />}
         {tab === 'week' && <Week go={go} />}
-        {tab === 'recipes' && <Recipes />}
+        {tab === 'recipes' && <Recipes query={query} onQuery={setQuery} />}
         {tab === 'market' && <Market go={go} />}
         {tab === 'cabinet' && <Cabinet go={go} />}
       </main>
-      <nav className="tabbar">
+
+      <nav className="tabbar" aria-label="Разделы">
         {TABS.map((t) => (
           <button key={t.id} className={'tab' + (tab === t.id ? ' tab-on' : '')} onClick={() => go(t.id)}>
             <span className="tab-icon">

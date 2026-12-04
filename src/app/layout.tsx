@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
-import "@fontsource-variable/manrope";
+/* Mulish — ближайший открытый аналог Museo Sans Cyrl (шрифт Food.ru) */
+import "@fontsource-variable/mulish";
 import "@/syto/styles.css";
 
 export const metadata: Metadata = {

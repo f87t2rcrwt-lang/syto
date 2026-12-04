@@ -43,6 +43,16 @@ function ClientCabinet({ go }: { go?: (tab: string) => void }) {
     <div className="screen">
       <div className="page-head"><h1>Кабинет</h1><p>Семья, кошелёк и заказы — всё в одном месте</p></div>
 
+      {/* Профиль семьи — как личный кабинет Food.ru: аватар, состав, баллы */}
+      <div className="profile-card">
+        <Avatar member={state.members[0]} size={52} />
+        <div className="profile-info">
+          <b>Наша семья</b>
+          <span>{state.members.length} чел. · {regionNameById(state.regionId)}</span>
+        </div>
+        <span className="profile-points">⭐ {state.points.toLocaleString('ru-RU')}</span>
+      </div>
+
       {/* 1. КОШЕЛЁК: баланс, баллы, пополнение, приглашение */}
       <section className="wallet">
         <Shader seed={5} />

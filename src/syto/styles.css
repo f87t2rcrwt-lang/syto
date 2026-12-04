@@ -28,8 +28,9 @@
   --r-btn: 4px;
   --shadow: 0 2px 8px rgba(36, 31, 32, 0.06);
   --shadow-float: 0 6px 20px rgba(36, 31, 32, 0.12);
-  --font-display: 'Manrope Variable', system-ui, "Apple Color Emoji", "Noto Color Emoji", sans-serif;
-  --font-body: 'Manrope Variable', system-ui, "Apple Color Emoji", "Noto Color Emoji", sans-serif;
+  /* Mulish Variable — ближайший открытый аналог Museo Sans Cyrl (шрифт Food.ru) */
+  --font-display: 'Mulish Variable', 'Mulish', system-ui, "Apple Color Emoji", "Noto Color Emoji", sans-serif;
+  --font-body: 'Mulish Variable', 'Mulish', system-ui, "Apple Color Emoji", "Noto Color Emoji", sans-serif;
 }
 
 * { box-sizing: border-box; }
@@ -1790,3 +1791,330 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   -webkit-overflow-scrolling: touch;
 }
 .member-switch, .chips-scroll, .members-row { flex-wrap: nowrap; }
+
+/* ══════════════════════════════════════════════════════════════════
+   FOOD.RU UI 2.0 — структурная адаптация всего интерфейса
+   Шапка с поиском и навигацией, pill-кнопки, зелёные CTA,
+   плитки-категории, плашки на фото, десктоп 900px+
+   ══════════════════════════════════════════════════════════════════ */
+
+/* ---------- база: Mulish, плотнее и спокойнее ---------- */
+body { font-weight: 500; }
+h1, h2, h3 { font-weight: 800; }
+
+/* ---------- шапка Food.ru: белая sticky, жёлтая плитка СЫ/ТО, поиск, навигация ---------- */
+.site-header {
+  position: sticky; top: 0; z-index: 30;
+  background: #fff;
+  box-shadow: 0 0.5px 0 var(--line);
+}
+.site-header-in {
+  display: flex; align-items: center; gap: 10px;
+  max-width: 1200px; margin: 0 auto;
+  height: 62px; padding: 0 14px;
+}
+.brand { display: flex; align-items: center; gap: 9px; background: none; border: 0; padding: 0; min-width: 0; }
+/* Логотип-плитка: жёлтый квадрат со стеком «СЫ / ТО» — как жёлтый квадрат FO/OD у Food.ru */
+.brand-tile {
+  width: 42px; height: 42px; flex-shrink: 0;
+  background: var(--yellow); border-radius: 10px;
+  display: grid; place-items: center;
+  font-family: var(--font-display); font-weight: 900;
+  font-size: 13px; line-height: 1.02; letter-spacing: 0.02em;
+  color: var(--ink); text-align: center;
+}
+.brand-word { font-weight: 800; font-size: 15px; letter-spacing: 0.08em; color: var(--ink); white-space: nowrap; }
+.app-tag { display: none; }
+.site-nav { display: none; }
+.nav-link {
+  background: none; border: 0; padding: 0 13px; height: 62px;
+  font-size: 14.5px; font-weight: 600; color: var(--muted);
+  border-bottom: 3px solid transparent;
+  transition: color 0.15s, border-color 0.15s;
+}
+.nav-link:hover { color: var(--ink); }
+.nav-link.nav-on { color: var(--ink); font-weight: 800; border-bottom-color: var(--orange); }
+.hd-search { display: none; }
+.hd-actions { display: flex; gap: 8px; margin-left: auto; }
+.hd-icon-btn {
+  position: relative; width: 42px; height: 42px; flex-shrink: 0;
+  border: 1px solid var(--line); border-radius: 12px; background: #fff;
+  display: grid; place-items: center; transition: background 0.15s;
+}
+.hd-icon-btn:active { background: var(--surface-alt); }
+.hd-icon-btn svg { width: 21px; height: 21px; fill: var(--ink); display: block; }
+.hd-icon-btn .tab-badge { top: -7px; right: -8px; }
+
+/* ---------- мобильный таббар: подписи обычным регистром, чёрный активный ---------- */
+.tab-label { text-transform: none; letter-spacing: 0.01em; font-size: 10.5px; font-weight: 700; }
+.tab-on .tab-label::after { display: none; }
+.tab-on { color: var(--ink); }
+.tab { color: var(--foodru-black-500, var(--faint)); }
+
+/* ---------- кнопки: pill-форма, обычный регистр, зелёный primary ---------- */
+.btn {
+  border-radius: 999px; padding: 13px 24px; min-height: 46px;
+  font-weight: 700; font-size: 14px; letter-spacing: 0; text-transform: none;
+  border: 1px solid transparent;
+}
+.btn-sm { padding: 9px 18px; min-height: 38px; font-size: 13px; }
+/* Главный CTA — фирменный зелёный Food.ru */
+.btn-green { background: var(--green); color: #fff; box-shadow: none; }
+.btn-green:hover { background: var(--green-deep); }
+.btn-dark { background: var(--ink); color: #fff; box-shadow: none; }
+.btn-dark:hover { background: #3a3335; }
+.btn-light { background: #fff; border: 1px solid var(--line); }
+.btn-ghost { background: var(--surface-alt); }
+.btn-ghost:hover { background: #E4E4E4; }
+.icon-btn { border-radius: 999px; }
+/* Кнопка в плашке оформления — зелёная, как все платёжные CTA Food.ru */
+.checkout-bar .btn { background: var(--green); color: #fff; }
+.checkout-bar .btn:hover { background: var(--green-deep); }
+.checkout-bar { bottom: 96px; border-radius: 16px; }
+
+/* ---------- чипсы-фильтры: pill с тонкой рамкой, активный жёлтый ---------- */
+.chip {
+  border: 1px solid var(--line); background: #fff; border-radius: 999px;
+  padding: 9px 16px; font-size: 13px; font-weight: 600;
+}
+.chip-on { background: var(--yellow); border-color: var(--yellow); font-weight: 800; }
+.chip-warn.chip-on { background: var(--red); border-color: var(--red); color: #fff; }
+
+/* ---------- поисковая строка экрана: светлая, с рамкой, радиус 12 ---------- */
+.search {
+  background: #fff; border: 1px solid var(--line); border-radius: 12px;
+  padding: 13px 16px; margin: 0 20px 12px;
+}
+.search input::placeholder { color: var(--faint); }
+
+/* ---------- заголовки страниц и разделов: крупные, прописные (как на Food.ru) ---------- */
+.page-head { padding: 14px 20px 16px; }
+.page-head h1 { font-size: clamp(25px, 6vw, 33px); font-weight: 800; margin-bottom: 5px; }
+.section-head h2 { font-size: clamp(16px, 3.4vw, 21px); font-weight: 800; }
+.hero-title { font-size: clamp(24px, 6.4vw, 30px); font-weight: 800; }
+.hero-title em { font-style: normal; color: var(--green-deep); }
+
+/* ---------- плитки-категории приёмов пищи (как «Приготовить сегодня» на Food.ru) ---------- */
+.cat-tiles {
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;
+  padding: 0 20px 14px;
+}
+.cat-tile {
+  position: relative; height: 108px; border-radius: 13px; overflow: hidden;
+  background: linear-gradient(160deg, #FFF3C9 0%, #FFE59A 55%, #FFC96B 100%);
+  border: 0; padding: 0; text-align: left; transition: transform 0.15s;
+}
+.cat-tile:active { transform: scale(0.97); }
+.cat-tile::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(180deg, rgba(36, 31, 32, 0) 34%, rgba(36, 31, 32, 0.58) 100%);
+}
+.cat-tile-emoji { position: absolute; top: 10px; left: 12px; font-size: 30px; z-index: 1; }
+.cat-tile-label {
+  position: absolute; left: 12px; bottom: 10px; z-index: 1;
+  color: #fff; font-style: normal; font-weight: 800; font-size: 14.5px;
+  text-shadow: 0 1px 6px rgba(36, 31, 32, 0.45);
+}
+.cat-tile-on { box-shadow: inset 0 0 0 3px var(--ink); }
+.cat-tile-on::after { background: linear-gradient(180deg, rgba(36, 31, 32, 0.08) 20%, rgba(36, 31, 32, 0.62) 100%); }
+
+/* ---------- плашки на фото рецепта: белая слева снизу, тёмное время справа снизу ---------- */
+.recipe-thumb { margin: -14px -14px 6px; }
+.recipe-slot-chip {
+  top: auto; left: 10px; bottom: 10px;
+  background: #fff; color: var(--ink);
+  border-radius: 999px; padding: 5px 11px;
+  font-size: 11px; letter-spacing: 0; text-transform: none;
+  box-shadow: 0 1px 6px rgba(36, 31, 32, 0.18); backdrop-filter: none;
+}
+.recipe-time-chip {
+  position: absolute; right: 10px; bottom: 10px; font-style: normal;
+  background: rgba(36, 31, 32, 0.72); color: #fff; border-radius: 999px;
+  font-size: 11px; font-weight: 700; padding: 5px 11px;
+  backdrop-filter: blur(4px);
+}
+
+/* ---------- карточка профиля семьи в кабинете ---------- */
+.profile-card {
+  display: flex; align-items: center; gap: 14px;
+  background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+  padding: 16px 18px; margin: 0 14px;
+}
+.profile-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.profile-info b { font-size: 16px; }
+.profile-info span { font-size: 12px; color: var(--muted); font-weight: 600; }
+.profile-points {
+  background: rgba(255, 222, 0, 0.4); border-radius: 999px; padding: 8px 14px;
+  font-weight: 800; font-size: 13.5px; white-space: nowrap;
+}
+
+/* ---------- баннер-герой «Сегодня»: мятный, плоский, как промо-блок Food.ru ---------- */
+.hero {
+  margin: 8px 14px 0; border-radius: 16px;
+  background: linear-gradient(135deg, #EAF7DF 0%, #E9F8EB 55%, #FFF8D6 100%);
+  border: 1px solid #E2EDD6; box-shadow: none;
+}
+.hero .shader { display: none; }
+.hero-inner { padding: 22px 20px 24px; }
+.hero-greet { color: rgba(36, 31, 32, 0.62); }
+.hero-sub { color: rgba(36, 31, 32, 0.7); }
+.hero-family { background: rgba(255, 255, 255, 0.9); border: 1px solid #fff; }
+.hero-cta { align-self: flex-start; }
+
+/* ---------- карусель-шоукейс: заголовок капсом, как hero Food.ru ---------- */
+.showcase-cap b {
+  text-transform: uppercase; font-weight: 800; letter-spacing: 0.01em;
+  font-size: clamp(18px, 4.6vw, 24px); line-height: 1.15;
+}
+
+/* ---------- промо-блок: жёлтый с чёрной кнопкой (жёлтые блоки Food.ru) ---------- */
+.viral-card { background: var(--yellow); color: var(--ink); border-radius: 16px; }
+.viral-card p { color: rgba(36, 31, 32, 0.72); }
+.viral-card .btn { background: var(--ink); color: #fff; }
+
+/* ---------- кошелёк: жёлтый блок, как фирменные жёлтые плашки Food.ru ---------- */
+.wallet { background: var(--yellow); box-shadow: none; border-radius: 16px; }
+.wallet .shader { display: none; }
+.wallet-label { color: rgba(36, 31, 32, 0.6); }
+.wallet-value { text-transform: none; letter-spacing: 0; font-size: 24px; font-weight: 800; }
+.wallet-hint { color: rgba(36, 31, 32, 0.62); }
+
+/* ---------- welcome: крупный заголовок обычным регистром, зелёная кнопка ---------- */
+.welcome-slide h1 { text-transform: none; letter-spacing: -0.01em; font-weight: 800; font-size: clamp(28px, 7.6vw, 34px); }
+.welcome-slide.howto-slide h1 { text-transform: none; font-weight: 800; }
+.welcome-code { border-radius: 12px; }
+.welcome-skip { text-transform: none; letter-spacing: 0; }
+
+/* ---------- плюс-иконка в hero-family, стрелки, мелочи ---------- */
+.meal-slot { letter-spacing: 0.06em; }
+.app { box-shadow: none; }
+
+/* ═══════════════ ДЕСКТОП: полноширинный режим как сайт Food.ru ═══════════════ */
+@media (min-width: 900px) {
+  /* Каркас: приложение больше не «телефонная колонка» — весь экран */
+  .app {
+    max-width: 100%;
+    padding-bottom: 32px;
+    border-left: 0; border-right: 0;
+  }
+  .tabbar { display: none; }
+
+  /* Шапка: навигация + поиск (как у Food.ru) */
+  .site-nav { display: flex; gap: 2px; margin-left: 18px; }
+  .hd-search {
+    display: flex; flex: 1; max-width: 460px; height: 44px;
+    align-items: center; gap: 8px;
+    background: #fff; border: 1px solid var(--line); border-radius: 10px;
+    padding: 0 5px 0 14px; margin-left: 18px;
+  }
+  .hd-search input { border: 0; outline: 0; background: none; flex: 1; font-weight: 600; font-size: 14px; min-width: 0; }
+  .hd-search input::placeholder { color: var(--faint); }
+  .hd-search-btn {
+    width: 36px; height: 36px; border-radius: 8px; border: 0; flex-shrink: 0;
+    background: var(--surface-alt); display: grid; place-items: center;
+  }
+  .hd-search-btn svg { width: 19px; height: 19px; fill: var(--ink); }
+  .hd-search-btn:active { background: #E4E4E4; }
+  .app-tag {
+    display: block; margin-left: 16px; margin-right: 12px;
+    color: var(--muted); font-size: 11px; font-weight: 700;
+    letter-spacing: 0.08em; text-transform: uppercase; text-align: right;
+    white-space: nowrap;
+  }
+  .hd-actions { margin-left: 0; }
+  .brand-word { font-size: 16px; }
+
+  /* Контентная колонка 1160px по центру */
+  .screen { max-width: 1160px; margin: 0 auto; width: 100%; }
+  .page-head { padding: 28px 24px 18px; }
+  .section { padding: 20px 24px 0; }
+  .hero { margin: 12px 24px 0; }
+  .hero-inner { padding: 30px 32px 32px; max-width: 720px; }
+  .showcase { margin: 18px 24px 0; height: 400px; }
+  .showcase-cap { left: 24px; right: 24px; bottom: 22px; }
+  .search { margin: 0 24px 14px; max-width: 640px; }
+  .cat-tiles { grid-template-columns: repeat(4, 1fr); padding: 0 24px 16px; }
+  .cat-tile { height: 128px; }
+  .chips-scroll { padding: 0 24px 10px; }
+
+  /* Сетки: рецепты 3-4 колонки, меню и дни недели 2 колонки */
+  .recipe-grid {
+    grid-template-columns: repeat(auto-fill, minmax(255px, 1fr));
+    gap: 16px; padding: 0 24px;
+  }
+  .meal-list { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .week-list { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 0 24px; }
+  .store-list { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .cart-list { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .wallet { margin: 0 24px; }
+  .profile-card { margin: 0 24px; }
+  .week-actions { padding: 2px 24px 14px; flex-wrap: wrap; }
+  .checkout-bar { margin: 20px 24px 0; bottom: 20px; max-width: 1112px; }
+  .member-switch { padding: 4px 24px 10px; }
+  .section-purpose { padding: 0 24px; }
+
+  /* Модальные листы — по центру экрана, как модалки Food.ru */
+  .sheet-backdrop { align-items: center; }
+  .sheet { max-width: 580px; border-radius: 20px; max-height: 86dvh; }
+  .welcome { max-width: 560px; border-radius: 24px; overflow: hidden; top: 24px; bottom: 24px; left: 50%; transform: translateX(-50%); right: auto; }
+
+  /* Крупная типографика разделов */
+  .page-head h1 { font-size: 34px; }
+  .section-head h2 { font-size: 22px; }
+}
+
+/* Планшет 640–899: немного больше воздуха, таббар остаётся */
+@media (min-width: 640px) and (max-width: 899.98px) {
+  .app { max-width: 560px; }
+  .welcome { max-width: 560px; }
+  .tabbar { max-width: 560px; }
+  .sheet { max-width: 560px; }
+  .recipe-grid { grid-template-columns: repeat(2, 1fr); }
+  .cat-tiles { grid-template-columns: repeat(4, 1fr); }
+}
+
+/* ---------- плитка-логотип в welcome — та же жёлтая СЫ/ТО ---------- */
+.logo-mark {
+  width: 42px; height: 42px; border-radius: 10px;
+  background: var(--yellow); display: grid; place-items: center;
+  font-weight: 900; font-size: 13px; line-height: 1.02;
+  letter-spacing: 0.02em; text-align: center; flex-shrink: 0;
+}
+.welcome-logo .logo-mark { width: 40px; height: 40px; font-size: 12px; box-shadow: 0 2px 8px rgba(255, 222, 0, 0.35); }
+
+/* ---------- VLM-правка 1: плитки-категории = живые фото, как на Food.ru ---------- */
+.cat-tile { background: var(--surface-alt); }
+.cat-tile-img {
+  position: absolute; inset: 0; z-index: 0;
+  background-size: cover; background-position: center;
+  transition: transform 0.25s ease;
+}
+.cat-tile:hover .cat-tile-img { transform: scale(1.04); }
+.cat-tile::after { z-index: 1; }
+.cat-tile-emoji { display: none; }
+.cat-tile-label { font-size: 15px; letter-spacing: 0.01em; }
+
+/* ---------- VLM-правка 2: заголовки плотнее и крупнее (гротеск Food.ru) ---------- */
+h1, h2, h3 { font-weight: 900; }
+.page-head h1 { letter-spacing: 0.01em; }
+.section-head h2 { letter-spacing: 0.01em; }
+.welcome-slide h1 { font-weight: 900; }
+.hero-title { font-weight: 900; }
+
+/* подпись плитки поверх скрима */
+.cat-tile-label { z-index: 2; }
+
+/* ---------- карточки-рецепты с живым фото: прямоугольник на всю ширину (Food.ru feed) ---------- */
+.recipe-thumb.photo-thumb {
+  margin: -14px -14px 0; padding: 0;
+  height: 150px; overflow: hidden;
+  border-radius: var(--r-md) var(--r-md) 0 0;
+  display: block; background: var(--surface-alt);
+}
+.recipe-photo {
+  width: 100%; height: 150px; object-fit: cover; display: block;
+  transition: transform 0.25s ease;
+}
+.recipe-card:hover .recipe-photo { transform: scale(1.03); }
+.recipe-thumb.photo-thumb .recipe-slot-chip,
+.recipe-thumb.photo-thumb .recipe-time-chip { bottom: 10px; }
