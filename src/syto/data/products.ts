@@ -64,6 +64,13 @@ export const PRODUCTS: Product[] = [
 
 export const STORES: Store[] = [
   {
+    id: 'pyater', name: 'Пятёрочка', emoji: '⭐', kind: 'Сеть',
+    factor: 0.94, freshFactor: 1.03, delivery: 129, freeFrom: 2500,
+    cashback: 2, commission: 10, eta: '45–70 мин',
+    slots: ['Сегодня, 18:00–20:00', 'Завтра, 09:00–11:00', 'Завтра, 17:00–19:00'],
+    demo: true, // реальные API цен/остатков не подключены — цены рассчитываются по формуле
+  },
+  {
     id: 'magnit', name: 'Магнит', emoji: '🧲', kind: 'ООО',
     factor: 0.96, freshFactor: 1.0, delivery: 149, freeFrom: 3000,
     cashback: 3, commission: 9, eta: '60–90 мин',
@@ -107,11 +114,11 @@ export const STORES: Store[] = [
  * с универсальным набором магазинов.
  */
 export const REGIONS: Region[] = [
-  { id: 'moscow', name: 'Москва', storeIds: ['magnit', 'lenta', 'perek', 'vill', 'market'], priceFactor: 1.0 },
-  { id: 'spb', name: 'Санкт-Петербург', storeIds: ['magnit', 'lenta', 'perek', 'vill', 'market'], priceFactor: 0.94 },
-  { id: 'kzn', name: 'Казань', storeIds: ['magnit', 'lenta', 'market'], priceFactor: 0.88 },
-  { id: 'ekb', name: 'Екатеринбург', storeIds: ['magnit', 'lenta', 'market'], priceFactor: 0.9 },
-  { id: 'nsk', name: 'Новосибирск', storeIds: ['magnit', 'lenta', 'market'], priceFactor: 0.92 },
+  { id: 'moscow', name: 'Москва', storeIds: ['pyater', 'magnit', 'lenta', 'perek', 'vill', 'market'], priceFactor: 1.0 },
+  { id: 'spb', name: 'Санкт-Петербург', storeIds: ['pyater', 'magnit', 'lenta', 'perek', 'vill', 'market'], priceFactor: 0.94 },
+  { id: 'kzn', name: 'Казань', storeIds: ['pyater', 'magnit', 'lenta', 'market'], priceFactor: 0.88 },
+  { id: 'ekb', name: 'Екатеринбург', storeIds: ['pyater', 'magnit', 'lenta', 'market'], priceFactor: 0.9 },
+  { id: 'nsk', name: 'Новосибирск', storeIds: ['pyater', 'magnit', 'lenta', 'market'], priceFactor: 0.92 },
 ];
 
 /* ==================== Города: поиск и установка ==================== */

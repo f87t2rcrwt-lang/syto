@@ -1,0 +1,902 @@
+     1→:root {
+     2→  --bg: #F8F8F8;
+     3→  --card: #FFFFFF;
+     4→  --ink: #241F20;
+     5→  --muted: #666263;
+     6→  --faint: #918F8F;
+     7→  --line: #D6D6D6;
+     8→  --line-soft: #E2E2E2;
+     9→  --surface-alt: #EDEDED;
+    10→  --yellow: #FFDE00;
+    11→  --yellow-500: #FFEF80;
+    12→  --yellow-900: #FFCF24;
+    13→  --orange: #FF961B;
+    14→  --orange-deep: #F4841E;
+    15→  --red: #FF5252;
+    16→  --red-900: #EE4444;
+    17→  --green: #24BD3C;
+    18→  --green-deep: #1E8737;
+    19→  --green-light: #E9F8EB;
+    20→  --blue: #4098FF;
+    21→  --peach: #FF961B;
+    22→  --gold: #FFDE00;
+    23→  --danger: #FF5252;
+    24→  --r-lg: 16px;
+    25→  --r-md: 13px;
+    26→  --r-sm: 10px;
+    27→  --r-pill: 28px;
+    28→  --r-btn: 4px;
+    29→  --shadow: 0 2px 8px rgba(36, 31, 32, 0.06);
+    30→  --shadow-float: 0 6px 20px rgba(36, 31, 32, 0.12);
+    31→  /* Mulish Variable — ближайший открытый аналог Museo Sans Cyrl (шрифт Food.ru) */
+    32→  --font-display: 'Mulish Variable', 'Mulish', system-ui, "Apple Color Emoji", "Noto Color Emoji", sans-serif;
+    33→  --font-body: 'Mulish Variable', 'Mulish', system-ui, "Apple Color Emoji", "Noto Color Emoji", sans-serif;
+    34→}
+    35→
+    36→* { box-sizing: border-box; }
+    37→html {
+    38→  -webkit-text-size-adjust: 100%;
+    39→  background: var(--bg);
+    40→  overscroll-behavior: none;
+    41→}
+    42→body {
+    43→  margin: 0;
+    44→  font-family: var(--font-body);
+    45→  background: var(--bg);
+    46→  color: var(--ink);
+    47→  font-size: 15px;
+    48→  line-height: 1.45;
+    49→  overflow-x: hidden;
+    50→  max-width: 100vw;
+    51→  overscroll-behavior: none;
+    52→}
+    53→/* fallback emoji-шрифт для всех элементов, где основной шрифт не содержит глифа */
+    54→*, *::before, *::after {
+    55→  font-family: inherit;
+    56→}
+    57→.prod-glyph { display: inline-block; vertical-align: -2px; }
+    58→button { font-family: inherit; color: inherit; cursor: pointer; }
+    59→input, select { font-family: inherit; font-size: 15px; color: var(--ink); }
+    60→h1, h2, h3 { font-family: var(--font-display); font-weight: 700; line-height: 1.15; margin: 0; text-transform: uppercase; letter-spacing: 0.02em; }
+    61→p { margin: 0; }
+    62→ul, ol { margin: 0; padding: 0; list-style: none; }
+    63→
+    64→.shader { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    65→.ambient { position: fixed; inset: 0; z-index: 0; }
+    66→.ambient .shader { opacity: 0.4; }
+    67→
+    68→.app {
+    69→  position: relative;
+    70→  z-index: 1;
+    71→  max-width: 480px;
+    72→  margin: 0 auto;
+    73→  min-height: 100dvh;
+    74→  overflow-x: clip;
+    75→  background: var(--bg);
+    76→  padding-bottom: 110px;
+    77→  box-shadow: 0 0 80px rgba(36, 31, 32, 0.10);
+    78→}
+    79→@media (min-width: 520px) {
+    80→  .app { border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
+    81→}
+    82→
+    83→.fade-in { animation: fadeIn 0.35s ease both; }
+    84→@keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+    85→
+    86→/* ---------- header & tabbar (Food.ru: sticky белая шапка 56px + жёлтый логотип-квадрат) ---------- */
+    87→.app-head {
+    88→  position: sticky; top: 0; z-index: 30;
+    89→  display: flex; align-items: center; gap: 10px;
+    90→  height: 56px; padding: 0 16px;
+    91→  background: #fff;
+    92→  box-shadow: 0 2px 4px rgba(36, 31, 32, 0.1);
+    93→}
+    94→.logo-mark {
+    95→  width: 40px; height: 40px; flex-shrink: 0;
+    96→  border-radius: 13px;
+    97→  background: var(--yellow);
+    98→  display: grid; place-items: center;
+    99→  font-family: var(--font-display);
+   100→  font-weight: 800; font-size: 18px; line-height: 1;
+   101→  color: var(--ink);
+   102→}
+   103→.logo-mark span { color: var(--ink); }
+   104→.logo { font-family: var(--font-display); font-weight: 800; font-size: 19px; letter-spacing: 0.02em; text-transform: uppercase; }
+   105→.app-tag { color: var(--muted); font-size: 10.5px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; margin-left: auto; text-align: right; }
+   106→
+   107→.tabbar {
+   108→  position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+   109→  width: 100%; max-width: 480px;
+   110→  display: flex;
+   111→  background: #fff;
+   112→  border-top: 0.5px solid var(--line);
+   113→  padding: 6px 4px calc(8px + env(safe-area-inset-bottom));
+   114→  z-index: 40;
+   115→  box-shadow: 0 -1px 4px rgba(36, 31, 32, 0.05);
+   116→}
+   117→.tab {
+   118→  flex: 1; background: none; border: 0;
+   119→  display: flex; flex-direction: column; align-items: center; gap: 4px;
+   120→  padding: 7px 2px; border-radius: 10px;
+   121→  color: var(--faint); transition: color 0.2s;
+   122→  min-height: 50px; /* крупная цель касания — понятно ребёнку */
+   123→}
+   124→.tab-icon { position: relative; width: 24px; height: 24px; display: grid; place-items: center; transition: transform 0.2s; }
+   125→.tab-icon svg { width: 24px; height: 24px; fill: currentColor; display: block; }
+   126→.tab-label { font-size: 10px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; }
+   127→.tab-on { color: var(--ink); }
+   128→.tab-on .tab-icon { transform: scale(1.08); }
+   129→.tab-on .tab-label { position: relative; color: var(--ink); }
+   130→.tab-on .tab-label::after { content: ''; position: absolute; left: 50%; bottom: -4px; transform: translateX(-50%); width: 14px; height: 3px; border-radius: 2px; background: var(--yellow); }
+   131→.tab-badge {
+   132→  position: absolute; top: -6px; right: -12px;
+   133→  background: var(--orange); color: #fff; font-style: normal;
+   134→  font-size: 10px; font-weight: 800; min-width: 17px; height: 17px;
+   135→  border-radius: 9px; display: grid; place-items: center; padding: 0 4px;
+   136→}
+   137→
+   138→/* ---------- welcome ---------- */
+   139→.welcome { position: fixed; inset: 0; z-index: 60; max-width: 480px; margin: 0 auto; overflow: hidden; }
+   140→.welcome-inner {
+   141→  position: relative; height: 100%;
+   142→  display: flex; flex-direction: column; justify-content: flex-end;
+   143→  padding: 28px 24px calc(30px + env(safe-area-inset-bottom)); gap: 18px;
+   144→  overflow-y: auto;
+   145→}
+   146→.welcome-slide.howto-slide h1 { font-size: 24px; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.02em; font-weight: 700; }
+   147→.welcome-logo { position: absolute; top: 26px; left: 24px; display: flex; align-items: center; gap: 10px; }
+   148→.welcome-logo .logo-mark { width: 36px; height: 36px; font-size: 16px; box-shadow: 0 2px 8px rgba(255, 222, 0, 0.35); }
+   149→.welcome-logo-word { font-family: var(--font-display); font-weight: 800; font-size: 22px; text-transform: uppercase; letter-spacing: 0.02em; }
+   150→.welcome-slide { animation: fadeIn 0.4s ease both; }
+   151→.welcome-emoji { font-size: 54px; margin-bottom: 14px; }
+   152→.welcome-slide h1 { font-size: 30px; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.02em; font-weight: 700; }
+   153→.welcome-slide p { font-size: 15.5px; color: rgba(36, 31, 32, 0.75); max-width: 34ch; font-weight: 500; }
+   154→.welcome-dots { display: flex; gap: 7px; }
+   155→.welcome-dots button { width: 8px; height: 8px; border-radius: 4px; border: 0; background: rgba(36, 31, 32, 0.2); padding: 0; transition: all 0.25s; }
+   156→.welcome-dots button.on { width: 24px; background: var(--ink); }
+   157→.welcome-skip { background: none; border: 0; color: var(--muted); font-weight: 700; font-size: 13px; padding: 6px; text-transform: uppercase; letter-spacing: 0.02em; }
+   158→.welcome-code {
+   159→  background: rgba(255, 255, 255, 0.92); border: 0.5px solid var(--line);
+   160→  border-radius: var(--r-md); padding: 12px 15px; font-weight: 600; font-size: 13.5px;
+   161→  outline: none; width: 100%; backdrop-filter: blur(6px);
+   162→}
+   163→.welcome-code:focus { border-color: var(--yellow); }
+   164→.invite-list { display: flex; flex-direction: column; gap: 8px; }
+   165→.invite-row {
+   166→  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+   167→  background: var(--card); border: 0.5px solid var(--line); border-radius: var(--r-sm); padding: 11px 14px;
+   168→}
+   169→.invite-row b { font-size: 13px; display: block; }
+   170→.invite-row div span { font-size: 11px; color: var(--muted); font-weight: 700; }
+   171→
+   172→/* ---------- hero ---------- */
+   173→.hero { position: relative; margin: 6px 14px 0; border-radius: var(--r-lg); overflow: hidden; box-shadow: var(--shadow-float); }
+   174→.hero-inner { position: relative; padding: 20px 20px 22px; display: flex; flex-direction: column; gap: 12px; }
+   175→.hero-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+   176→.hero-greet { font-size: 12px; font-weight: 700; color: rgba(36, 31, 32, 0.65); text-transform: capitalize; letter-spacing: 0.04em; }
+   177→.hero-family {
+   178→  display: flex; align-items: center; gap: 2px;
+   179→  background: rgba(255, 255, 255, 0.85); border: 0.5px solid rgba(255, 255, 255, 0.95);
+   180→  border-radius: var(--r-pill); padding: 5px 10px; font-size: 17px;
+   181→  backdrop-filter: blur(6px);
+   182→}
+   183→.hero-family i { font-style: normal; font-size: 12px; font-weight: 700; color: var(--green-deep); margin-left: 4px; }
+   184→.hero-title { font-size: 27px; text-transform: uppercase; letter-spacing: 0.02em; font-weight: 700; }
+   185→.hero-title em { font-style: normal; color: var(--orange); }
+   186→.hero-sub { font-size: 13.5px; font-weight: 600; color: rgba(36, 31, 32, 0.7); }
+   187→.hero-cta { align-self: flex-start; margin-top: 4px; }
+   188→
+   189→/* ---------- sections ---------- */
+   190→.screen { display: flex; flex-direction: column; }
+   191→.section { padding: 22px 20px 0; }
+   192→.section-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
+   193→.section-head h2 { font-size: 16px; text-transform: uppercase; letter-spacing: 0.02em; font-weight: 700; }
+   194→.link { background: none; border: 0; color: var(--ink); font-weight: 600; font-size: 13px; padding: 4px 0; text-decoration: underline; text-underline-offset: 2px; text-transform: none; letter-spacing: 0; }
+   195→.page-head { padding: 8px 20px 14px; }
+   196→.page-head h1 { font-size: 24px; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.02em; font-weight: 700; }
+   197→.page-head p { color: var(--muted); font-size: 13.5px; font-weight: 600; }
+   198→.hint { color: var(--muted); font-size: 12.5px; font-weight: 600; margin-top: 10px; }
+   199→.hint.warn { color: var(--danger); }
+   200→.green { color: var(--green); }
+   201→
+   202→/* ---------- buttons ---------- */
+   203→.btn {
+   204→  border: 0; border-radius: var(--r-btn); padding: 13px 20px; min-height: 44px;
+   205→  font-weight: 700; font-size: 13px; letter-spacing: 0.02em; text-transform: uppercase;
+   206→  transition: transform 0.15s, box-shadow 0.2s, opacity 0.2s;
+   207→  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+   208→}
+   209→.btn:active { transform: scale(0.97); }
+   210→.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+   211→.btn-dark { background: var(--ink); color: #fff; box-shadow: var(--shadow); }
+   212→.btn-green { background: var(--yellow); color: var(--ink); box-shadow: none; }
+   213→.btn-green:hover { background: var(--yellow-900); }
+   214→.btn-light { background: #fff; color: var(--ink); border: 0.5px solid var(--line); }
+   215→.btn-ghost { background: var(--surface-alt); color: var(--ink); }
+   216→.btn-danger { color: var(--red); background: rgba(255, 82, 82, 0.08); }
+   217→.btn-sm { padding: 10px 16px; font-size: 12px; min-height: 38px; }
+   218→.btn-block { width: 100%; }
+   219→.btn-row { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+   220→.icon-btn { background: var(--surface-alt); border: 0.5px solid var(--line); width: 30px; height: 30px; border-radius: var(--r-sm); font-size: 12px; flex-shrink: 0; display: grid; place-items: center; }
+   221→
+   222→/* ---------- rings & members ---------- */
+   223→/* Название kcal-ring (не ring!): «ring» — валидная Tailwind-утилита и рисует
+   224→   квадратный box-shadow 0 0 0 1px вокруг кольца (баг квадратных рамок аватаров). */
+   225→.kcal-ring { position: relative; flex-shrink: 0; }
+   226→.ring-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+   227→.ring-center b { font-size: 20px; }
+   228→.ring-center span { font-size: 10px; color: var(--muted); font-weight: 700; }
+   229→.members-row { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+   230→.members-row::-webkit-scrollbar { display: none; }
+   231→.member-pill {
+   232→  background: var(--card); border: 0.5px solid var(--line); border-radius: var(--r-md);
+   233→  padding: 12px 14px; display: flex; flex-direction: column; align-items: center; gap: 5px;
+   234→  min-width: 104px; box-shadow: none;
+   235→}
+   236→.member-pill b { font-size: 13px; }
+   237→.member-pill span { font-size: 11px; color: var(--muted); font-weight: 700; }
+   238→.member-pill .ring-center b { font-size: 22px; }
+   239→
+   240→/* ---------- meals ---------- */
+   241→.meal-list { display: flex; flex-direction: column; gap: 10px; }
+   242→.meal-card {
+   243→  display: flex; align-items: center; gap: 14px; text-align: left;
+   244→  background: var(--card); border: 0.5px solid var(--line); border-radius: var(--r-md);
+   245→  padding: 14px; box-shadow: none; transition: transform 0.15s;
+   246→}
+   247→.meal-card:active { transform: scale(0.985); }
+   248→.meal-emoji {
+   249→  font-size: 26px; width: 54px; height: 54px; flex-shrink: 0;
+   250→  display: grid; place-items: center;
+   251→  background: linear-gradient(135deg, #FFF7D6, #FFE1B4); border-radius: var(--r-md);
+   252→}
+   253→.meal-thumb {
+   254→  width: 64px; height: 64px; flex-shrink: 0; overflow: hidden;
+   255→  display: grid; place-items: center;
+   256→  background: linear-gradient(135deg, #FFF7D6, #FFE1B4); border-radius: var(--r-md);
+   257→}
+   258→.meal-thumb .dishvisual { width: 64px; }
+   259→.meal-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+   260→.meal-slot { font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--orange); }
+   261→.meal-info b { font-size: 14px; line-height: 1.25; }
+   262→.meal-meta { display: flex; flex-wrap: wrap; gap: 6px; font-size: 11.5px; color: var(--muted); font-weight: 600; margin-top: 3px; }
+   263→.meal-kcal { background: var(--green-light); color: var(--green-deep); border-radius: 8px; padding: 1px 6px; }
+   264→.meal-arrow { color: var(--muted); font-size: 16px; flex-shrink: 0; }
+   265→
+   266→.viral-card {
+   267→  display: flex; align-items: center; gap: 14px;
+   268→  background: linear-gradient(135deg, var(--orange-deep), var(--yellow));
+   269→  color: #fff; border-radius: var(--r-lg); padding: 18px;
+   270→}
+   271→.viral-card b { font-size: 14.5px; }
+   272→.viral-card p { font-size: 12.5px; opacity: 0.92; margin-top: 4px; font-weight: 600; }
+   273→.viral-card .btn { background: #fff; color: var(--ink); flex-shrink: 0; }
+   274→
+   275→/* ---------- chips / search / segmented ---------- */
+   276→.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+   277→.chips-scroll { flex-wrap: nowrap; overflow-x: auto; padding: 0 20px 10px; scrollbar-width: none; }
+   278→.chips-scroll::-webkit-scrollbar { display: none; }
+   279→.chip {
+   280→  border: 0.5px solid var(--line); background: var(--card); border-radius: var(--r-md);
+   281→  padding: 8px 14px; font-size: 13px; font-weight: 600; white-space: nowrap;
+   282→  transition: all 0.18s;
+   283→}
+   284→.chip-on { background: var(--yellow); color: var(--ink); border-color: var(--yellow); }
+   285→.chip-warn.chip-on { background: var(--red); border-color: var(--red); color: #fff; }
+   286→.search {
+   287→  display: flex; align-items: center; gap: 10px;
+   288→  margin: 0 20px 12px; padding: 12px 16px;
+   289→  background: var(--card); border: 0.5px solid var(--line); border-radius: var(--r-pill);
+   290→}
+   291→.search input { border: 0; outline: 0; background: none; flex: 1; font-weight: 600; }
+   292→.segmented { display: flex; background: var(--surface-alt); border-radius: var(--r-md); padding: 4px; gap: 4px; }
+   293→.segmented button {
+   294→  flex: 1; border: 0; background: none; border-radius: var(--r-sm);
+   295→  padding: 9px 8px; font-size: 12.5px; font-weight: 700; color: var(--muted);
+   296→  transition: all 0.18s; white-space: nowrap;
+   297→}
+   298→.segmented .seg-on { background: var(--card); color: var(--ink); box-shadow: 0 2px 6px rgba(36, 31, 32, 0.08); }
+   299→
+   300→/* ---------- recipes ---------- */
+   301→.recipe-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 4px 20px 0; }
+   302→.recipe-card {
+   303→  background: var(--card); border: 0.5px solid var(--line); border-radius: var(--r-md);
+   304→  padding: 14px; text-align: left; display: flex; flex-direction: column; gap: 7px;
+   305→  box-shadow: none; transition: transform 0.15s;
+   306→}
+   307→.recipe-card:active { transform: scale(0.97); }
+   308→.recipe-emoji {
+   309→  font-size: 30px; width: 58px; height: 58px; display: grid; place-items: center;
+   310→  background: linear-gradient(135deg, #FFF7D6, #FFE1B4); border-radius: var(--r-md);
+   311→}
+   312→.recipe-card b { font-size: 13.5px; line-height: 1.3; text-transform: none; letter-spacing: 0; font-weight: 700; }
+   313→.recipe-meta { display: flex; flex-wrap: wrap; gap: 8px; font-size: 11.5px; color: var(--muted); font-weight: 600; }
+   314→.recipe-tags { display: flex; gap: 6px; flex-wrap: wrap; }
+   315→.tag {
+   316→  font-style: normal; font-size: 10.5px; font-weight: 700;
+   317→  background: var(--green-light); color: var(--green-deep);
+   318→  padding: 3px 8px; border-radius: var(--r-md);
+   319→}
+   320→.tag-warn { background: rgba(255, 82, 82, 0.1); color: var(--red); }
+   321→
+   322→.dishvisual { margin: 0 auto; max-width: 100%; }
+   323→.dishvisual svg { display: block; margin: 0 auto; max-width: 100%; height: auto; }
+   324→.dishvisual-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 4px; }
+   325→.dishvisual-caption { font-size: 12px; font-weight: 700; color: var(--muted); min-height: 18px; }
+   326→.dishvisual-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 10px; }
+   327→.dv-chip {
+   328→  display: inline-flex; align-items: center; gap: 5px;
+   329→  padding: 6px 10px; border-radius: var(--r-pill);
+   330→  background: var(--surface-alt); border: 0.5px solid var(--line);
+   331→  font-size: 11.5px; font-weight: 600; color: var(--ink);
+   332→  transition: background 0.15s, border-color 0.15s;
+   333→}
+   334→.dv-chip-on { background: var(--green-light); border-color: var(--green); color: var(--green-deep); }
+   335→.steam path { animation: steam 2.2s ease-in-out infinite; }
+   336→.steam path:nth-child(2) { animation-delay: 0.4s; }
+   337→.steam path:nth-child(3) { animation-delay: 0.8s; }
+   338→@keyframes steam {
+   339→  0% { transform: translateY(5px); opacity: 0; }
+   340→  30% { opacity: 0.7; }
+   341→  100% { transform: translateY(-7px); opacity: 0; }
+   342→}
+   343→.stir { transform-box: view-box; transform-origin: 50% 52%; animation: stir 0.6s ease; }
+   344→@keyframes stir {
+   345→  0% { transform: rotate(0deg); }
+   346→  50% { transform: rotate(26deg); }
+   347→  100% { transform: rotate(0deg); }
+   348→}
+   349→.recipe-thumb {
+   350→  display: flex; justify-content: center;
+   351→  margin: -14px -14px 2px; padding: 12px 6px 4px;
+   352→  border-radius: var(--r-md) var(--r-md) 0 0;
+   353→}
+   354→.recipe-thumb .dishvisual { width: 150px; max-width: 100%; }
+   355→.recipe-detail { display: flex; flex-direction: column; gap: 14px; }
+   356→.recipe-hero { display: flex; gap: 14px; align-items: center; }
+   357→.recipe-hero > span {
+   358→  font-size: 38px; width: 74px; height: 74px; flex-shrink: 0;
+   359→  display: grid; place-items: center;
+   360→  background: linear-gradient(135deg, #FFF7D6, #FFE1B4); border-radius: var(--r-lg);
+   361→}
+   362→.recipe-hero h3 { font-size: 17px; margin-bottom: 6px; text-transform: none; letter-spacing: 0; font-weight: 700; }
+   363→.portions { display: flex; flex-direction: column; gap: 6px; }
+   364→.portion {
+   365→  display: flex; align-items: center; gap: 10px;
+   366→  background: var(--surface-alt); border: 0.5px solid var(--line); border-radius: var(--r-sm); padding: 9px 12px; font-size: 13px;
+   367→}
+   368→.portion b { flex: 1; }
+   369→.portion span:last-child { color: var(--muted); font-weight: 700; font-size: 12px; }
+   370→.ingredients li {
+   371→  display: flex; justify-content: space-between; gap: 10px;
+   372→  padding: 9px 0; border-bottom: 1px dashed var(--line-soft); font-size: 13.5px; font-weight: 600;
+   373→}
+   374→.ingredients li b { white-space: nowrap; }
+   375→.steps-progress { height: 6px; border-radius: 3px; background: var(--surface-alt); overflow: hidden; }
+   376→.steps-progress i { display: block; height: 100%; background: var(--orange); border-radius: 3px; transition: width 0.4s cubic-bezier(0.22, 1, 0.36, 1); }
+   377→.steps { display: flex; flex-direction: column; gap: 8px; }
+   378→.step {
+   379→  display: flex; gap: 12px; align-items: flex-start; text-align: left; width: 100%;
+   380→  background: var(--card); border: 0.5px solid var(--line); border-radius: var(--r-sm); padding: 12px;
+   381→  transition: opacity 0.2s;
+   382→}
+   383→.step-num {
+   384→  width: 26px; height: 26px; border-radius: 50%; flex-shrink: 0;
+   385→  display: grid; place-items: center;
+   386→  background: var(--surface-alt); font-size: 12px; font-weight: 700;
+   387→}
+   388→.step-text { font-size: 13.5px; font-weight: 600; line-height: 1.45; }
+   389→.step-done { opacity: 0.55; }
+   390→.step-done .step-num { background: var(--green); color: #fff; }
+   391→.step-done .step-text { text-decoration: line-through; }
+   392→.done-banner {
+   393→  background: var(--green-light); color: var(--green-deep);
+   394→  font-weight: 700; text-align: center; border-radius: var(--r-sm); padding: 12px;
+   395→}
+   396→
+   397→/* ---------- 3D ---------- */
+   398→.showcase {
+   399→  position: relative; margin: 16px 14px 0; height: 290px;
+   400→  border-radius: var(--r-lg); overflow: hidden;
+   401→  background: radial-gradient(120% 100% at 50% 0%, #ffffff 0%, #FFF6D6 70%);
+   402→  box-shadow: var(--shadow-float);
+   403→  user-select: none; -webkit-user-select: none;
+   404→}
+   405→.showcase::after {
+   406→  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 150px;
+   407→  background: linear-gradient(180deg, rgba(36, 31, 32, 0) 0%, rgba(36, 31, 32, 0.32) 34%, rgba(36, 31, 32, 0.8) 72%, rgba(36, 31, 32, 0.88) 100%);
+   408→  pointer-events: none;
+   409→}
+   410→.showcase-cap {
+   411→  position: absolute; left: 16px; right: 16px; bottom: 16px; z-index: 2;
+   412→  display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+   413→}
+   414→/* Подпись приёма пищи — белая на тёмной полупрозрачной плашке (было: бледный персиковый на фото) */
+   415→.showcase .meal-slot {
+   416→  color: #fff; background: rgba(36, 31, 32, 0.55);
+   417→  padding: 5px 12px; border-radius: var(--r-pill); backdrop-filter: blur(4px);
+   418→  font-size: 11px; letter-spacing: 0.08em;
+   419→}
+   420→.showcase-cap-row { display: flex; align-items: center; gap: 10px; width: 100%; }
+   421→.showcase-cap b {
+   422→  flex: 1; font-size: 17px; line-height: 1.22; color: #fff; font-weight: 800;
+   423→  text-shadow: 0 1px 12px rgba(36, 31, 32, 0.55);
+   424→}
+   425→.showcase-cap .hint { color: rgba(255, 255, 255, 0.92); margin-top: 0; }
+   426→/* Строки «у каждого своё» поверх фото — тёмная подложка для контраста */
+   427→.showcase .dinner-person {
+   428→  background: rgba(36, 31, 32, 0.48); border-radius: var(--r-sm); padding: 6px 10px;
+   429→  backdrop-filter: blur(4px);
+   430→}
+   431→.showcase .dinner-person span { color: #fff; font-weight: 700; }
+   432→.showcase .dinner-individual .hint { color: rgba(255, 255, 255, 0.88); }
+   433→.showcase .tilt { position: absolute; inset: 0; touch-action: pan-y; }
+   434→.showcase { touch-action: pan-y; }
+   435→/* --- Карусель блюд «Сегодня» (свайп влево/вправо) --- */
+   436→/* ВАЖНО: без will-change! Он создаёт stacking context — тогда весь трек
+   437→   (включая подписи .showcase-cap с z-index:2) красуется ПОД тёмным скримом
+   438→   .showcase::after, и белый текст выглядит тускло-серым. */
+   439→.showcase-track {
+   440→  display: flex; height: 100%;
+   441→  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+   442→}
+   443→.showcase-slide { position: relative; flex: 0 0 100%; height: 100%; overflow: hidden; }
+   444→.showcase-arrow {
+   445→  position: absolute; top: 50%; transform: translateY(-50%); z-index: 3;
+   446→  width: 36px; height: 36px; border-radius: 50%; border: 0.5px solid var(--line);
+   447→  background: rgba(255, 255, 255, 0.94); color: var(--ink);
+   448→  font-size: 20px; line-height: 1; font-weight: 700;
+   449→  display: grid; place-items: center; box-shadow: var(--shadow);
+   450→  backdrop-filter: blur(4px);
+   451→}
+   452→.showcase-arrow.prev { left: 10px; }
+   453→.showcase-arrow.next { right: 10px; }
+   454→.showcase-arrow:disabled { opacity: 0.3; box-shadow: none; }
+   455→.showcase-dots {
+   456→  position: absolute; top: 12px; right: 14px; z-index: 3;
+   457→  display: flex; gap: 6px; padding: 6px 8px; border-radius: var(--r-pill);
+   458→  background: rgba(255, 255, 255, 0.55); backdrop-filter: blur(4px);
+   459→}
+   460→.showcase-dots button {
+   461→  width: 8px; height: 8px; border-radius: 4px; border: 0; padding: 0;
+   462→  background: rgba(36, 31, 32, 0.25); transition: all 0.25s;
+   463→}
+   464→.showcase-dots button.on { background: var(--ink); width: 18px; }
+   465→.showcase-photo {
+   466→  width: 100%; height: 100%; object-fit: cover; display: block;
+   467→  animation: kenburns 16s ease-in-out infinite alternate;
+   468→}
+   469→@keyframes kenburns {
+   470→  from { transform: scale(1.02) translate(0, 0); }
+   471→  to { transform: scale(1.14) translate(-2%, 2%); }
+   472→}
+   473→.welcome-photo {
+   474→  position: absolute; top: 22px; left: 0; right: 0;
+   475→  display: flex; justify-content: center; pointer-events: none;
+   476→}
+   477→.welcome-photo img {
+   478→  width: 232px; height: 232px; border-radius: 50%; object-fit: cover;
+   479→  border: 6px solid #fff;
+   480→  box-shadow: var(--shadow-float), 0 4px 14px rgba(36, 31, 32, 0.12);
+   481→  animation: floaty 6s ease-in-out infinite;
+   482→}
+   483→@keyframes floaty {
+   484→  0%, 100% { transform: translateY(0) rotate(-2deg); }
+   485→  50% { transform: translateY(-10px) rotate(2deg); }
+   486→}
+   487→.tilt { perspective: 900px; height: 100%; }
+   488→.tilt-inner { transition: transform 0.16s ease-out; transform-style: preserve-3d; will-change: transform; height: 100%; }
+   489→.tilt .recipe-card, .tilt .store-card, .tilt .meal-card { width: 100%; height: 100%; }
+   490→.recipe-grid { align-items: stretch; }
+   491→.recipe-card, .meal-card, .store-card, .member-pill, .day-card, .order-card {
+   492→  background-image: none;
+   493→}
+   494→.btn-dark, .btn-green { box-shadow: none; }
+   495→
+   496→/* ---------- step scenes & timers ---------- */
+   497→.step-card {
+   498→  background: var(--card); border: 0.5px solid var(--line); border-radius: var(--r-sm);
+   499→  padding: 12px; display: flex; flex-direction: column; gap: 10px; transition: opacity 0.2s;
+   500→}
+   501→.step-card.step-done { opacity: 0.55; }
+   502→.step-head { display: flex; gap: 12px; align-items: flex-start; }
+   503→.step-num { border: 0; width: 26px; height: 26px; border-radius: 50%; flex-shrink: 0; display: grid; place-items: center; background: var(--surface-alt); font-size: 12px; font-weight: 700; }
+   504→.step-done .step-num { background: var(--green); color: #fff; }
+   505→.step-text { font-size: 13.5px; font-weight: 600; line-height: 1.45; }
+   506→.step-done .step-text { text-decoration: line-through; }
+   507→.stepscene {
+   508→  width: 100%; height: auto; max-height: 120px; display: block;
+   509→  background: linear-gradient(180deg, #FFF7D6, #FFE1B4); border-radius: var(--r-sm);
+   510→}
+   511→.stepscene [class^='ss-'] { transform-box: fill-box; transform-origin: center; }
+   512→.ss-steam path, .ss-steam { animation: steam 2.2s ease-in-out infinite; }
+   513→.ss-bub circle { animation: bub 1.6s ease-in infinite; }
+   514→.ss-bub circle:nth-child(2) { animation-delay: 0.4s; }
+   515→.ss-bub circle:nth-child(3) { animation-delay: 0.8s; }
+   516→@keyframes bub { 0% { transform: translateY(0); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(-16px); opacity: 0; } }
+   517→.ss-sizzle { animation: sizzle 1.1s ease-in-out infinite alternate; }
+   518→@keyframes sizzle { from { transform: scale(1); } to { transform: scale(1.18); } }
+   519→.ss-spark { animation: spark 0.9s ease-in-out infinite; }
+   520→@keyframes spark { 0%, 100% { opacity: 0.2; } 50% { opacity: 1; } }
+   521→.ss-heat { animation: heat 2s ease-in-out infinite alternate; }
+   522→@keyframes heat { from { opacity: 0.12; } to { opacity: 0.4; } }
+   523→.ss-chop { animation: chop 1s ease-in-out infinite; }
+   524→@keyframes chop { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(7px); } }
+   525→.ss-split { animation: split 1s ease-in-out infinite; }
+   526→@keyframes split { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(-5px); } }
+   527→.ss-stir { transform-box: view-box; transform-origin: 50% 55%; animation: stirrot 2.4s linear infinite; }
+   528→@keyframes stirrot { from { transform: rotate(0); } to { transform: rotate(360deg); } }
+   529→.ss-whisk { animation: whisk 0.45s ease-in-out infinite alternate; }
+   530→@keyframes whisk { from { transform: rotate(-10deg); } to { transform: rotate(10deg); } }
+   531→.ss-tilt { animation: tilt 2s ease-in-out infinite; }
+   532→@keyframes tilt { 0%, 100% { transform: rotate(0); } 40%, 70% { transform: rotate(24deg); } }
+   533→.ss-flow { stroke-dasharray: 6 6; animation: flow 0.8s linear infinite; }
+   534→@keyframes flow { from { stroke-dashoffset: 12; } to { stroke-dashoffset: 0; } }
+   535→.ss-drop circle { animation: drop 1.4s ease-in infinite; }
+   536→.ss-drop circle:nth-child(2) { animation-delay: 0.3s; }
+   537→.ss-drop circle:nth-child(3) { animation-delay: 0.6s; }
+   538→@keyframes drop { 0% { transform: translateY(0); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(24px); opacity: 0; } }
+   539→.ss-shake { animation: shake 0.6s ease-in-out infinite; }
+   540→@keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-2px); } 75% { transform: translateX(2px); } }
+   541→.ss-fall circle { animation: fall 1.2s ease-in infinite; }
+   542→.ss-fall circle:nth-child(2) { animation-delay: 0.4s; }
+   543→@keyframes fall { 0% { transform: translateY(0); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(20px); opacity: 0; } }
+   544→.ss-tick { transform-box: view-box; transform-origin: 98px 20px; animation: tick 6s linear infinite; }
+   545→@keyframes tick { from { transform: rotate(0); } to { transform: rotate(360deg); } }
+   546→.ss-spin { transform-box: view-box; transform-origin: 50% 52%; animation: spin 0.5s linear infinite; }
+   547→@keyframes spin { from { transform: rotate(0); } to { transform: rotate(360deg); } }
+   548→.ss-vortex { animation: vortex 1s ease-in-out infinite alternate; }
+   549→@keyframes vortex { from { transform: scaleX(1); } to { transform: scaleX(0.6); } }
+   550→.ss-pat circle { animation: pat 1.2s ease-in-out infinite; }
+   551→.ss-pat circle:nth-child(2) { animation-delay: 0.2s; }
+   552→.ss-pat circle:nth-child(3) { animation-delay: 0.4s; }
+   553→@keyframes pat { 0%, 100% { transform: scale(1); } 50% { transform: scale(0.86); } }
+   554→.ss-snow { animation: snow 2s ease-in-out infinite; }
+   555→@keyframes snow { 0%, 100% { opacity: 0.4; transform: translateY(0); } 50% { opacity: 1; transform: translateY(3px); } }
+   556→.ss-drip path { animation: drip 1.2s ease-in infinite; }
+   557→.ss-drip path:nth-child(2) { animation-delay: 0.3s; }
+   558→.ss-drip path:nth-child(3) { animation-delay: 0.6s; }
+   559→@keyframes drip { 0% { transform: translateY(0); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(16px); opacity: 0; } }
+   560→.ss-roll { animation: roll 1.6s ease-in-out infinite alternate; }
+   561→@keyframes roll { from { transform: translateX(-8px); } to { transform: translateX(8px); } }
+   562→
+   563→.steptimer {
+   564→  display: flex; align-items: center; gap: 10px;
+   565→  background: var(--bg); border: 0.5px solid var(--line); border-radius: var(--r-pill); padding: 6px 10px;
+   566→}
+   567→.steptimer.run { border-color: var(--green); background: var(--green-light); }
+   568→.steptimer.done { border-color: var(--green); background: var(--green-light); }
+   569→.st-play {
+   570→  width: 30px; height: 30px; border-radius: 50%; border: 0; flex-shrink: 0;
+   571→  background: var(--green); color: #fff; font-size: 12px; display: grid; place-items: center;
+   572→}
+   573→.st-time { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 44px; }
+   574→.st-adj { display: flex; gap: 4px; margin-left: auto; }
+   575→.st-adj button, .st-reset {
+   576→  width: 24px; height: 24px; border-radius: 8px; border: 0.5px solid var(--line);
+   577→  background: var(--card); font-size: 12px; font-weight: 700;
+   578→}
+   579→.st-adj button:disabled { opacity: 0.4; }
+   580→
+   581→/* ---------- macrobar ---------- */
+   582→.macrobar { display: flex; flex-direction: column; gap: 6px; }
+   583→.macrobar-track { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--surface-alt); }
+   584→.macrobar-track i { display: block; height: 100%; transition: width 0.5s; }
+   585→.macrobar-legend { display: flex; gap: 12px; font-size: 11.5px; font-weight: 600; color: var(--muted); }
+   586→.macrobar-legend span { display: inline-flex; align-items: center; gap: 5px; }
+   587→.macrobar-legend i { width: 8px; height: 8px; border-radius: 3px; display: inline-block; }
+   588→
+   589→/* ---------- week ---------- */
+   590→.week-actions {
+   591→  display: flex; flex-wrap: nowrap; gap: 8px;
+   592→  padding: 2px 20px 14px;
+   593→  overflow-x: auto;
+   594→  overscroll-behavior-x: contain;
+   595→  -webkit-overflow-scrolling: touch;
+   596→  scrollbar-width: none;
+   597→}
+   598→.week-actions::-webkit-scrollbar { display: none; }
+   599→.week-actions .btn {
+   600→  flex: 0 0 auto;
+   601→  min-width: max-content;
+   602→  white-space: nowrap;
+   603→  padding-left: 16px;
+   604→  padding-right: 16px;
+   605→}
+   606→.week-list { display: flex; flex-direction: column; gap: 10px; padding: 0 20px; }
+   607→.day-card { background: var(--card); border: 0.5px solid var(--line); border-radius: var(--r-md); box-shadow: none; overflow: hidden; }
+   608→.day-head {
+   609→  width: 100%; display: flex; align-items: center; gap: 10px;
+   610→  background: none; border: 0; padding: 14px 16px; text-align: left;
+   611→}
+   612→.day-head b { font-size: 14px; display: flex; align-items: center; gap: 8px; min-width: 86px; }
+   613→.today-dot {
+   614→  font-style: normal; font-size: 9.5px; font-weight: 700; text-transform: uppercase;
+   615→  background: var(--orange); color: #fff; padding: 2px 7px; border-radius: 7px; letter-spacing: 0.05em;
+   616→}
+   617→.day-head > span:nth-child(2) { flex: 1; font-size: 15px; letter-spacing: 2px; }
+   618→.day-kcal { font-size: 11.5px; color: var(--muted); font-weight: 700; white-space: nowrap; }
+   619→.day-chevron { color: var(--muted); font-size: 18px; width: 20px; text-align: center; }
+   620→.day-meals { border-top: 1px solid var(--line-soft); padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+   621→.day-meal { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+   622→.day-meal-main {
+   623→  flex: 1; display: flex; align-items: center; gap: 12px; text-align: left;
+   624→  background: none; border: 0; padding: 8px; border-radius: var(--r-sm); min-width: 0;
+   625→}
+   626→.day-meal-main:active { background: rgba(36, 31, 32, 0.04); }
+   627→.day-meal-emoji { font-size: 22px; }
+   628→.day-meal-thumb { width: 44px; height: 44px; flex-shrink: 0; display: grid; place-items: center; }
+   629→.swap-thumb { width: 48px; height: 48px; flex-shrink: 0; display: grid; place-items: center; }
+   630→.day-meal-main b { font-size: 13px; display: block; line-height: 1.25; }
+   631→.swap-btn {
+   632→  width: 36px; height: 36px; border-radius: var(--r-sm); border: 0.5px solid var(--line);
+   633→  background: var(--bg); font-size: 15px; flex-shrink: 0;
+   634→}
+   635→.swap-list { display: flex; flex-direction: column; gap: 8px; }
+   636→.swap-item {
+   637→  display: flex; gap: 12px; align-items: center; text-align: left;
+   638→  background: var(--bg); border: 0.5px solid var(--line); border-radius: var(--r-sm); padding: 12px;
+   639→}
+   640→.swap-item > span { font-size: 24px; }
+   641→.swap-item b { font-size: 13.5px; display: block; }
+   642→.swap-item div span { font-size: 11.5px; color: var(--muted); font-weight: 600; }
+   643→
+   644→/* ---------- market ---------- */
+   645→.cart-list { display: flex; flex-direction: column; gap: 8px; }
+   646→.cart-item {
+   647→  display: flex; align-items: center; gap: 10px;
+   648→  background: var(--card); border: 0.5px solid var(--line); border-radius: var(--r-sm); padding: 10px 12px;
+   649→}
+   650→.cart-emoji { font-size: 22px; }
+   651→.cart-info { flex: 1; min-width: 0; }
+   652→.cart-info b { font-size: 12.5px; display: block; line-height: 1.25; }
+   653→.cart-info span { font-size: 11px; color: var(--muted); font-weight: 600; }
+   654→.stepper { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+   655→.stepper button {
+   656→  width: 26px; height: 26px; border-radius: var(--r-sm); border: 0.5px solid var(--line);
+   657→  background: var(--bg); font-size: 13px; font-weight: 700;
+   658→}
+   659→.stepper span { font-size: 11px; font-weight: 700; min-width: 52px; text-align: center; }
+   660→.store-list { display: flex; flex-direction: column; gap: 10px; }
+   661→.store-card {
+   662→  text-align: left; background: var(--card); border: 1px solid var(--line);
+   663→  border-radius: var(--r-md); padding: 14px; transition: border-color 0.2s, transform 0.15s;
+   664→  box-shadow: none;
+   665→}
+   666→.store-card:active { transform: scale(0.985); }
+   667→.store-active { border-color: var(--green); border-width: 1.5px; }
+   668→.store-top { display: flex; align-items: center; gap: 12px; }
+   669→.store-emoji { font-size: 24px; }
+   670→.store-name { flex: 1; min-width: 0; }
+   671→.store-name b { font-size: 14px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+   672→.store-name span { font-size: 11px; color: var(--muted); font-weight: 600; }
+   673→.badge-best {
+   674→  font-style: normal; font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
+   675→  background: var(--green); color: #fff; padding: 3px 8px; border-radius: 7px;
+   676→}
+   677→.store-total { text-align: right; }
+   678→.store-total b { font-size: 15px; display: block; }
+   679→.store-diff { font-size: 11px; color: var(--red); font-weight: 700; }
+   680→.store-sub { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 9px; font-size: 11px; color: var(--muted); font-weight: 600; }
+   681→.checkout-bar {
+   682→  position: sticky; bottom: 92px; margin: 20px 14px 0;
+   683→  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+   684→  background: var(--ink); color: #fff; border-radius: var(--r-md); padding: 14px 18px;
+   685→  box-shadow: var(--shadow-float); z-index: 30;
+   686→}
+   687→.checkout-bar b { font-size: 17px; display: block; }
+   688→.checkout-bar span { font-size: 11px; opacity: 0.75; font-weight: 700; }
+   689→.checkout-bar .btn { background: var(--yellow); color: var(--ink); flex-shrink: 0; }
+   690→.summary { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+   691→.summary > div { display: flex; justify-content: space-between; font-size: 13.5px; font-weight: 600; }
+   692→.summary-total { border-top: 1px solid var(--line); padding-top: 10px; font-size: 15px !important; }
+   693→.summary-total b { font-size: 17px; }
+   694→.points-toggle {
+   695→  width: 100%; display: flex; justify-content: space-between; align-items: center;
+   696→  background: rgba(255, 222, 0, 0.14); border: 0.5px solid rgba(255, 222, 0, 0.5);
+   697→  border-radius: var(--r-sm); padding: 12px 14px; font-size: 13px; font-weight: 700; margin-bottom: 12px;
+   698→}
+   699→.points-toggle.on { background: rgba(255, 222, 0, 0.3); }
+   700→.earn-line { font-size: 12.5px; font-weight: 700; color: var(--muted); margin: 12px 0; text-align: center; }
+   701→.success { padding: 50px 24px; text-align: center; display: flex; flex-direction: column; gap: 14px; align-items: center; }
+   702→.success-emoji { font-size: 60px; animation: pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+   703→@keyframes pop { from { transform: scale(0); } to { transform: scale(1); } }
+   704→.success h1 { font-size: 22px; text-transform: uppercase; letter-spacing: 0.02em; }
+   705→.success > p { color: var(--muted); font-weight: 600; font-size: 13.5px; }
+   706→.success-grid { display: flex; gap: 10px; width: 100%; }
+   707→.success-grid > div {
+   708→  flex: 1; background: var(--card); border: 0.5px solid var(--line); border-radius: var(--r-md);
+   709→  padding: 14px 8px; display: flex; flex-direction: column; gap: 3px; box-shadow: none;
+   710→}
+   711→.success-grid b { font-size: 15px; }
+   712→.success-grid span { font-size: 10.5px; color: var(--muted); font-weight: 700; }
+   713→.success .btn-row { width: 100%; }
+   714→
+   715→/* ---------- cabinet ---------- */
+   716→.wallet { position: relative; margin: 0 14px; border-radius: var(--r-lg); overflow: hidden; box-shadow: var(--shadow-float); }
+   717→.wallet-inner { position: relative; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+   718→.wallet-row { display: flex; justify-content: space-between; gap: 12px; }
+   719→.wallet-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: rgba(36, 31, 32, 0.6); display: block; }
+   720→.wallet-value { font-family: var(--font-display); font-size: 22px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.02em; }
+   721→.wallet-actions { display: flex; gap: 10px; }
+   722→.wallet-hint { font-size: 11px; font-weight: 700; color: rgba(36, 31, 32, 0.6); }
+   723→.order-list { display: flex; flex-direction: column; gap: 10px; }
+   724→.order-card { background: var(--card); border: 0.5px solid var(--line); border-radius: var(--r-md); padding: 14px; box-shadow: none; }
+   725→.order-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+   726→.order-top b { font-size: 14px; }
+   727→.order-status {
+   728→  font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
+   729→  background: rgba(255, 222, 0, 0.2); color: #8a6510; padding: 4px 9px; border-radius: 8px;
+   730→}
+   731→.order-status.ok { background: var(--green-light); color: var(--green-deep); }
+   732→.order-meta { font-size: 11.5px; color: var(--muted); font-weight: 700; }
+   733→.order-bottom { display: flex; justify-content: space-between; align-items: center; margin-top: 9px; font-size: 12px; font-weight: 700; }
+   734→.tx-list li {
+   735→  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+   736→  padding: 11px 0; border-bottom: 1px dashed var(--line-soft); font-size: 13px;
+   737→}
+   738→.tx-list li div b { display: block; font-size: 13px; }
+   739→.tx-list li div span { font-size: 11px; color: var(--muted); font-weight: 700; }
+   740→.partner-status {
+   741→  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+   742→  background: var(--card); border: 0.5px solid var(--line); border-radius: var(--r-sm);
+   743→  padding: 12px 14px; margin-top: 12px;
+   744→}
+   745→.partner-status b { font-size: 13px; display: block; }
+   746→.partner-status span { font-size: 11px; color: var(--muted); font-weight: 700; }
+   747→.partner-form { margin-top: 14px; background: var(--card); border: 0.5px solid var(--line); border-radius: var(--r-md); padding: 16px; }
+   748→.plan-list { display: flex; flex-direction: column; gap: 10px; }
+   749→.plan-card {
+   750→  text-align: left; background: var(--bg); border: 1.5px solid var(--line);
+   751→  border-radius: var(--r-sm); padding: 13px 14px; transition: border-color 0.2s;
+   752→}
+   753→.plan-on { border-color: var(--green); background: var(--green-light); }
+   754→.plan-top { display: flex; justify-content: space-between; align-items: baseline; }
+   755→.plan-top b { font-size: 14px; }
+   756→.plan-top span { font-weight: 700; font-size: 14px; }
+   757→.plan-top i { font-style: normal; font-size: 11px; color: var(--muted); }
+   758→.plan-commission { font-size: 11.5px; font-weight: 700; color: var(--green-deep); display: block; margin: 2px 0 6px; }
+   759→.plan-card ul { margin-top: 6px; display: flex; flex-direction: column; gap: 3px; }
+   760→.plan-card li { font-size: 12px; font-weight: 600; color: var(--muted); padding-left: 14px; position: relative; }
+   761→.plan-card li::before { content: '✓'; position: absolute; left: 0; color: var(--green); font-weight: 800; }
+   762→.accordion { background: var(--card); border: 0.5px solid var(--line); border-radius: var(--r-sm); margin-bottom: 8px; overflow: hidden; }
+   763→.accordion > button {
+   764→  width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 10px;
+   765→  background: none; border: 0; padding: 13px 14px; text-align: left;
+   766→}
+   767→.accordion > button b { font-size: 13px; }
+   768→.accordion > button span { color: var(--muted); font-size: 17px; }
+   769→.accordion p { padding: 0 14px 14px; font-size: 12.5px; font-weight: 600; color: rgba(36, 31, 32, 0.75); line-height: 1.55; }
+   770→
+   771→/* ---------- role cabinets ---------- */
+   772→.role-head { display: flex; align-items: center; gap: 14px; padding: 8px 20px 4px; }
+   773→.role-emoji {
+   774→  font-size: 30px; width: 62px; height: 62px; flex-shrink: 0;
+   775→  display: grid; place-items: center;
+   776→  background: linear-gradient(135deg, #FFF7D6, #FFE1B4); border-radius: var(--r-lg);
+   777→}
+   778→.role-head h1 { font-size: 21px; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.02em; font-weight: 700; }
+   779→.role-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+   780→.stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+   781→.stats-grid > div {
+   782→  background: var(--card); border: 0.5px solid var(--line); border-radius: var(--r-md);
+   783→  padding: 14px 10px; text-align: center; box-shadow: none;
+   784→  display: flex; flex-direction: column; gap: 3px;
+   785→}
+   786→.stats-grid b { font-family: var(--font-display); font-size: 15px; text-transform: uppercase; letter-spacing: 0.02em; }
+   787→.stats-grid span { font-size: 10.5px; color: var(--muted); font-weight: 700; }
+   788→.info-card {
+   789→  background: var(--card); border: 0.5px solid var(--line); border-radius: var(--r-md);
+   790→  padding: 6px 16px; box-shadow: none;
+   791→}
+   792→.info-row {
+   793→  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+   794→  padding: 11px 0; border-bottom: 1px dashed var(--line-soft); font-size: 13px;
+   795→}
+   796→.info-row:last-child { border-bottom: 0; }
+   797→.info-row span { color: var(--muted); font-weight: 700; }
+   798→.info-row b { font-size: 13px; }
+   799→.plan-features { padding: 10px 0 12px; display: flex; flex-direction: column; gap: 4px; }
+   800→.plan-features li { font-size: 12px; font-weight: 600; color: var(--muted); padding-left: 16px; position: relative; }
+   801→.plan-features li::before { content: '✓'; position: absolute; left: 0; color: var(--green); font-weight: 800; }
+   802→.entry-card {
+   803→  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+   804→  text-align: left; background: var(--card); border: 1px dashed rgba(36, 31, 32, 0.25);
+   805→  border-radius: var(--r-md); padding: 15px 16px; transition: border-color 0.2s;
+   806→}
+   807→.entry-card:hover { border-color: var(--green); }
+   808→.entry-card b { font-size: 13.5px; }
+   809→.entry-card p { font-size: 12px; color: var(--muted); font-weight: 600; margin-top: 3px; }
+   810→.entry-card > span { color: var(--green); font-size: 18px; font-weight: 700; }
+   811→.link-card {
+   812→  width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 10px;
+   813→  background: var(--green-light); border: 1px solid rgba(36, 189, 60, 0.35);
+   814→  border-radius: var(--r-sm); padding: 13px 15px;
+   815→}
+   816→.link-card b { font-size: 13.5px; color: var(--green-deep); }
+   817→.link-card span { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--green); }
+   818→
+   819→/* ---------- forms ---------- */
+   820→.form { display: flex; flex-direction: column; gap: 14px; }
+   821→.field { display: flex; flex-direction: column; gap: 6px; }
+   822→.field-label { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+   823→.field-hint { font-size: 11.5px; color: var(--muted); font-weight: 600; }
+   824→.field input, .field select {
+   825→  background: var(--card); border: 0.5px solid var(--line); border-radius: var(--r-btn);
+   826→  padding: 12px 14px; outline: none; font-weight: 600; width: 100%;
+   827→  transition: border-color 0.2s;
+   828→}
+   829→.field input:focus, .field select:focus { border-color: var(--green); }
+   830→.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+   831→.emoji-row { display: flex; gap: 8px; flex-wrap: wrap; }
+   832→.emoji-pick {
+   833→  width: 44px; height: 44px; font-size: 22px; border-radius: var(--r-md);
+   834→  border: 1.5px solid var(--line); background: var(--bg); transition: all 0.15s;
+   835→}
+   836→.emoji-pick.on { border-color: var(--green); background: var(--green-light); transform: scale(1.06); }
+   837→.kcal-preview {
+   838→  background: linear-gradient(135deg, #FFF7D6, #FFE1B4);
+   839→  border-radius: var(--r-md); padding: 14px; display: flex; flex-direction: column; gap: 10px;
+   840→}
+   841→.kcal-preview b { font-family: var(--font-display); font-size: 18px; text-transform: uppercase; letter-spacing: 0.02em; }
+   842→.family-list { display: flex; flex-direction: column; gap: 10px; margin: 12px 0 16px; }
+   843→.family-card {
+   844→  display: flex; align-items: center; gap: 12px; text-align: left;
+   845→  background: var(--bg); border: 0.5px solid var(--line); border-radius: var(--r-md); padding: 13px 14px;
+   846→}
+   847→.family-emoji { font-size: 28px; }
+   848→.family-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+   849→.family-info b { font-size: 14px; }
+   850→.family-info > span { font-size: 11.5px; color: var(--muted); font-weight: 700; }
+   851→.family-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+   852→
+   853→/* ---------- sheet ---------- */
+   854→.sheet-backdrop {
+   855→  position: fixed; inset: 0; z-index: 50;
+   856→  background: rgba(36, 31, 32, 0.45);
+   857→  backdrop-filter: blur(3px);
+   858→  display: flex; align-items: flex-end; justify-content: center;
+   859→  animation: fadeIn 0.2s ease both;
+   860→}
+   861→.sheet {
+   862→  width: 100%; max-width: 480px; max-height: 88dvh;
+   863→  background: var(--bg); border-radius: var(--r-lg) var(--r-lg) 0 0;
+   864→  padding: 10px 20px calc(24px + env(safe-area-inset-bottom));
+   865→  overflow-y: auto; overscroll-behavior: contain;
+   866→  animation: slideUp 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+   867→}
+   868→.sheet-tall { max-height: 92dvh; }
+   869→@keyframes slideUp { from { transform: translateY(60px); opacity: 0.4; } to { transform: none; opacity: 1; } }
+   870→.sheet-grip { width: 40px; height: 4px; border-radius: 2px; background: rgba(36, 31, 32, 0.15); margin: 2px auto 12px; }
+   871→.sheet-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+   872→.sheet-head h3 { font-size: 17px; text-transform: none; letter-spacing: 0; font-weight: 700; }
+   873→.sheet-body { display: flex; flex-direction: column; }
+   874→
+   875→/* ---------- misc ---------- */
+   876→.empty { text-align: center; padding: 60px 24px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+   877→.empty-emoji { font-size: 54px; }
+   878→.empty b { font-size: 16px; font-family: var(--font-display); text-transform: uppercase; letter-spacing: 0.02em; }
+   879→.empty p { color: var(--muted); font-size: 13px; font-weight: 600; max-width: 30ch; }
+   880→.toasts {
+   881→  position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
+   882→  z-index: 80; display: flex; flex-direction: column; gap: 8px; width: min(92vw, 420px);
+   883→  pointer-events: none;
+   884→}
+   885→.toast {
+   886→  background: var(--ink); color: #fff; font-size: 13px; font-weight: 700;
+   887→  border-radius: var(--r-md); padding: 12px 16px; text-align: center;
+   888→  box-shadow: var(--shadow-float);
+   889→  animation: toastIn 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+   890→}
+   891→@keyframes toastIn { from { transform: translateY(-16px); opacity: 0; } to { transform: none; opacity: 1; } }
+   892→
+   893→/* ============================================
+   894→   НОВЫЕ СТИЛИ — доработка (без ломания старого)
+   895→   ============================================ */
+   896→
+   897→/* --- Аватары (иллюстрированные по умолчанию + фото) --- */
+   898→.avatar { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; overflow: hidden; flex-shrink: 0; line-height: 0; }
+   899→.avatar-svg { display: block; }
+   900→.avatar-photo { background: #fff; border: 0.5px solid var(--line); }
+
+[showing lines 1-900 of 2121; use offset=901 with limit to continue reading]

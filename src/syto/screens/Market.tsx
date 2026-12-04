@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Sheet, Segmented, Empty, useToast } from '../components/ui';
 import Tilt from '../components/Tilt';
 import ProdGlyph from '../components/ProdGlyph';
@@ -10,6 +10,10 @@ import {
   REGIONS, regionById, storesInRegion, searchCities,
   type CitySearchRow,
 } from '../data/products';
+import {
+  chainOffersFor, chainTotals, bestOffer, chainById, OFFERS_META,
+  type ChainOffer,
+} from '../data/chains';
 import {
   fmtRub, cartSafetyAudit, aggregateCart, buildWeek, cartPerMember, activeCartItems,
   applyFridgeToCart, fridgeAvailableForCart,
@@ -104,6 +108,10 @@ export default function Market({ go }: { go: (tab: string) => void }) {
   const [method, setMethod] = useState<'sbp' | 'card' | 'balance'>('sbp');
   const [usePoints, setUsePoints] = useState(false);
   const [success, setSuccess] = useState<Order | null>(null);
+  // Офферы сетей: грузим с сервера (/api/market/offers) — привязка данных магазинов;
+  // пока грузится или при ошибке — тот же фид считается локально (детерминированный)
+  const [apiOffers, setApiOffers] = useState<Record<string, ChainOffer[]> | null>(null);
+  const [priceForId, setPriceForId] = useState<string | null>(null);
 
   const cart = state.cart;
   const region = useMemo(() => regionById(state.regionId) ?? REGIONS[0], [state.regionId]);
@@ -139,6 +147,49 @@ export default function Market({ go }: { go: (tab: string) => void }) {
     const max = Math.max(...rows.map((r) => r.total));
     return { rows, min, max };
   }, [active, region.id, regionStores]);
+
+  /* --- ПРИВЯЗКА ДАННЫХ СЕТЕЙ: офферы по каждой позиции корзины --- */
+  const offersSignature = cart.map((i) => `${i.productId}:${i.grams}`).join(',');
+  useEffect(() => {
+    if (cart.length === 0) return;
+    const ctrl = new AbortController();
+    const ids = cart.map((i) => i.productId).join(',');
+    const grams = cart.map((i) => i.grams).join(',');
+    fetch(`/api/market/offers?region=${encodeURIComponent(region.id)}&ids=${ids}&grams=${grams}`, { signal: ctrl.signal })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error('bad status'))))
+      .then((d) => setApiOffers(d.offers ?? null))
+      .catch(() => { /* фолбэк — локальный детерминированный фид */ });
+    return () => ctrl.abort();
+  }, [offersSignature, region.id]);
+
+  const offersFor = (productId: string, grams: number): ChainOffer[] =>
+    apiOffers?.[productId] ?? chainOffersFor(productId, grams, region.id);
+
+  // Итоги по сетям: где дешевле вся корзина + сколько из этого промо-скидки
+  const chainRows = useMemo(
+    () => chainTotals(active, region.id),
+    [active, region.id],
+  );
+  const bestChain = chainRows[0];
+  const selChain = comparison.rows.find((r) => r.s.id === store.id);
+  const chainSaving = bestChain && selChain ? Math.max(0, selChain.items - bestChain.total) : 0;
+  // «Скидки недели»: позиции с самым крупным промо (Едадил-паттерн «жёлтый ценник»)
+  const weekPromos = useMemo(() => {
+    const rows: { productId: string; name: string; emoji: string; chainId: string; price: number; oldPrice: number; discountPct: number; promo?: string }[] = [];
+    for (const i of active) {
+      const p = PRODUCTS.find((x) => x.id === i.productId);
+      if (!p) continue;
+      const offers = apiOffers?.[i.productId] ?? chainOffersFor(i.productId, i.grams, region.id);
+      const o = bestOffer(offers);
+      if (o?.oldPrice && o.discountPct && o.discountPct >= 15) {
+        rows.push({ productId: i.productId, name: p.name, emoji: p.emoji, chainId: o.chainId, price: o.price, oldPrice: o.oldPrice, discountPct: o.discountPct, promo: o.promo });
+      }
+    }
+    return rows.sort((a, b) => b.discountPct - a.discountPct).slice(0, 4);
+  }, [active, apiOffers, region.id]);
+  const offersProduct = priceForId
+    ? cart.find((i) => i.productId === priceForId)
+    : null;
 
   // ПОВТОРНАЯ аллергенная проверка корзины против АКТУАЛЬНЫХ профилей (ТЗ п.18):
   // профиль или состав могли измениться после добавления товаров.
@@ -332,6 +383,12 @@ export default function Market({ go }: { go: (tab: string) => void }) {
             const atHome = state.pantry.includes(i.productId);
             const fridgeHave = fridgeAvailable.find((x) => x.productId === i.productId)?.available ?? 0;
             const fridgeLeft = Math.max(0, i.grams - fridgeHave);
+            // Привязка данных сетей: лучший оффер для этой позиции
+            const offers = offersFor(i.productId, Math.max(fridgeLeft, i.grams));
+            const best = bestOffer(offers);
+            const bestChainMeta = best ? chainById(best.chainId) : null;
+            const inStoreCost = Math.round(itemCost(i.productId, fridgeLeft, store.id, region.id));
+            const cheaperElsewhere = !!best && !!bestChainMeta && best.price < inStoreCost;
             return (
               <li key={i.productId} className={'cart-item' + (atHome ? ' cart-item-home' : '')}>
                 <span className="cart-emoji"><ProdGlyph id={p.id} emoji={p.emoji} size={22} /></span>
@@ -342,8 +399,15 @@ export default function Market({ go }: { go: (tab: string) => void }) {
                       ? '🏠 есть дома — не покупаем'
                       : fridgeLeft === 0
                         ? '🧊 всё есть в холодильнике — не покупаем'
-                        : `${fmtRub(Math.round(itemCost(i.productId, fridgeLeft, store.id, region.id)))} в ${store.name}`}
+                        : cheaperElsewhere
+                          ? <>от <b>{fmtRub(best!.price)}</b> в {bestChainMeta!.emoji} {bestChainMeta!.name}{best!.discountPct ? <i className="badge-disc">−{best!.discountPct}%</i> : null}</>
+                          : `${fmtRub(inStoreCost)} в ${store.name}`}
                   </span>
+                  {!atHome && fridgeLeft > 0 && (
+                    <button className="prices-link" onClick={() => setPriceForId(i.productId)}>
+                      все цены сетей ›
+                    </button>
+                  )}
                   {fridgeHave > 0 && !atHome && (
                     <span className="cart-fridge-line">
                       🧊 {fridgeHave} г в холодильнике → купить {fridgeLeft} г
@@ -379,6 +443,46 @@ export default function Market({ go }: { go: (tab: string) => void }) {
         </ul>
       </section>
 
+      {/* ПРИВЯЗКА ДАННЫХ СЕТЕЙ: скидки недели и «где дешевле вся корзина» */}
+      {(weekPromos.length > 0 || chainSaving > 0) && (
+        <section className="section">
+          <div className="section-head">
+            <h2>Скидки недели · сети</h2>
+            <span className="hint">фид обновляется каждую неделю</span>
+          </div>
+          {chainSaving > 0 && bestChain && (
+            <div className="savings-banner">
+              <span className="savings-emoji" aria-hidden>💰</span>
+              <p>
+                Вся корзина в <b>{chainById(bestChain.chainId)?.name}</b> стоит <b>{fmtRub(bestChain.total)}</b> —
+                это на <b>{fmtRub(chainSaving)}</b> дешевле выбранного магазина.
+              </p>
+            </div>
+          )}
+          {weekPromos.length > 0 && (
+            <ul className="promo-list">
+              {weekPromos.map((w) => (
+                <li key={w.productId} className="promo-row">
+                  <span className="promo-emoji" aria-hidden>{w.emoji}</span>
+                  <div className="promo-info">
+                    <b>{w.name}</b>
+                    <span>{chainById(w.chainId)?.emoji} {chainById(w.chainId)?.name}{w.promo ? ` · ${w.promo}` : ''}</span>
+                  </div>
+                  <div className="promo-price">
+                    <b>{fmtRub(w.price)}</b>
+                    <s>{fmtRub(w.oldPrice)}</s>
+                    <i className="badge-disc">−{w.discountPct}%</i>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="hint">
+            <span className="demo-mark">{OFFERS_META.sourceLabel}.</span> {OFFERS_META.note}
+          </p>
+        </section>
+      )}
+
       <section className="section">
         <div className="section-head"><h2>Где выгоднее</h2></div>
         <div className="store-list">
@@ -413,7 +517,7 @@ export default function Market({ go }: { go: (tab: string) => void }) {
           })}
         </div>
         {comparison.max > comparison.min && (
-          <p className="hint">Экономия до {fmtRub(comparison.max - comparison.min)} на одной корзине. <span className="demo-mark">Цены демо — рассчитываются по формуле, реальные API партнёров не подключены.</span></p>
+          <p className="hint">Экономия до {fmtRub(comparison.max - comparison.min)} на одной корзине. <span className="demo-mark">Цены — еженедельный фид сетей (демо); реальные API партнёров не подключены.</span></p>
         )}
       </section>
 
@@ -518,6 +622,52 @@ export default function Market({ go }: { go: (tab: string) => void }) {
         onClose={() => setRegionOpen(false)}
         onPick={pickCity}
       />
+
+      {/* «Все цены сетей» по одной позиции (Едадил-паттерн: старая цена, −%, наличие) */}
+      <Sheet
+        open={!!offersProduct}
+        onClose={() => setPriceForId(null)}
+        title={`Цены · ${offersProduct ? PRODUCTS.find((p) => p.id === offersProduct.productId)?.name ?? '' : ''}`}
+        tall
+      >
+        {offersProduct && (() => {
+          const p = PRODUCTS.find((x) => x.id === offersProduct.productId)!;
+          const sorted = [...offersFor(offersProduct.productId, offersProduct.grams)].sort((a, b) => a.price - b.price);
+          const bestId = sorted.find((o) => o.availability !== 'out')?.chainId;
+          return (
+            <>
+              <p className="hint" style={{ marginTop: 0 }}>
+                Позиция {offersProduct.grams} {p.unit} · город «{region.name}» · сравнение всех сетей
+              </p>
+              <ul className="offer-list">
+                {sorted.map((o) => {
+                  const c = chainById(o.chainId);
+                  const isBest = o.chainId === bestId;
+                  return (
+                    <li key={o.chainId} className={'offer-row' + (isBest ? ' offer-best' : '')}>
+                      <span className="chain-emoji" style={{ background: (c?.color ?? '#888') + '22' }} aria-hidden>{c?.emoji}</span>
+                      <div className="offer-chain">
+                        <b>{c?.name} {isBest && <i className="badge-best">дешевле всего</i>}</b>
+                        <span>
+                          {o.loyalty ? `${o.loyalty} · ` : ''}
+                          {o.availability === 'out' ? 'нет в наличии' : o.availability === 'low' ? 'мало — успей взять' : 'есть в наличии'}
+                        </span>
+                      </div>
+                      <div className="offer-price">
+                        {o.oldPrice && <s>{fmtRub(o.oldPrice)}</s>}
+                        <b className={o.availability === 'out' ? 'muted' : ''}>{fmtRub(o.price)}</b>
+                        {o.discountPct ? <i className="badge-disc">−{o.discountPct}%</i> : null}
+                        {o.promo && <i className="promo-tag">{o.promo}</i>}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+              <p className="hint">Цены — на граммовку позиции корзины, с учётом региона. Перед покупкой проверяйте этикетку и цену в магазине.</p>
+            </>
+          );
+        })()}
+      </Sheet>
     </div>
   );
 }

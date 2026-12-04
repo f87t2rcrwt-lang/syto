@@ -3,17 +3,19 @@ import Shader from '../components/Shader';
 import Tilt from '../components/Tilt';
 import DishVisual from '../components/DishVisual';
 import Avatar from '../components/Avatar';
+import TargetsSheet from '../components/TargetsSheet';
 import { Ring, useToast } from '../components/ui';
 import { useStore } from '../state/store';
 import {
   buildWeek, memberMacros, mealKcalForMember, aggregateCart,
-  SLOT_LABEL, DAYS, mealForMember, eatenKey, eatenKcalForMember,
+  SLOT_LABEL, DAYS, mealForMember, eatenKey, eatenKcalForMember, kcalRange,
 } from '../lib/nutrition';
+import { kcalReliability } from '../lib/science';
 import {
   buildTodaySlides, classifySwipe, clampIndex, resolveSlideIndex,
   fallbackDishPhoto, SWIPE_THRESHOLD_PX, type ShowcaseSlide,
 } from '../lib/showcase';
-import type { MealSlot } from '../lib/types';
+import type { MealSlot, Member } from '../lib/types';
 import { RecipeSheet } from './Recipes';
 import { FamilySheet } from './Family';
 import { SwapSheet, type SwapTarget } from '../components/SwapSheet';
@@ -25,6 +27,11 @@ export default function Today({ go }: { go: (tab: string) => void }) {
   const [familyOpen, setFamilyOpen] = useState(false);
   const [profileId, setProfileId] = useState<string | null>(null);
   const [swap, setSwap] = useState<SwapTarget | null>(null);
+  // «Как считаем?» — персональный разбор ориентира конкретного человека.
+  // Храним ID и берём свежего member из стейта: после смены активности/аппетита
+  // внутри шита ориентир должен пересчитаться на глазах.
+  const [targetsForId, setTargetsForId] = useState<string | null>(null);
+  const targetsMember = state.members.find((m) => m.id === targetsForId) ?? null;
 
   const dayIndex = (new Date().getDay() + 6) % 7;
   const week = useMemo(
@@ -122,6 +129,13 @@ export default function Today({ go }: { go: (tab: string) => void }) {
       </>
     );
 
+  // «Готовить →» из hero: открываем блюдо активного приёма пищи
+  const cookNow = () => {
+    const s = slides[activeIdx];
+    if (!s || s.dishes.length === 0) return;
+    setRecipeId(s.dishes[0].recipeId);
+  };
+
   // Наше фото блюда: если семья загрузила фото — показываем его вместо стокового
   const photoFor = (s: ShowcaseSlide): string | undefined => {
     const id = s.dishes[0]?.recipeId;
@@ -142,13 +156,18 @@ export default function Today({ go }: { go: (tab: string) => void }) {
               <i>＋</i>
             </button>
           </div>
-          <h1 className="hero-title">Что приготовить?<br /><em>Уже решено.</em></h1>
+          <h1 className="hero-title">Что готовим<br /><em>сегодня?</em></h1>
           <p className="hero-sub">
             План на сегодня для {state.members.length} человек · ≈{planKcal.toLocaleString('ru-RU')} ккал на всех
           </p>
-          <button className="btn btn-green hero-cta" onClick={buildCart}>
-            🧺 Собрать корзину на неделю
-          </button>
+          <div className="hero-cta-row">
+            <button className="btn btn-green hero-cta" onClick={cookNow}>
+              Готовить →
+            </button>
+            <button className="btn btn-dark hero-cta" onClick={buildCart}>
+              🧺 Корзина на неделю
+            </button>
+          </div>
         </div>
       </section>
 
@@ -238,28 +257,56 @@ export default function Today({ go }: { go: (tab: string) => void }) {
         )}
       </section>
 
+      {/* Чипсы приёмов пищи (как категории у Food.ru): ребёнок тапает «Обед» — видит обед */}
+      {slides.length > 1 && (
+        <div className="meal-chips" role="tablist" aria-label="Приёмы пищи">
+          {slides.map((s, i) => (
+            <button
+              key={s.slot}
+              role="tab"
+              aria-selected={i === activeIdx}
+              className={'meal-chip' + (i === activeIdx ? ' on' : '')}
+              onClick={() => goSlide(i)}
+            >
+              {SLOT_LABEL[s.slot]}
+            </button>
+          ))}
+        </div>
+      )}
+
       <section className="section">
         <div className="section-head">
           <h2>Ориентиры на сегодня</h2>
-          <button className="link" onClick={() => { setProfileId(null); setFamilyOpen(true); }}>Семья →</button>
+          <span className="hint">у каждого свой</span>
         </div>
-        <div className="members-row">
+        <div className="target-cards">
           {state.members.map((m) => {
             const macros = memberMacros(m);
+            const range = kcalRange(m);
+            const rel = kcalReliability(m);
             const eaten = today.reduce(
               (s, meal) => s + eatenKcalForMember(meal, m.id, state.eaten[eatenKey(dayIndex, meal.slot, m.id)]),
               0,
             );
             return (
-              <button key={m.id} className="member-pill" onClick={() => openProfile(m.id)} title={`Профиль: ${m.name}`}>
-                <Ring value={eaten} max={macros.kcal} size={64} stroke={6} label={<Avatar member={m} size={40} />} />
-                <b>{m.name}</b>
-                <span>{eaten} / {macros.kcal}</span>
+              <button key={m.id} className="target-card" onClick={() => setTargetsForId(m.id)} title={`Как считаем ориентир: ${m.name}`}>
+                <Ring value={eaten} max={macros.kcal} size={56} stroke={6} label={<Avatar member={m} size={36} />} />
+                <div className="target-info">
+                  <b>{m.name} {rel.status === 'needs-specialist' && <span aria-hidden>🩺</span>}</b>
+                  <span className="target-range">{range[0].toLocaleString('ru-RU')}–{range[1].toLocaleString('ru-RU')} ккал/день</span>
+                  <span className="target-fact">
+                    сегодня {eaten.toLocaleString('ru-RU')} ккал · Б {macros.p} · Ж {macros.f} · У {macros.c}
+                  </span>
+                </div>
+                <span className="target-how" aria-hidden>как считаем ›</span>
               </button>
             );
           })}
         </div>
-        <p className="hint">Кольца показывают, сколько из дневной нормы уже отмечено съеденным. Нажми на человека — откроется его профиль.</p>
+        <p className="hint">
+          Ориентир у каждого свой: возраст, вес, активность, цель. Нажми на человека —
+          покажем, из чего он сложился, и дадим ручки настройки под него.
+        </p>
       </section>
 
       <section className="section">
@@ -370,6 +417,7 @@ export default function Today({ go }: { go: (tab: string) => void }) {
       <RecipeSheet recipeId={recipeId} onClose={() => setRecipeId(null)} />
       <SwapSheet target={swap} onClose={() => setSwap(null)} />
       <FamilySheet open={familyOpen || !!profileId} onClose={() => { setFamilyOpen(false); setProfileId(null); }} initialMemberId={profileId} />
+      <TargetsSheet member={targetsMember} onClose={() => setTargetsForId(null)} />
     </div>
   );
 }

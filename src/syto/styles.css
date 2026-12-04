@@ -2118,3 +2118,185 @@ h1, h2, h3 { font-weight: 900; }
 .recipe-card:hover .recipe-photo { transform: scale(1.03); }
 .recipe-thumb.photo-thumb .recipe-slot-chip,
 .recipe-thumb.photo-thumb .recipe-time-chip { bottom: 10px; }
+
+/* ============================================================
+   «САМЫЙ ПРОДАВАЕМЫЙ И ПРОСТОЙ»: чипсы приёмов пищи, личные
+   ориентиры, офферы сетей (food.ru × YAZIO × Едадил паттерны)
+   ============================================================ */
+
+/* --- Hero: две кнопки-действия --- */
+.hero-cta-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+.hero-cta-row .hero-cta { margin-top: 0; flex: 0 0 auto; }
+
+/* --- Чипсы приёмов пищи (как категорийные чипсы Food.ru) --- */
+.meal-chips {
+  display: flex; gap: 8px; overflow-x: auto;
+  padding: 12px 16px 4px; scrollbar-width: none;
+}
+.meal-chips::-webkit-scrollbar { display: none; }
+.meal-chip {
+  flex-shrink: 0; height: 46px; padding: 0 22px;
+  border-radius: var(--r-pill); border: 1px solid var(--line);
+  background: var(--card); color: var(--ink);
+  font: inherit; font-weight: 800; font-size: 14.5px;
+  letter-spacing: 0.01em;
+  display: inline-flex; align-items: center;
+  transition: background 0.15s ease, color 0.15s ease, transform 0.1s ease;
+}
+.meal-chip:active { transform: scale(0.96); }
+.meal-chip.on {
+  background: var(--yellow); border-color: var(--yellow);
+  color: var(--ink); font-weight: 900;
+}
+.meal-chip.on::before { content: '✓ '; font-size: 12px; }
+
+/* --- Личные ориентиры: карточки членов семьи --- */
+.target-cards { display: flex; flex-direction: column; gap: 10px; }
+.target-card {
+  display: flex; align-items: center; gap: 12px; width: 100%;
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: var(--r-md); padding: 12px 14px;
+  text-align: left; font: inherit; color: var(--ink);
+  transition: transform 0.1s ease, border-color 0.15s ease;
+}
+.target-card:active { transform: scale(0.985); }
+.target-card:hover { border-color: var(--yellow-900); }
+.target-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.target-info b { font-size: 14.5px; }
+.target-range { font-size: 15px; font-weight: 900; color: var(--green-deep); }
+.target-fact { font-size: 12px; color: var(--muted); }
+.target-how {
+  flex-shrink: 0; font-size: 11.5px; font-weight: 800;
+  color: var(--muted); background: var(--surface-alt);
+  padding: 6px 10px; border-radius: var(--r-pill);
+  white-space: nowrap;
+}
+
+/* --- Sheet «Как считаем»: диапазон + статус --- */
+.trange { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
+.trange-main { display: flex; flex-direction: column; gap: 2px; }
+.trange-main b {
+  font-size: 34px; font-weight: 900; letter-spacing: -0.01em;
+  color: var(--ink); line-height: 1.1;
+}
+.trange-main span { font-size: 13px; color: var(--muted); }
+
+/* --- БЖУ-полосы факта дня --- */
+.tmacros { display: flex; flex-direction: column; gap: 8px; }
+.tmacro-row { display: flex; align-items: center; gap: 10px; }
+.tmacro-label { width: 74px; font-size: 12.5px; font-weight: 700; color: var(--muted); flex-shrink: 0; }
+.tmacro-track {
+  flex: 1; height: 8px; border-radius: 6px;
+  background: var(--surface-alt); overflow: hidden;
+}
+.tmacro-track i { display: block; height: 100%; border-radius: 6px; transition: width 0.3s ease; }
+.tmacro-num { width: 96px; text-align: right; font-size: 11.5px; font-weight: 700; color: var(--muted); flex-shrink: 0; }
+
+/* --- Факторы ориентира --- */
+.factor-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.factor-row {
+  display: flex; gap: 12px; align-items: flex-start;
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: var(--r-md); padding: 11px 13px;
+}
+.factor-icon {
+  width: 38px; height: 38px; border-radius: var(--r-sm); flex-shrink: 0;
+  background: linear-gradient(135deg, #FFF7D6, #FFE1B4);
+  display: grid; place-items: center; font-size: 18px;
+}
+.factor-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.factor-body b { font-size: 13.5px; }
+.factor-body b span { color: var(--green-deep); }
+.factor-body p { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.45; }
+.how-method { margin-top: 10px; }
+
+/* --- Настройка под человека --- */
+.tune-block { display: flex; flex-direction: column; gap: 12px; }
+.appetite-line {
+  display: flex; align-items: center; gap: 12px;
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: var(--r-md); padding: 12px 14px;
+}
+.appetite-line span { font-size: 13px; font-weight: 700; flex-shrink: 0; }
+.appetite-line input[type="range"] { flex: 1; accent-color: var(--green); min-width: 0; }
+.appetite-line b { flex-shrink: 0; font-size: 13px; color: var(--green-deep); min-width: 64px; text-align: right; }
+
+/* --- Офферы сетей: «все цены», скидки недели --- */
+.prices-link {
+  background: none; border: none; padding: 0;
+  font: inherit; font-size: 12px; font-weight: 800;
+  color: var(--orange-deep); text-align: left;
+  margin-top: 1px;
+}
+.prices-link:active { color: var(--ink); }
+
+.badge-disc {
+  font-style: normal; font-size: 11px; font-weight: 900;
+  background: var(--red); color: #fff;
+  border-radius: 7px; padding: 2px 6px; margin-left: 6px;
+  display: inline-block; vertical-align: 1px;
+}
+.promo-tag {
+  font-style: normal; font-size: 10.5px; font-weight: 800;
+  background: var(--yellow); color: var(--ink);
+  border-radius: 7px; padding: 2px 7px; margin-left: 6px;
+  display: inline-block; vertical-align: 1px;
+}
+.muted { color: var(--faint) !important; }
+
+.savings-banner {
+  display: flex; gap: 12px; align-items: flex-start;
+  background: linear-gradient(135deg, #FFF7D6, #FFE9C4);
+  border: 1px solid var(--yellow-900); border-radius: var(--r-md);
+  padding: 13px 15px; margin-bottom: 10px;
+}
+.savings-emoji { font-size: 22px; flex-shrink: 0; line-height: 1.2; }
+.savings-banner p { margin: 0; font-size: 13px; line-height: 1.5; }
+.savings-banner b { font-weight: 900; }
+
+.promo-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.promo-row {
+  display: flex; align-items: center; gap: 12px;
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: var(--r-md); padding: 10px 13px;
+}
+.promo-emoji {
+  width: 40px; height: 40px; border-radius: var(--r-sm); flex-shrink: 0;
+  background: var(--surface-alt); display: grid; place-items: center; font-size: 19px;
+}
+.promo-info { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+.promo-info b { font-size: 13.5px; }
+.promo-info span { font-size: 11.5px; color: var(--muted); }
+.promo-price { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; flex-shrink: 0; }
+.promo-price b { font-size: 15px; font-weight: 900; }
+.promo-price s { font-size: 11px; color: var(--faint); }
+.promo-price .badge-disc { margin-left: 0; margin-top: 3px; }
+
+.offer-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.offer-row {
+  display: flex; align-items: center; gap: 12px;
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: var(--r-md); padding: 11px 13px;
+}
+.offer-row.offer-best { border-color: var(--yellow-900); background: #FFFBEA; }
+.chain-emoji {
+  width: 40px; height: 40px; border-radius: var(--r-sm); flex-shrink: 0;
+  display: grid; place-items: center; font-size: 19px;
+}
+.offer-chain { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+.offer-chain b { font-size: 13.5px; }
+.offer-chain span { font-size: 11.5px; color: var(--muted); }
+.offer-price { display: flex; align-items: baseline; gap: 7px; flex-wrap: wrap; justify-content: flex-end; max-width: 55%; }
+.offer-price b { font-size: 15.5px; font-weight: 900; }
+.offer-price s { font-size: 11px; color: var(--faint); }
+
+@media (max-width: 479.98px) {
+  .meal-chip { height: 44px; padding: 0 18px; font-size: 13.5px; }
+  .target-how { display: none; }
+  .trange-main b { font-size: 29px; }
+  .tmacro-label { width: 62px; font-size: 11.5px; }
+  .tmacro-num { width: 86px; font-size: 10.5px; }
+  .offer-price { max-width: 58%; }
+  .hero-cta-row { flex-direction: column; }
+  .hero-cta-row .btn { width: 100%; }
+}

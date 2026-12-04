@@ -814,6 +814,121 @@ export function fmtRub(n: number): string {
   return n.toLocaleString('ru-RU', { maximumFractionDigits: 0 }) + ' ₽';
 }
 
+/* ==================== Индивидуальные ориентиры: диапазон и «как считаем» ==================== */
+
+/**
+ * Индивидуальный ДИАПАЗОН дневного ориентира вместо одной цифры.
+ * Ширина ±10% — честная ошибка методик (Mifflin ±10%, SEE Schofield 67–111 ккал ≈ ±10%).
+ * Конкуренты (YAZIO/Lifesum) показывают именно диапазон — одна цифра выглядит
+ * точнее, чем она есть, и подрывает доверие.
+ */
+export function kcalRange(m: Member): [number, number] {
+  const kcal = memberKcal(m);
+  const lo = Math.max(0, Math.round(kcal * 0.9 / 10) * 10);
+  const hi = Math.round(kcal * 1.1 / 10) * 10;
+  return [lo, hi];
+}
+
+/** Человеческая подпись уровня активности (PAL-якорь EFSA) — как в онбординге YAZIO. */
+export function activityHuman(v: number): string {
+  const pal = activityAnchor(v);
+  if (pal === 1.4) return 'сидячий день';
+  if (pal === 1.6) return 'обычная активность';
+  return 'много движения';
+}
+
+export interface MemberFactor {
+  icon: string;
+  label: string;   // «Возраст»
+  value: string;   // «6 лет»
+  effect: string;  // простым словам, как этот параметр влияет на ориентир
+}
+
+/**
+ * Из ЧЕГО сложился личный ориентир человека — видимая индивидуальность.
+ * Каждый фактор — с человеческим объяснением (паттерн YAZIO «How our calculator works»):
+ * ни одного скрытого коэффициента, всё можно проверить руками.
+ */
+export function memberFactors(m: Member): MemberFactor[] {
+  const s = safeMember(m);
+  const rawAge = Number((m as any)?.age);
+  const child = Number.isFinite(rawAge) && rawAge < 18;
+  const factors: MemberFactor[] = [];
+
+  factors.push({
+    icon: '🎂',
+    label: 'Возраст',
+    value: `${Math.floor(s.age)} ${pluralYears(Math.floor(s.age))}`,
+    effect: child
+      ? 'организм растёт — норма считается по возрастной группе, без «снижения веса»'
+      : 'с возрастом обмен замедляется — формула вычитает это',
+  });
+  factors.push({
+    icon: s.sex === 'm' ? '👦' : '👧',
+    label: 'Пол',
+    value: s.sex === 'm' ? 'мужской' : 'женский',
+    effect: 'мышечная масса у мужчин в среднем выше — обмен быстрее',
+  });
+  factors.push({
+    icon: '⚖️',
+    label: 'Вес',
+    value: `${s.weight} кг`,
+    effect: 'тело тратит энергию на каждый килограмм — это основа расчёта',
+  });
+  factors.push({
+    icon: '📏',
+    label: 'Рост',
+    value: `${s.height} см`,
+    effect: 'чем выше человек, тем больше поверхность тела и расход энергии',
+  });
+  factors.push({
+    icon: '🏃',
+    label: 'Активность',
+    value: `${activityHuman(s.activity)} (×${activityAnchor(s.activity)})`,
+    effect: 'самая сильная «ручка»: день без движения и день с тренировкой отличаются на 25%',
+  });
+  if (!child && s.specialState && s.specialState !== 'none') {
+    factors.push({
+      icon: '🩺',
+      label: 'Особое состояние',
+      value: SPECIAL_STATE_LABEL[s.specialState] ?? s.specialState,
+      effect: 'общая методика этого не учитывает — финальную норму даёт врач',
+    });
+  }
+  factors.push({
+    icon: child ? '🌱' : '🎯',
+    label: 'Цель',
+    value: child
+      ? 'растёт — без лимитов'
+      : s.goal === 'lose' ? 'постепенное снижение (−15%)' : s.goal === 'gain' ? 'постепенный набор (+12%)' : 'поддержка',
+    effect: child
+      ? 'детям цели снижения/набора не назначаются — безопасность (NICE, педиатрия)'
+      : 'уместный шаг, не голодание: −15% или +12% к базовой норме',
+  });
+  factors.push({
+    icon: '🍽️',
+    label: 'Аппетит',
+    value: s.appetite && s.appetite !== 1
+      ? s.appetite > 1 ? `ест больше (+${Math.round((s.appetite - 1) * 100)}%)` : `ест меньше (−${Math.round((1 - s.appetite) * 100)}%)`
+      : 'средний',
+    effect: 'личная «ручка» порций: меняет граммовки блюд, не сам ориентир',
+  });
+  return factors;
+}
+
+const SPECIAL_STATE_LABEL: Record<string, string> = {
+  pregnancy: 'беременность',
+  lactation: 'кормление грудью',
+  'chronic-disease': 'хроническое заболевание',
+};
+
+function pluralYears(n: number): string {
+  const m10 = n % 10, m100 = n % 100;
+  if (m10 === 1 && m100 !== 11) return 'год';
+  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return 'года';
+  return 'лет';
+}
+
 /* ==================== «Есть дома» и «приготовили» ==================== */
 
 /** Товары, которые действительно нужно купить (без отмеченных «есть дома»). */
