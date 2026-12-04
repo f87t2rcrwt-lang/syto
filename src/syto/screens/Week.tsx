@@ -1,16 +1,17 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useToast } from '../components/ui';
 import DishVisual from '../components/DishVisual';
 import Avatar from '../components/Avatar';
 import { SwapSheet, type SwapTarget } from '../components/SwapSheet';
-import { useStore, buildWeekHistorySummary, weekStartISO } from '../state/store';
+import ArchiveSheet from '../components/ArchiveSheet';
+import { useStore } from '../state/store';
 import {
   buildWeek, memberKcal, mealKcalForMember, aggregateCart,
   SLOT_LABEL, DAYS, mealForMember,
 } from '../lib/nutrition';
 import { shareWeekUrl, readWeekFromUrl, clearWeekFromUrl } from '../lib/weekShare';
 import { RecipeSheet } from './Recipes';
-import type { Member, PlanMode, WeekHistoryItem } from '../lib/types';
+import type { Member, PlanMode } from '../lib/types';
 
 /** Крупный и понятный переключатель режима плана (можно нажать в 2 года). */
 function ModeSwitch({ mode, onPick }: { mode: PlanMode; onPick: (m: PlanMode) => void }) {
@@ -36,14 +37,52 @@ function ModeSwitch({ mode, onPick }: { mode: PlanMode; onPick: (m: PlanMode) =>
   );
 }
 
+/** Реакция на широкий экран: медиа-запрос через useSyncExternalStore (без эффекта и каскадов). */
+const wideMQ = '(min-width: 1024px)';
+function subscribeWide(cb: () => void): () => void {
+  const mq = window.matchMedia(wideMQ);
+  mq.addEventListener('change', cb);
+  return () => mq.removeEventListener('change', cb);
+}
+function useWideScreen(): boolean {
+  return useSyncExternalStore(
+    subscribeWide,
+    () => window.matchMedia(wideMQ).matches,
+    () => false,
+  );
+}
+
+const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
+
 export default function Week({ go }: { go: (tab: string) => void }) {
   const { state, dispatch } = useStore();
   const toast = useToast();
-  const [openDay, setOpenDay] = useState<number>((new Date().getDay() + 6) % 7);
   const [swap, setSwap] = useState<SwapTarget | null>(null);
   const [recipeId, setRecipeId] = useState<string | null>(null);
+  const [archiveOpen, setArchiveOpen] = useState(false);
   // null = вся семья; иначе id участника (чей план показываем)
   const [viewMemberId, setViewMemberId] = useState<string | null>(null);
+
+  const todayIdx = (new Date().getDay() + 6) % 7;
+  const wide = useWideScreen();
+  // На широком экране информация должна быть видна в КАЖДОЙ карточке дня:
+  // раскрыты все 7 дней. На узком — классический аккордеон, открыт только сегодня.
+  // Начальное состояние сразу по режиму экрана; смена режима — корректировка
+  // состояния прямо в рендере (документированный паттерн React).
+  const [openDays, setOpenDays] = useState<Set<number>>(() => new Set(wide ? ALL_DAYS : [todayIdx]));
+  const [prevWide, setPrevWide] = useState(wide);
+  if (prevWide !== wide) {
+    setPrevWide(wide);
+    setOpenDays(wide ? new Set(ALL_DAYS) : new Set([todayIdx]));
+  }
+  const toggleDay = (day: number) => {
+    setOpenDays((prev) => {
+      const next = new Set(prev);
+      if (next.has(day)) next.delete(day);
+      else next.add(day);
+      return next;
+    });
+  };
 
   const week = useMemo(
     () => buildWeek(state.members, state.weekSeed, state.swaps, state.planMode),
@@ -73,7 +112,6 @@ export default function Week({ go }: { go: (tab: string) => void }) {
     toast(m === 'personal' ? 'У каждого своё меню 🎨' : 'Одно меню на всех 🍲');
   };
 
-  const todayIdx = (new Date().getDay() + 6) % 7;
   const familyTarget = state.members.reduce((s, m) => s + memberKcal(m), 0);
   const allMeals = week.flat();
   const emptyCount = allMeals.filter((mm) => mm.empty).length;
@@ -156,42 +194,8 @@ export default function Week({ go }: { go: (tab: string) => void }) {
         >
           ♡ Сохранить как любимую
         </button>
-        {/* Шеринг недели ссылкой — виральная петля «покажи меню подруге» */}
-        <button
-          className="btn btn-ghost"
-          onClick={async () => {
-            const url = shareWeekUrl({ seed: state.weekSeed, swaps: state.swaps, mode: state.planMode });
-            const text = `СЫТО — наша неделька. Открой ссылку и увидишь то же меню: ${url}`;
-            try {
-              if (navigator.share) await navigator.share({ title: 'СЫТО · неделя', text, url });
-              else {
-                try { await navigator.clipboard.writeText(url); toast('Ссылка на неделю скопирована ✓'); }
-                catch { toast('Скопируйте ссылку из адресной строки'); }
-              }
-            } catch { /* отмена */ }
-          }}
-        >
-          🔗 Поделиться
-        </button>
-        {/* Сохранить неделю в архив (история: план vs съедено) */}
-        <button
-          className="btn btn-ghost"
-          onClick={() => {
-            const summary = buildWeekHistorySummary(state.members, state.weekSeed, state.swaps, state.planMode, state.eaten);
-            const item: WeekHistoryItem = {
-              id: 'h' + Date.now(),
-              weekStart: weekStartISO(),
-              savedAt: new Date().toISOString(),
-              seed: state.weekSeed,
-              swaps: { ...state.swaps },
-              planMode: state.planMode,
-              summary,
-              memberNames: state.members.map((m) => m.name),
-            };
-            dispatch({ type: 'weekhistory-save', week: item });
-            toast(`Неделя в архив ✓ — съели ${summary.pct}% от плана`);
-          }}
-        >
+        {/* Сохранить неделю в архив (история: план vs съедено) — теперь с фото недели */}
+        <button className="btn btn-ghost" onClick={() => setArchiveOpen(true)}>
           📸 В архив
         </button>
       </div>
@@ -206,6 +210,8 @@ export default function Week({ go }: { go: (tab: string) => void }) {
           </div>
         </div>
         <div className="share-card-actions">
+          {/* Одна кнопка «Поделиться…»: система сама предложит копирование,
+              если нативного шеринга нет — отдельная кнопка «Копировать» не нужна */}
           <button
             className="btn btn-green"
             onClick={async () => {
@@ -220,14 +226,6 @@ export default function Week({ go }: { go: (tab: string) => void }) {
               } catch { /* отмена */ }
             }}
           >📤 Поделиться…</button>
-          <button
-            className="btn btn-dark"
-            onClick={async () => {
-              const url = shareWeekUrl({ seed: state.weekSeed, swaps: state.swaps, mode: state.planMode });
-              try { await navigator.clipboard.writeText(url); toast('Ссылка скопирована ✓'); }
-              catch { toast(url); }
-            }}
-          >📋 Копировать</button>
         </div>
         <p className="hint">Ссылка кодирует меню недели (seed, замены, режим). Работает даже для тех, у кого ещё нет СЫТО: откроется приветствие, неделя применится сама.</p>
       </div>
@@ -270,10 +268,10 @@ export default function Week({ go }: { go: (tab: string) => void }) {
                 (s, mm) => s + state.members.reduce((x, m) => x + mealKcalForMember(mm, m.id), 0), 0,
               );
           const dayEmpty = meals.filter((mm) => (viewMember ? !mm.byMember[viewMember.id] : mm.empty)).length;
-          const open = openDay === day;
+          const open = openDays.has(day);
           return (
             <div key={day} className={'day-card' + (open ? ' day-open' : '') + (day === todayIdx ? ' day-today' : '')}>
-              <button className="day-head" onClick={() => setOpenDay(open ? -1 : day)}>
+              <button className="day-head" onClick={() => toggleDay(day)} aria-expanded={open}>
                 <div className="day-head-left">
                   <b>{DAYS[day]}</b>
                   {day === todayIdx && <i className="today-dot">сегодня</i>}
@@ -397,6 +395,7 @@ export default function Week({ go }: { go: (tab: string) => void }) {
 
       <SwapSheet target={swap} onClose={() => setSwap(null)} />
       <RecipeSheet recipeId={recipeId} onClose={() => setRecipeId(null)} />
+      <ArchiveSheet open={archiveOpen} onClose={() => setArchiveOpen(false)} />
     </div>
   );
 }

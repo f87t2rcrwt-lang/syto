@@ -100,6 +100,7 @@ function Welcome() {
             key={slide}
             src={[DISH_PHOTOS['borscht'], DISH_PHOTOS['plov-chicken'], DISH_PHOTOS['shchi'], DISH_PHOTOS['syrniki']][slide] ?? Object.values(DISH_PHOTOS)[0]}
             alt=""
+            decoding="async"
           />
         </div>
       )}

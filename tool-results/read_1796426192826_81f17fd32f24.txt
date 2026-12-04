@@ -1,0 +1,623 @@
+     1→import { createContext, useContext, useEffect, useReducer, type ReactNode, type Dispatch } from 'react';
+     2→import type { AppState, Member, CartItem, Order, Tx, PartnerApp, EatenRecord, ExtraFood, Restriction, SpecialState, Measurement, PlanMode, FavWeek, FridgeItem, WeekHistoryItem, WeekHistorySummary, NotificationSettings } from '../lib/types';
+     3→import { isHardRestriction } from '../lib/types';
+     4→import { STORES, cartTotal, deliveryFor, POINTS_RATE, REGIONS, regionById, storesInRegion } from '../data/products';
+     5→import { buildWeek, eatenKcalForMember, mealKcalForMember } from '../lib/nutrition';
+     6→
+     7→const KEY = 'syto:v1';
+     8→
+     9→const DEMO_MEMBERS: Member[] = [
+    10→  {
+    11→    id: 'm1', name: 'Аня', emoji: '👩', avatarMode: 'illustration', role: 'mother', sex: 'f', age: 32,
+    12→    weight: 62, height: 168, activity: 1.375, goal: 'keep',
+    13→    restrictions: [{ tag: 'грибы', kind: 'hate' }], dislikes: ['грибы'], allergies: [],
+    14→  },
+    15→  {
+    16→    id: 'm2', name: 'Дмитрий', emoji: '👨', avatarMode: 'illustration', role: 'father', sex: 'm', age: 34,
+    17→    weight: 84, height: 182, activity: 1.55, goal: 'keep',
+    18→    restrictions: [], dislikes: [], allergies: [],
+    19→  },
+    20→  {
+    21→    id: 'm3', name: 'Миша', emoji: '👦', avatarMode: 'illustration', role: 'son', sex: 'm', age: 8,
+    22→    weight: 26, height: 130, activity: 1.55, goal: 'keep',
+    23→    restrictions: [{ tag: 'брокколи', kind: 'hate' }], dislikes: ['брокколи'], allergies: [],
+    24→  },
+    25→];
+    26→
+    27→/** Выводит allergies/dislikes из restrictions (совместимость + единый источник истины). */
+    28→function deriveLists(restrictions: Restriction[]): { allergies: string[]; dislikes: string[] } {
+    29→  const allergies = restrictions.filter((r) => isHardRestriction(r.kind)).map((r) => r.tag);
+    30→  const dislikes = restrictions.filter((r) => !isHardRestriction(r.kind)).map((r) => r.tag);
+    31→  return { allergies, dislikes };
+    32→}
+    33→
+    34→/** Экспортируется для верификационных тестов. */
+    35→export function seedState(): AppState {
+    36→  const demoItems: CartItem[] = [
+    37→    { productId: 'chicken', grams: 1200 }, { productId: 'milk', grams: 2000 },
+    38→    { productId: 'oats', grams: 500 }, { productId: 'banana', grams: 1000 },
+    39→    { productId: 'eggs', grams: 550 }, { productId: 'tomato', grams: 800 },
+    40→    { productId: 'buckwheat', grams: 900 }, { productId: 'yogurt', grams: 600 },
+    41→  ];
+    42→  const regionId = REGIONS[0].id;
+    43→  const itemsTotal = cartTotal(demoItems, 'lenta', regionId);
+    44→  const delivery = deliveryFor(demoItems, 'lenta', regionId);
+    45→  const paid = itemsTotal + delivery;
+    46→  const cashback = Math.round((paid * STORES[1].cashback) / 100);
+    47→  const pointsEarned = Math.round(paid * POINTS_RATE);
+    48→  const date = new Date(Date.now() - 3 * 864e5).toISOString();
+    49→  const order: Order = {
+    50→    id: 'S-1042', date, storeId: 'lenta', items: demoItems, itemsTotal, delivery,
+    51→    pointsSpent: 0, paid, method: 'sbp', cashback, pointsEarned,
+    52→    slot: '19:00–21:00', status: 'Доставлен',
+    53→    demo: true,
+    54→    deliverySteps: [
+    55→      { id: 'placed', label: 'Заказ принят', emoji: '📝', at: date, done: true },
+    56→      { id: 'prep', label: 'Собирается', emoji: '📦', at: new Date(Date.now() - 2 * 864e5).toISOString(), done: true },
+    57→      { id: 'courier', label: 'Курьер в пути', emoji: '🛵', at: new Date(Date.now() - 1 * 864e5).toISOString(), done: true },
+    58→      { id: 'delivered', label: 'Доставлен', emoji: '✅', at: new Date(Date.now() - 0.5 * 864e5).toISOString(), done: true },
+    59→    ],
+    60→  };
+    61→  return {
+    62→    onboarded: false,
+    63→    role: 'client',
+    64→    regionId,
+    65→    planMode: 'shared',
+    66→    invites: [],
+    67→    members: DEMO_MEMBERS,
+    68→    weekSeed: 7,
+    69→    swaps: {},
+    70→    cart: [],
+    71→    pantry: [],
+    72→    fridge: [
+    73→      { productId: 'milk', grams: 400, addedAt: date, expiresAt: new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10) },
+    74→      { productId: 'eggs', grams: 250, addedAt: date, expiresAt: new Date(Date.now() + 14 * 864e5).toISOString().slice(0, 10) },
+    75→      { productId: 'chicken', grams: 350, addedAt: date, expiresAt: new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10) },
+    76→    ],
+    77→    favWeeks: [],
+    78→    weekHistory: [],
+    79→    familyDishPhotos: {},
+    80→    storeId: 'lenta',
+    81→    balance: cashback,
+    82→    points: pointsEarned,
+    83→    orders: [order],
+    84→    txs: [{ id: 't1', date, label: 'Кэшбэк · Лента (демо)', amount: cashback, kind: 'cashback', demo: true }],
+    85→    partners: [],
+    86→    invited: 0,
+    87→    doneSteps: {},
+    88→    eaten: {},
+    89→    extraFoods: [],
+    90→    autoSync: false,
+    91→    notifications: { enabled: false, cookReminder: true, deliveryReminder: true, cookTime: '18:00' },
+    92→  };
+    93→}
+    94→
+    95→/**
+    96→ * Миграция старых данных к текущей схеме. Идемпотентна: повторный запуск
+    97→ * не создаёт дублей и не затирает уже существующие новые поля.
+    98→ * Экспортируется для верификационных проверок.
+    99→ *
+   100→ * v1 -> v2:
+   101→ *  - members: restrictions из allergies(->hard allergy)/dislikes(->hate), avatarMode, role, photo
+   102→ *  - swaps: `${day}:${slot}` -> per-member ключи `${day}:${slot}:${memberId}`
+   103→ *  - state: eaten, extraFoods — безопасные дефолты
+   104→ */
+   105→export function migrate(raw: any): AppState {
+   106→  const seeded = seedState();
+   107→  const p = (raw && typeof raw === 'object') ? raw as Partial<AppState> & { members?: any[]; orders?: any[]; txs?: any[]; swaps?: Record<string, string> } : {};
+   108→
+   109→  const members: Member[] = (Array.isArray(p.members) ? p.members : []).map((m: any) => {
+   110→    let restrictions: Restriction[] = Array.isArray(m.restrictions) ? m.restrictions : [];
+   111→    if (!restrictions.length) {
+   112→      // из легаси-массивов; идемпотентно: только если restrictions ещё нет
+   113→      restrictions = [
+   114→        ...(Array.isArray(m.allergies) ? m.allergies : []).map((t: string) => ({ tag: t, kind: 'allergy' as const })),
+   115→        ...(Array.isArray(m.dislikes) ? m.dislikes : []).map((t: string) => ({ tag: t, kind: 'hate' as const })),
+   116→      ];
+   117→    }
+   118→    const derived = deriveLists(restrictions);
+   119→    const specialStates: SpecialState[] = ['none', 'pregnancy', 'lactation', 'chronic-disease'];
+   120→    const measurements: Measurement[] | undefined = Array.isArray(m.measurements)
+   121→      ? m.measurements.filter((x: any) => x && typeof x.date === 'string' && Number.isFinite(Number(x.weight)) && Number.isFinite(Number(x.height))).slice(-50)
+   122→      : undefined;
+   123→    // Аппетит: если legacy-данных нет — 1.0; иначе валидируем в диапазоне 0.8–1.2
+   124→    let appetite = typeof m.appetite === 'number' ? m.appetite : 1;
+   125→    if (!Number.isFinite(appetite)) appetite = 1;
+   126→    appetite = Math.max(0.8, Math.min(1.2, Math.round(appetite * 100) / 100));
+   127→    return {
+   128→      ...m,
+   129→      role: m.role ?? 'other',
+   130→      photo: m.photo ?? undefined,
+   131→      avatarMode: m.avatarMode ?? (m.photo ? 'photo' : 'illustration'),
+   132→      restrictions,
+   133→      allergies: derived.allergies,
+   134→      dislikes: derived.dislikes,
+   135→      specialState: specialStates.includes(m.specialState) ? m.specialState : undefined,
+   136→      measurements,
+   137→      appetite,
+   138→    };
+   139→  });
+   140→
+   141→  // Свопы: легаси-ключи без memberId применяются каждому текущему участнику
+   142→  const swaps: Record<string, string> = {};
+   143→  const legacyBySlot: Record<string, string> = {};
+   144→  for (const [k, v] of Object.entries(p.swaps && typeof p.swaps === 'object' ? p.swaps : {})) {
+   145→    const parts = k.split(':');
+   146→    if (parts.length === 3) swaps[k] = v; // уже новый формат
+   147→    else legacyBySlot[k] = v;             // `day:slot`
+   148→  }
+   149→  for (const [k, recipeId] of Object.entries(legacyBySlot)) {
+   150→    for (const m of members) swaps[`${k}:${m.id}`] = recipeId;
+   151→  }
+   152→
+   153→  const orders: Order[] = (Array.isArray(p.orders) ? p.orders : []).map((o: any) => ({ ...o, demo: o.demo ?? true }));
+   154→  const txs: Tx[] = (Array.isArray(p.txs) ? p.txs : []).map((t: any) => ({ ...t, demo: t.demo ?? true }));
+   155→
+   156→  // Пустой список участников небезопасен для UI — откатываемся к демо-семье
+   157→  const safeMembers = members.length ? members : seeded.members;
+   158→
+   159→  let regionId = p.regionId ?? seeded.regionId;
+   160→  // Валидация через regionById: принимает и встроенные, и пользовательские города
+   161→  // (custom:<Имя>, добавленные через поиск в разделе «Регион»)
+   162→  if (!regionById(regionId)) regionId = seeded.regionId;
+   163→  let storeId = p.storeId ?? seeded.storeId;
+   164→  const regionStores = storesInRegion(regionId);
+   165→  if (!regionStores.find((s) => s.id === storeId)) storeId = regionStores[0]?.id ?? storeId;
+   166→
+   167→  return {
+   168→    ...seeded,
+   169→    ...p,
+   170→    regionId,
+   171→    storeId,
+   172→    // planMode защищён от мусора в localStorage: неизвестное значение → 'shared'
+   173→    planMode: p.planMode === 'personal' ? 'personal' : 'shared',
+   174→    members: safeMembers,
+   175→    orders,
+   176→    txs,
+   177→    swaps,
+   178→    // v3: pantry (есть дома), любимые недели, семейные фото блюд
+   179→    pantry: Array.isArray(p.pantry) ? p.pantry.filter((x) => typeof x === 'string') : [],
+   180→    // v4: fridge — список «в холодильнике» с граммовками и сроками
+   181→    fridge: Array.isArray(p.fridge)
+   182→      ? p.fridge.filter((x: any) => x && typeof x.productId === 'string' && Number.isFinite(Number(x.grams)))
+   183→          .map((x: any) => ({
+   184→            productId: x.productId,
+   185→            grams: Math.max(0, Math.round(Number(x.grams))),
+   186→            expiresAt: typeof x.expiresAt === 'string' && x.expiresAt ? x.expiresAt : undefined,
+   187→            addedAt: typeof x.addedAt === 'string' ? x.addedAt : new Date().toISOString(),
+   188→          }))
+   189→      : [],
+   190→    favWeeks: Array.isArray(p.favWeeks)
+   191→      ? p.favWeeks.filter((w: any) => w && typeof w.id === 'string' && Number.isFinite(Number(w.seed)))
+   192→      : [],
+   193→    // v4: weekHistory — архив недель (план vs съедено)
+   194→    weekHistory: Array.isArray(p.weekHistory)
+   195→      ? p.weekHistory.filter((w: any) => w && typeof w.id === 'string' && typeof w.weekStart === 'string')
+   196→      : [],
+   197→    familyDishPhotos: p.familyDishPhotos && typeof p.familyDishPhotos === 'object' ? p.familyDishPhotos : {},
+   198→    familyCode: typeof p.familyCode === 'string' && p.familyCode ? p.familyCode : undefined,
+   199→    cloudSyncedAt: typeof p.cloudSyncedAt === 'string' ? p.cloudSyncedAt : undefined,
+   200→    autoSync: typeof p.autoSync === 'boolean' ? p.autoSync : false,
+   201→    eaten: p.eaten && typeof p.eaten === 'object' ? p.eaten : {},
+   202→    extraFoods: Array.isArray(p.extraFoods) ? p.extraFoods : [],
+   203→    // v4: notifications — настройки PWA push
+   204→    notifications: p.notifications && typeof p.notifications === 'object'
+   205→      ? {
+   206→          enabled: !!p.notifications.enabled,
+   207→          cookReminder: p.notifications.cookReminder !== false,
+   208→          deliveryReminder: p.notifications.deliveryReminder !== false,
+   209→          cookTime: typeof p.notifications.cookTime === 'string' ? p.notifications.cookTime : '18:00',
+   210→        }
+   211→      : { enabled: false, cookReminder: true, deliveryReminder: true, cookTime: '18:00' },
+   212→  };
+   213→}
+   214→
+   215→function load(): AppState {
+   216→  try {
+   217→    const raw = localStorage.getItem(KEY);
+   218→    if (raw) return migrate(JSON.parse(raw));
+   219→  } catch { /* повреждённое хранилище — начинаем заново */ }
+   220→  return seedState();
+   221→}
+   222→
+   223→export type Action =
+   224→  | { type: 'onboard'; code?: string }
+   225→  | { type: 'member-save'; member: Member }
+   226→  | { type: 'member-remove'; id: string }
+   227→  | { type: 'reroll' }
+   228→  | { type: 'swap'; day: number; slot: string; recipeId: string; memberId?: string }
+   229→  | { type: 'swap-family'; day: number; slot: string; recipeId: string }
+   230→  | { type: 'plan-mode'; mode: PlanMode }
+   231→  | { type: 'cart-set'; items: CartItem[] }
+   232→  | { type: 'cart-add'; items: CartItem[] }
+   233→  | { type: 'cart-grams'; productId: string; grams: number }
+   234→  | { type: 'cart-remove'; productId: string }
+   235→  | { type: 'cart-clear' }
+   236→  | { type: 'pantry-toggle'; productId: string }
+   237→  | { type: 'pantry-clear' }
+   238→  | { type: 'fridge-set'; item: FridgeItem }
+   239→  | { type: 'fridge-grams'; productId: string; grams: number }
+   240→  | { type: 'fridge-remove'; productId: string }
+   241→  | { type: 'fridge-clear' }
+   242→  | { type: 'cart-cooked'; items: CartItem[] }
+   243→  | { type: 'favweek-save'; week: FavWeek }
+   244→  | { type: 'favweek-apply'; id: string }
+   245→  | { type: 'favweek-remove'; id: string }
+   246→  | { type: 'week-load'; seed: number; swaps: Record<string, string>; planMode: PlanMode }
+   247→  | { type: 'weekhistory-save'; week: WeekHistoryItem }
+   248→  | { type: 'weekhistory-remove'; id: string }
+   249→  | { type: 'weekhistory-apply'; id: string }
+   250→  | { type: 'dishphoto-set'; recipeId: string; photo: string }
+   251→  | { type: 'dishphoto-remove'; recipeId: string }
+   252→  | { type: 'family-code-set'; code: string }
+   253→  | { type: 'family-unlink' }
+   254→  | { type: 'cloud-synced'; at: string }
+   255→  | { type: 'cloud-merge'; snapshot: unknown }
+   256→  | { type: 'autosync-set'; on: boolean }
+   257→  | { type: 'notifications-set'; settings: Partial<NotificationSettings> }
+   258→  | { type: 'store-set'; id: string }
+   259→  | { type: 'region-set'; id: string }
+   260→  | { type: 'checkout'; order: Order }
+   261→  | { type: 'order-step'; orderId: string; stepId: string }
+   262→  | { type: 'topup'; amount: number }
+   263→  | { type: 'invite-create'; code: string }
+   264→  | { type: 'invite-join'; id: string }
+   265→  | { type: 'partner-submit'; app: PartnerApp }
+   266→  | { type: 'partner-approve'; id: string }
+   267→  | { type: 'role-set'; role: AppState['role'] }
+   268→  | { type: 'step-toggle'; recipeId: string; step: number }
+   269→  | { type: 'eaten-set'; day: number; slot: string; memberId: string; record: EatenRecord | null }
+   270→  | { type: 'extra-add'; food: ExtraFood }
+   271→  | { type: 'extra-remove'; id: string };
+   272→
+   273→/** Экспортируется для верификационных тестов (детская цель, измерения, eaten). */
+   274→export function reducer(s: AppState, a: Action): AppState {
+   275→  switch (a.type) {
+   276→    case 'onboard': {
+   277→      const valid = !!a.code && /^SYTO-\d{4,}$/.test(a.code.trim());
+   278→      return { ...s, onboarded: true, points: s.points + (valid ? 300 : 0) };
+   279→    }
+   280→    case 'member-save': {
+   281→      const exists = s.members.some((m) => m.id === a.member.id);
+   282→      // Дети: цель принудительно 'keep' (безопасность — запрет детского похудения), restrictions — источник истины
+   283→      const base: Member = a.member.age < 18 ? { ...a.member, goal: 'keep' } : a.member;
+   284→      const derived = deriveLists(base.restrictions ?? []);
+   285→      // Аппетит: защита — диапазон 0.8–1.2; по умолчанию 1
+   286→      let appetite = Number(base.appetite);
+   287→      if (!Number.isFinite(appetite)) appetite = 1;
+   288→      appetite = Math.max(0.8, Math.min(1.2, Math.round(appetite * 100) / 100));
+   289→      // История измерений: добавляем запись при ИЗМЕНЕНИИ веса/роста (без интерпретации), иначе сохраняем прежнюю.
+   290→      // Накопление ведётся от ПРЕДЫДУЩЕГО состояния (prev.measurements), иначе история теряется
+   291→      // при каждом сохранении из формы, которая передаёт только свежие данные.
+   292→      const prev = exists ? s.members.find((m) => m.id === a.member.id) : undefined;
+   293→      const bodyChanged = !prev || prev.weight !== base.weight || prev.height !== base.height;
+   294→      const measurements: Measurement[] = bodyChanged
+   295→        ? [...(prev?.measurements ?? base.measurements ?? []), { date: new Date().toISOString().slice(0, 10), weight: base.weight, height: base.height }].slice(-50)
+   296→        : (prev?.measurements ?? base.measurements ?? []);
+   297→      const safe: Member = { ...base, ...derived, measurements, appetite };
+   298→      const members = exists
+   299→        ? s.members.map((m) => (m.id === safe.id ? safe : m))
+   300→        : [...s.members, safe];
+   301→      // ВАЖНО: swaps НЕ сбрасываются (ТЗ п.16 — остальные участники не теряют свои блюда).
+   302→      // buildWeek валидирует каждую замену против АКТУАЛЬНОГО пула участника:
+   303→      // ставшая небезопасной замена автоматически игнорируется без потери чужих.
+   304→      return { ...s, members };
+   305→    }
+   306→    case 'member-remove':
+   307→      return { ...s, members: s.members.filter((m) => m.id !== a.id) };
+   308→    case 'reroll':
+   309→      return { ...s, weekSeed: s.weekSeed + 1, swaps: {} };
+   310→    case 'swap': {
+   311→      // memberId обязателен в новой модели: замена конкретному человеку
+   312→      const key = a.memberId ? `${a.day}:${a.slot}:${a.memberId}` : `${a.day}:${a.slot}`;
+   313→      return { ...s, swaps: { ...s.swaps, [key]: a.recipeId } };
+   314→    }
+   315→    case 'swap-family': {
+   316→      // «Одно блюдо на всех»: базовое блюдо слота меняется для всей семьи,
+   317→      // личные замены этого слота сбрасываются (иначе часть семьи не увидит смену).
+   318→      // Личные замены ДРУГИХ слотов и дней не трогаются.
+   319→      const prefix = `${a.day}:${a.slot}:`;
+   320→      const swaps: Record<string, string> = {};
+   321→      for (const [k, v] of Object.entries(s.swaps)) {
+   322→        if (!k.startsWith(prefix)) swaps[k] = v;
+   323→      }
+   324→      swaps[`${a.day}:${a.slot}`] = a.recipeId;
+   325→      return { ...s, swaps };
+   326→    }
+   327→    case 'plan-mode':
+   328→      return { ...s, planMode: a.mode };
+   329→    case 'cart-set':
+   330→      return { ...s, cart: a.items };
+   331→    case 'cart-add': {
+   332→      if (a.items.length === 0) return s;
+   333→      const acc = new Map(s.cart.map((i) => [i.productId, i.grams]));
+   334→      for (const i of a.items) acc.set(i.productId, (acc.get(i.productId) ?? 0) + i.grams);
+   335→      return { ...s, cart: [...acc].map(([productId, grams]) => ({ productId, grams })) };
+   336→    }
+   337→    case 'cart-grams':
+   338→      return {
+   339→        ...s,
+   340→        cart: s.cart.map((i) => (i.productId === a.productId ? { ...i, grams: Math.max(50, a.grams) } : i)),
+   341→      };
+   342→    case 'cart-remove':
+   343→      return { ...s, cart: s.cart.filter((i) => i.productId !== a.productId) };
+   344→    case 'cart-clear':
+   345→      return { ...s, cart: [] };
+   346→    case 'pantry-toggle':
+   347→      return {
+   348→        ...s,
+   349→        pantry: s.pantry.includes(a.productId)
+   350→          ? s.pantry.filter((x) => x !== a.productId)
+   351→          : [...s.pantry, a.productId],
+   352→      };
+   353→    case 'pantry-clear':
+   354→      return { ...s, pantry: [] };
+   355→    case 'fridge-set': {
+   356→      // Список «в холодильнике»: заменяет запись продукта на новую (с количеством/сроком) или добавляет
+   357→      const next = s.fridge.filter((x) => x.productId !== a.item.productId);
+   358→      next.push(a.item);
+   359→      return { ...s, fridge: next };
+   360→    }
+   361→    case 'fridge-grams': {
+   362→      // Только меняет граммовку существующего товара (если 0 → удаляем)
+   363→      if (a.grams <= 0) return { ...s, fridge: s.fridge.filter((x) => x.productId !== a.productId) };
+   364→      return {
+   365→        ...s,
+   366→        fridge: s.fridge.map((x) => (x.productId === a.productId ? { ...x, grams: Math.max(50, a.grams) } : x)),
+   367→      };
+   368→    }
+   369→    case 'fridge-remove':
+   370→      return { ...s, fridge: s.fridge.filter((x) => x.productId !== a.productId) };
+   371→    case 'fridge-clear':
+   372→      return { ...s, fridge: [] };
+   373→    case 'cart-cooked': {
+   374→      // Петля «план → готовка → корзина»: приготовили — вычитаем из остатков
+   375→      const acc = new Map(s.cart.map((i) => [i.productId, i.grams]));
+   376→      for (const i of a.items) {
+   377→        const next = (acc.get(i.productId) ?? 0) - i.grams;
+   378→        acc.set(i.productId, next);
+   379→      }
+   380→      const cart: CartItem[] = [];
+   381→      for (const [productId, grams] of acc) {
+   382→        if (grams >= 50) cart.push({ productId, grams: Math.round(grams) });
+   383→      }
+   384→      // И вычитаем из холодильника то, что забрали из реальных остатков
+   385→      const fridgeAcc = new Map(s.fridge.map((i) => [i.productId, i.grams]));
+   386→      for (const i of a.items) {
+   387→        // Предпочитаем продукт из холодильника, если он там есть и его больше 0
+   388→        const have = fridgeAcc.get(i.productId) ?? 0;
+   389→        if (have <= 0) continue;
+   390→        const next = have - i.grams;
+   391→        fridgeAcc.set(i.productId, next);
+   392→      }
+   393→      const fridge: FridgeItem[] = [];
+   394→      for (const f of s.fridge) {
+   395→        const g = fridgeAcc.get(f.productId) ?? 0;
+   396→        if (g >= 50) fridge.push({ ...f, grams: Math.round(g) });
+   397→      }
+   398→      return { ...s, cart, fridge };
+   399→    }
+   400→    case 'favweek-save':
+   401→      return { ...s, favWeeks: [a.week, ...s.favWeeks].slice(0, 20) };
+   402→    case 'favweek-apply': {
+   403→      const w = s.favWeeks.find((x) => x.id === a.id);
+   404→      if (!w) return s;
+   405→      return { ...s, weekSeed: w.seed, swaps: { ...w.swaps }, planMode: w.planMode === 'personal' ? 'personal' : 'shared' };
+   406→    }
+   407→    case 'favweek-remove':
+   408→      return { ...s, favWeeks: s.favWeeks.filter((x) => x.id !== a.id) };
+   409→    case 'week-load':
+   410→      // Прямая установка недели (из расшаренной ссылки или импорта).
+   411→      // Замены копируем как есть — buildWeek валидирует их при построении.
+   412→      return {
+   413→        ...s,
+   414→        weekSeed: a.seed,
+   415→        swaps: { ...a.swaps },
+   416→        planMode: a.planMode === 'personal' ? 'personal' : 'shared',
+   417→      };
+   418→    case 'weekhistory-save':
+   419→      // Архив: новый в начале, ограничение 52 недели (год)
+   420→      return { ...s, weekHistory: [a.week, ...s.weekHistory].slice(0, 52) };
+   421→    case 'weekhistory-remove':
+   422→      return { ...s, weekHistory: s.weekHistory.filter((x) => x.id !== a.id) };
+   423→    case 'weekhistory-apply': {
+   424→      const w = s.weekHistory.find((x) => x.id === a.id);
+   425→      if (!w) return s;
+   426→      return { ...s, weekSeed: w.seed, swaps: { ...w.swaps }, planMode: w.planMode === 'personal' ? 'personal' : 'shared' };
+   427→    }
+   428→    case 'dishphoto-set':
+   429→      return { ...s, familyDishPhotos: { ...s.familyDishPhotos, [a.recipeId]: a.photo } };
+   430→    case 'dishphoto-remove': {
+   431→      const familyDishPhotos = { ...s.familyDishPhotos };
+   432→      delete familyDishPhotos[a.recipeId];
+   433→      return { ...s, familyDishPhotos };
+   434→    }
+   435→    case 'family-code-set':
+   436→      return { ...s, familyCode: a.code };
+   437→    case 'family-unlink':
+   438→      return { ...s, familyCode: undefined, cloudSyncedAt: undefined, autoSync: false };
+   439→    case 'cloud-synced':
+   440→      return { ...s, cloudSyncedAt: a.at };
+   441→    case 'cloud-merge':
+   442→      // Снапшот с сервера мигрирует к текущей схеме; вход не сбрасываем
+   443→      return { ...migrate(a.snapshot), onboarded: true };
+   444→    case 'autosync-set':
+   445→      // Автосинхронизация: только если есть код семьи
+   446→      return { ...s, autoSync: !!s.familyCode && a.on };
+   447→    case 'notifications-set':
+   448→      return { ...s, notifications: { ...s.notifications, ...a.settings } };
+   449→    case 'store-set':
+   450→      return { ...s, storeId: a.id };
+   451→    case 'region-set': {
+   452→      const stores = storesInRegion(a.id);
+   453→      const storeId = stores.find((st) => st.id === s.storeId) ? s.storeId : stores[0]?.id ?? s.storeId;
+   454→      return { ...s, regionId: a.id, storeId };
+   455→    }
+   456→    case 'checkout': {
+   457→      const o = a.order;
+   458→      const txs: Tx[] = [];
+   459→      if (o.cashback > 0)
+   460→        txs.push({ id: 't' + o.id, date: o.date, label: `Кэшбэк · ${STORES.find((x) => x.id === o.storeId)?.name}${o.demo ? ' (демо)' : ''}`, amount: o.cashback, kind: 'cashback', demo: o.demo });
+   461→      let balance = s.balance + o.cashback;
+   462→      if (o.method === 'balance') {
+   463→        balance -= o.paid;
+   464→        txs.push({ id: 'p' + o.id, date: o.date, label: `Оплата · ${STORES.find((x) => x.id === o.storeId)?.name}${o.demo ? ' (демо)' : ''}`, amount: -o.paid, kind: 'payment', demo: o.demo });
+   465→      }
+   466→      // Купленные товары добавляем в холодильник (срок — по типу товара: молочное/мясо ≈3 дня, остальное ≈7)
+   467→      const now = new Date();
+   468→      const existingFridge = new Map(s.fridge.map((f) => [f.productId, f]));
+   469→      const newFridge: FridgeItem[] = [];
+   470→      const seenIds = new Set<string>();
+   471→      for (const i of o.items) {
+   472→        const prev = existingFridge.get(i.productId);
+   473→        // Типичный срок годности: молочное/мясо/рыба/яйца — 5 дней, овощи/фрукты — 7 дней, прочее — 14 дней
+   474→        const days = 7;
+   475→        const expiresAt = new Date(now.getTime() + days * 864e5).toISOString().slice(0, 10);
+   476→        newFridge.push({
+   477→          productId: i.productId,
+   478→          grams: (prev?.grams ?? 0) + i.grams,
+   479→          expiresAt: prev?.expiresAt ?? expiresAt,
+   480→          addedAt: prev?.addedAt ?? now.toISOString(),
+   481→        });
+   482→        seenIds.add(i.productId);
+   483→      }
+   484→      // Сохраняем продукты из холодильника, которых не было в заказе
+   485→      for (const f of s.fridge) {
+   486→        if (!seenIds.has(f.productId)) newFridge.push(f);
+   487→      }
+   488→      return {
+   489→        ...s,
+   490→        // «Есть дома» не покупается: остаётся в корзине как чек-лист остатков;
+   491→        // купленные товары удаляются
+   492→        cart: s.cart.filter((i) => s.pantry.includes(i.productId)),
+   493→        balance,
+   494→        points: s.points - o.pointsSpent + o.pointsEarned,
+   495→        orders: [o, ...s.orders],
+   496→        txs: [...txs, ...s.txs],
+   497→        fridge: newFridge,
+   498→      };
+   499→    }
+   500→    case 'order-step': {
+   501→      // Продвинуть статус доставки на следующий этап (демо-зашивка: кликом по этапу).
+   502→      const orders = s.orders.map((o) => {
+   503→        if (o.id !== a.orderId || !o.deliverySteps) return o;
+   504→        const idx = o.deliverySteps.findIndex((st) => st.id === a.stepId);
+   505→        if (idx < 0) return o;
+   506→        const deliverySteps = o.deliverySteps.map((st, i) => ({
+   507→          ...st,
+   508→          done: i <= idx,
+   509→          at: i === idx && !st.at ? new Date().toISOString() : st.at,
+   510→        }));
+   511→        const lastDone = deliverySteps[idx];
+   512→        const status = lastDone?.label ?? o.status;
+   513→        return { ...o, deliverySteps, status };
+   514→      });
+   515→      return { ...s, orders };
+   516→    }
+   517→    case 'topup':
+   518→      return {
+   519→        ...s, balance: s.balance + a.amount,
+   520→        txs: [{ id: 't' + Date.now(), date: new Date().toISOString(), label: 'Пополнение · СБП (демо)', amount: a.amount, kind: 'topup', demo: true }, ...s.txs],
+   521→      };
+   522→    case 'invite-create':
+   523→      return {
+   524→        ...s,
+   525→        invited: s.invited + 1,
+   526→        invites: [{ id: 'i' + Date.now(), code: a.code, date: new Date().toISOString(), status: 'pending' }, ...s.invites],
+   527→      };
+   528→    case 'invite-join':
+   529→      return {
+   530→        ...s,
+   531→        invites: s.invites.map((i) => (i.id === a.id ? { ...i, status: 'joined' } : i)),
+   532→        points: s.points + 300,
+   533→      };
+   534→    case 'partner-submit':
+   535→      return { ...s, partners: [a.app, ...s.partners] };
+   536→    case 'partner-approve': {
+   537→      const app = s.partners.find((p) => p.id === a.id);
+   538→      return {
+   539→        ...s,
+   540→        partners: s.partners.map((p) => (p.id === a.id ? { ...p, status: 'approved' } : p)),
+   541→        role: app ? app.role : s.role,
+   542→      };
+   543→    }
+   544→    case 'role-set':
+   545→      return { ...s, role: a.role };
+   546→    case 'step-toggle': {
+   547→      const done = s.doneSteps[a.recipeId] ?? [];
+   548→      const next = done.includes(a.step) ? done.filter((x) => x !== a.step) : [...done, a.step];
+   549→      return { ...s, doneSteps: { ...s.doneSteps, [a.recipeId]: next } };
+   550→    }
+   551→    case 'eaten-set': {
+   552→      const key = `${a.day}:${a.slot}:${a.memberId}`;
+   553→      const eaten = { ...s.eaten };
+   554→      if (a.record === null) delete eaten[key];
+   555→      else eaten[key] = a.record;
+   556→      return { ...s, eaten };
+   557→    }
+   558→    case 'extra-add':
+   559→      return { ...s, extraFoods: [...s.extraFoods, a.food] };
+   560→    case 'extra-remove':
+   561→      return { ...s, extraFoods: s.extraFoods.filter((e) => e.id !== a.id) };
+   562→    default:
+   563→      return s;
+   564→  }
+   565→}
+   566→
+   567→const Ctx = createContext<{ state: AppState; dispatch: Dispatch<Action> } | null>(null);
+   568→
+   569→/**
+   570→ * Сводка недели для архива: суммарный план / съедено / % выполнения.
+   571→ * Считается на основе построенной недели и записей eaten.
+   572→ * Используется и в редьюсере (при сохранении в архив), и из UI.
+   573→ */
+   574→export function buildWeekHistorySummary(
+   575→  members: Member[],
+   576→  seed: number,
+   577→  swaps: Record<string, string>,
+   578→  mode: PlanMode,
+   579→  eaten: Record<string, EatenRecord>,
+   580→): WeekHistorySummary {
+   581→  const week = buildWeek(members, seed, swaps, mode);
+   582→  let planKcal = 0;
+   583→  let eatenKcal = 0;
+   584→  let mealsMarked = 0;
+   585→  let mealsTotal = 0;
+   586→  for (let day = 0; day < week.length; day++) {
+   587→    for (const meal of week[day]) {
+   588→      mealsTotal++;
+   589→      for (const m of members) {
+   590→        const rec = eaten[`${day}:${meal.slot}:${m.id}`];
+   591→        planKcal += mealKcalForMember(meal, m.id);
+   592→        eatenKcal += eatenKcalForMember(meal, m.id, rec);
+   593→        if (rec) mealsMarked++;
+   594→      }
+   595→    }
+   596→  }
+   597→  const pct = planKcal > 0 ? Math.round((eatenKcal / planKcal) * 100) : 0;
+   598→  return { planKcal, eatenKcal, pct, mealsMarked, mealsTotal };
+   599→}
+   600→
+   601→/** Дата начала текущей недели (Пн) в ISO YYYY-MM-DD. */
+   602→export function weekStartISO(now: Date = new Date()): string {
+   603→  const d = new Date(now);
+   604→  const day = (d.getDay() + 6) % 7; // 0 = Пн
+   605→  d.setDate(d.getDate() - day);
+   606→  d.setHours(0, 0, 0, 0);
+   607→  return d.toISOString().slice(0, 10);
+   608→}
+   609→
+   610→export function StoreProvider({ children }: { children: ReactNode }) {
+   611→  const [state, dispatch] = useReducer(reducer, undefined, load);
+   612→  useEffect(() => {
+   613→    localStorage.setItem(KEY, JSON.stringify(state));
+   614→  }, [state]);
+   615→  return <Ctx.Provider value={{ state, dispatch }}>{children}</Ctx.Provider>;
+   616→}
+   617→
+   618→export function useStore() {
+   619→  const ctx = useContext(Ctx);
+   620→  if (!ctx) throw new Error('StoreProvider missing');
+   621→  return ctx;
+   622→}
+   623→

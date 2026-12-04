@@ -2300,3 +2300,85 @@ h1, h2, h3 { font-weight: 900; }
   .hero-cta-row { flex-direction: column; }
   .hero-cta-row .btn { width: 100%; }
 }
+
+/* ==================== Hero «Что готовим сегодня?» — живой, не пустой ==================== */
+/* Мини-карточки приёмов пищи: сразу видно весь день, тап открывает блюдо в карусели */
+.hero-meals {
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;
+}
+.hero-meal {
+  display: flex; align-items: center; gap: 9px; text-align: left;
+  background: rgba(255, 255, 255, 0.9); border: 0.5px solid rgba(255, 255, 255, 1);
+  border-radius: var(--r-sm); padding: 9px 11px; min-width: 0;
+  backdrop-filter: blur(6px);
+  transition: border-color 0.15s, transform 0.1s;
+}
+.hero-meal:active { transform: scale(0.97); }
+.hero-meal i { font-style: normal; font-size: 20px; flex-shrink: 0; }
+.hero-meal span { display: flex; flex-direction: column; min-width: 0; }
+.hero-meal b { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--green-deep); }
+.hero-meal small {
+  font-size: 11.5px; font-weight: 700; color: var(--ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.hero-meal.on { border-color: var(--green); background: #fff; box-shadow: 0 2px 8px rgba(36, 31, 32, 0.1); }
+
+/* Прогресс дня: отмечено съеденным */
+.hero-progress { display: flex; flex-direction: column; gap: 5px; }
+.hero-progress-bar {
+  height: 8px; background: rgba(255, 255, 255, 0.7); border-radius: 4px; overflow: hidden;
+}
+.hero-progress-bar i {
+  display: block; height: 100%; border-radius: 4px;
+  background: linear-gradient(90deg, var(--green), var(--green-deep));
+  transition: width 0.4s;
+}
+.hero-progress span { font-size: 11.5px; font-weight: 700; color: rgba(36, 31, 32, 0.65); }
+
+/* ==================== Лист «Неделя в архив» с фото ==================== */
+.archive-sheet { display: flex; flex-direction: column; gap: 12px; }
+.archive-summary-row { background: var(--green-light); border-radius: var(--r-sm); padding: 10px 12px; }
+.archive-photos-title { font-size: 13.5px; display: flex; align-items: baseline; gap: 8px; }
+.archive-photo-grid {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+}
+.archive-photo-thumb { position: relative; aspect-ratio: 1; border-radius: var(--r-sm); overflow: hidden; }
+.archive-photo-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.archive-photo-del {
+  position: absolute; top: 4px; right: 4px;
+  width: 22px; height: 22px; border-radius: 50%;
+  background: rgba(36, 31, 32, 0.75); color: #fff; font-size: 11px;
+  border: 0; display: grid; place-items: center;
+}
+.archive-photo-add {
+  aspect-ratio: 1; border-radius: var(--r-sm);
+  border: 1.5px dashed var(--line); background: var(--bg);
+  font-size: 22px; color: var(--muted); display: grid; place-items: center;
+  min-height: 44px;
+}
+.archive-photo-add:disabled { opacity: 0.5; }
+
+/* Фото в архиве недель: раскрывающаяся лента превью */
+.whi-photos { margin-top: 6px; min-width: 0; }
+.whi-photos summary {
+  font-size: 12px; font-weight: 700; color: var(--muted); cursor: pointer;
+  list-style: none; display: inline-flex; align-items: center; gap: 5px;
+}
+.whi-photos summary::before { content: '▸'; transition: transform 0.2s; }
+.whi-photos[open] summary::before { transform: rotate(90deg); }
+.whi-photo-strip {
+  display: flex; gap: 6px; margin-top: 8px; overflow-x: auto;
+  padding-bottom: 4px; scrollbar-width: none;
+}
+.whi-photo-strip::-webkit-scrollbar { display: none; }
+.whi-photo-strip img {
+  width: 86px; height: 86px; object-fit: cover;
+  border-radius: var(--r-sm); flex-shrink: 0;
+}
+
+/* ==================== Широкий экран: каждый день недели виден целиком ==================== */
+@media (min-width: 1024px) {
+  .day-meals { padding: 10px; gap: 6px; }
+  .day-card .day-chevron { opacity: 0.55; }
+  .week-list { grid-template-columns: repeat(2, 1fr); align-items: start; }
+}

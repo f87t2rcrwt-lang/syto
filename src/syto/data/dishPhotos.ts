@@ -1,5 +1,12 @@
-// Реальные фото блюд: Wikimedia Commons и Openverse, лицензии в public/dishes/CREDITS.md
-export const DISH_PHOTOS: Record<string, string> = {
+/**
+ * Реальные фото блюд, два размера для быстрой загрузки:
+ *  - DISH_PHOTOS   — средние (~900px): showcase/hero, карточки рецептов, плитки-категории;
+ *  - DISH_THUMBS   — миниатюры (200×200): круглые превью в списках (44–64px),
+ *    чтобы на каждое блюдо не качался полноразмерный кадр.
+ * Исходники — Wikimedia Commons и Openverse, лицензии в public/dishes/CREDITS.md.
+ * Все файлы пережаты (mozjpeg, прогрессивные) — суммарный вес < 3 МБ вместо 44 МБ.
+ */
+const MEDIUM: Record<string, string> = {
   "oat-banana": "/dishes/oat-banana.jpg",
   "syrniki": "/dishes/syrniki.jpg",
   "omelet": "/dishes/omelet.jpg",
@@ -69,3 +76,23 @@ export const DISH_PHOTOS: Record<string, string> = {
   "barley-mushrooms": "/dishes/barley-mushrooms.jpg",
   "cottage-berries": "/dishes/cottage-berries.jpg"
 };
+
+/** Миниатюры: тот же набор id, путь в /dishes/thumbs/ (200×200, ~10 КБ). */
+export const DISH_THUMBS: Record<string, string> = Object.fromEntries(
+  Object.entries(MEDIUM).map(([id, path]) => [id, path.replace('/dishes/', '/dishes/thumbs/')]),
+);
+
+/** Средние фото: главный источник для карточек и showcase. */
+export const DISH_PHOTOS = MEDIUM;
+
+/**
+ * Фото подходящего размера под конкретный визуальный размер (px).
+ * <=140px — круглые превью в списках: достаточно 200×200 миниатюры;
+ * больше — средний кадр (шерость не появляется на retina).
+ */
+export function dishPhotoFor(id: string, sizePx: number): string | undefined {
+  const med = DISH_PHOTOS[id];
+  const thumb = DISH_THUMBS[id];
+  if (sizePx <= 140) return thumb ?? med;
+  return med ?? thumb;
+}

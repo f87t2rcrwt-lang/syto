@@ -3,7 +3,7 @@ import type { Recipe } from '../lib/types';
 import { PRODUCTS } from '../data/products';
 import { colorFor, kcalFor, hash, mulberry, paletteFor, archetypeFor, mix, HOT_ARCHETYPES, type Archetype } from '../lib/dishArt';
 import ProdGlyph, { MushroomShape, PumpkinShape, BuckwheatShape } from './ProdGlyph';
-import { DISH_PHOTOS } from '../data/dishPhotos';
+import { dishPhotoFor } from '../data/dishPhotos';
 
 function rgb(hex: string): [number, number, number] {
   const n = parseInt(hex.slice(1), 16);
@@ -359,7 +359,7 @@ export default function DishVisual({
   const sel = tokens.find((t) => t.id === selected);
   const c0 = cookPal[0] ?? '#e8b28a', c1 = cookPal[1] ?? c0;
   const hot = HOT_ARCHETYPES.includes(arch);
-  const photo = DISH_PHOTOS[recipe.id];
+  const photo = dishPhotoFor(recipe.id, size);
 
   return (
     <div className="dishvisual" style={{ width: size }}>

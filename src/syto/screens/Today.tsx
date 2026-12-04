@@ -48,6 +48,15 @@ export default function Today({ go }: { go: (tab: string) => void }) {
     0,
   );
 
+  // Прогресс дня: сколько приёмов уже отмечено «съедено» у всех членов семьи.
+  // Это то самое «живое» число, которое делает hero информативным, а не пустым.
+  const totalMeals = today.reduce((s, meal) => s + (meal.empty ? 0 : state.members.length), 0);
+  const doneMeals = today.reduce(
+    (s, meal) => s + state.members.filter((m) => state.eaten[eatenKey(dayIndex, meal.slot, m.id)]?.status === 'full').length,
+    0,
+  );
+  const donePct = totalMeals > 0 ? Math.round((doneMeals / totalMeals) * 100) : 0;
+
   const buildCart = () => {
     dispatch({ type: 'cart-set', items: aggregateCart(week) });
     toast('Корзина на неделю собрана 🧺');
@@ -129,6 +138,18 @@ export default function Today({ go }: { go: (tab: string) => void }) {
       </>
     );
 
+  // Эмодзи-метки приёмов пищи для мини-строки в hero (крупный визуальный якорь:
+  // ребёнок тапает «Обед» — открывается обед)
+  const slotEmoji: Record<MealSlot, string> = { breakfast: '🌅', lunch: '🍲', dinner: '🌙', snack: '🍎' };
+  const showcaseRef = useRef<HTMLElement>(null);
+  // Тап по мини-карточке в hero: переключаем слайд и подводим карусель к экрану
+  const pickHeroMeal = (slot: MealSlot) => {
+    setActiveSlot(slot);
+    requestAnimationFrame(() => {
+      showcaseRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+  };
+
   // «Готовить →» из hero: открываем блюдо активного приёма пищи
   const cookNow = () => {
     const s = slides[activeIdx];
@@ -160,6 +181,33 @@ export default function Today({ go }: { go: (tab: string) => void }) {
           <p className="hero-sub">
             План на сегодня для {state.members.length} человек · ≈{planKcal.toLocaleString('ru-RU')} ккал на всех
           </p>
+          {/* Мини-карточки приёмов пищи: hero перестаёт быть пустым — сразу видно
+              весь день одним взглядом, тап открывает блюдо в карусели ниже */}
+          {slides.length > 0 && (
+            <div className="hero-meals">
+              {slides.map((s) => (
+                <button
+                  key={s.slot}
+                  className={'hero-meal' + (s.slot === slides[activeIdx].slot ? ' on' : '')}
+                  onClick={() => pickHeroMeal(s.slot)}
+                  aria-label={`${SLOT_LABEL[s.slot]}: ${s.dishes[0]?.recipeTitle ?? ''}`}
+                >
+                  <i aria-hidden>{slotEmoji[s.slot]}</i>
+                  <span>
+                    <b>{SLOT_LABEL[s.slot]}</b>
+                    <small>{s.dishes[0]?.recipeTitle ?? '—'}</small>
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+          {/* Прогресс дня: отмечено съеденным — видно, что план живёт, а не висит статично */}
+          {totalMeals > 0 && (
+            <div className="hero-progress" aria-label={`Отмечено ${doneMeals} из ${totalMeals} приёмов`}>
+              <div className="hero-progress-bar"><i style={{ width: `${donePct}%` }} /></div>
+              <span>Отмечено {doneMeals} из {totalMeals} приёмов · {donePct}%</span>
+            </div>
+          )}
           <div className="hero-cta-row">
             <button className="btn btn-green hero-cta" onClick={cookNow}>
               Готовить →
@@ -172,6 +220,7 @@ export default function Today({ go }: { go: (tab: string) => void }) {
       </section>
 
       <section
+        ref={showcaseRef}
         className="showcase"
         onPointerDown={onShowcasePointerDown}
         onPointerMove={onShowcasePointerMove}
@@ -211,7 +260,15 @@ export default function Today({ go }: { go: (tab: string) => void }) {
                   >
                     {photo && (
                       <Tilt max={4}>
-                        <img className="showcase-photo" src={photo} alt={SLOT_LABEL[s.slot]} draggable={false} />
+                        {/* активный слайд — eager (LCP), остальные лениво: не грузим 4 фото сразу */}
+                        <img
+                          className="showcase-photo"
+                          src={photo}
+                          alt={SLOT_LABEL[s.slot]}
+                          draggable={false}
+                          loading={i === activeIdx ? 'eager' : 'lazy'}
+                          decoding="async"
+                        />
                       </Tilt>
                     )}
                   </div>

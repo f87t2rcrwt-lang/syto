@@ -304,6 +304,8 @@ export interface WeekHistoryItem {
   summary: WeekHistorySummary;
   /** Имена участников на момент сохранения (для отображения, если состав семьи изменился). */
   memberNames: string[];
+  /** Фото недели от семьи («как это было»): сжатые data URL, до 4 штук. */
+  photos?: string[];
 }
 
 export interface WeekHistorySummary {

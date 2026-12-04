@@ -1,41 +1,26 @@
-import { useMemo } from 'react';
-import { useStore, buildWeekHistorySummary, weekStartISO } from '../state/store';
+import { useMemo, useState } from 'react';
+import { useStore, buildWeekHistorySummary } from '../state/store';
 import { useToast } from './ui';
-import type { WeekHistoryItem } from '../lib/types';
+import ArchiveSheet from './ArchiveSheet';
 
 /**
  * Карточка «История недель»: архив «что готовили N-ю неделю».
  * Сохраняет seed/swaps/planMode на момент закрытия недели и сводку:
- * суммарный план ккал vs фактически съедено (по записям eaten).
+ * суммарный план ккал vs фактически съедено (по записям eaten) + фото недели.
  *
- * Сохранение вручную: кнопка «Сохранить неделю в архив».
+ * Сохранение вручную: кнопка открывает лист архива с возможностью приложить фото.
  * В архиве можно повторить неделю одним нажатием (та же логика, что у любимых).
  */
 export default function WeekHistoryCard() {
   const { state, dispatch } = useStore();
   const toast = useToast();
+  const [archiveOpen, setArchiveOpen] = useState(false);
 
   // Текущая сводка недели (для показа в кнопке сохранения)
   const currentSummary = useMemo(
     () => buildWeekHistorySummary(state.members, state.weekSeed, state.swaps, state.planMode, state.eaten),
     [state.members, state.weekSeed, state.swaps, state.planMode, state.eaten],
   );
-
-  const save = () => {
-    const id = 'h' + Date.now();
-    const item: WeekHistoryItem = {
-      id,
-      weekStart: weekStartISO(),
-      savedAt: new Date().toISOString(),
-      seed: state.weekSeed,
-      swaps: { ...state.swaps },
-      planMode: state.planMode,
-      summary: currentSummary,
-      memberNames: state.members.map((m) => m.name),
-    };
-    dispatch({ type: 'weekhistory-save', week: item });
-    toast('Неделя сохранена в архив ✓');
-  };
 
   return (
     <div className="week-history-card">
@@ -47,7 +32,7 @@ export default function WeekHistoryCard() {
         </div>
       </div>
 
-      {/* Текущая сводка + кнопка сохранить */}
+      {/* Текущая сводка + кнопка сохранить (с фото недели) */}
       <div className="week-current-summary">
         <b>Текущая неделя</b>
         <div className="wcs-row">
@@ -59,7 +44,7 @@ export default function WeekHistoryCard() {
           <i style={{ width: `${Math.min(100, currentSummary.pct)}%` }} />
           <span>{currentSummary.pct}% выполнения плана</span>
         </div>
-        <button className="btn btn-ghost btn-sm btn-block" onClick={save} style={{ marginTop: 8 }}>
+        <button className="btn btn-ghost btn-sm btn-block" onClick={() => setArchiveOpen(true)} style={{ marginTop: 8 }}>
           📸 Сохранить неделю в архив
         </button>
       </div>
@@ -80,6 +65,17 @@ export default function WeekHistoryCard() {
                   <i style={{ width: `${Math.min(100, w.summary.pct)}%` }} />
                   <span>{w.summary.eatenKcal.toLocaleString('ru-RU')} / {w.summary.planKcal.toLocaleString('ru-RU')} ккал</span>
                 </div>
+                {/* Фото недели: «как это было» — небольшие превью, тап открывает всю ленту */}
+                {w.photos && w.photos.length > 0 && (
+                  <details className="whi-photos">
+                    <summary>📷 фото ({w.photos.length})</summary>
+                    <div className="whi-photo-strip">
+                      {w.photos.map((p, i) => (
+                        <img key={i} src={p} alt={`Фото недели ${i + 1}`} loading="lazy" decoding="async" />
+                      ))}
+                    </div>
+                  </details>
+                )}
               </div>
               <div className="week-history-actions">
                 <button
@@ -99,6 +95,8 @@ export default function WeekHistoryCard() {
           ))}
         </ul>
       )}
+
+      <ArchiveSheet open={archiveOpen} onClose={() => setArchiveOpen(false)} />
     </div>
   );
 }

@@ -1,0 +1,472 @@
+     1→import { useMemo, useState, type ReactElement } from 'react';
+     2→import type { Recipe } from '../lib/types';
+     3→import { PRODUCTS } from '../data/products';
+     4→import { colorFor, kcalFor, hash, mulberry, paletteFor, archetypeFor, mix, HOT_ARCHETYPES, type Archetype } from '../lib/dishArt';
+     5→import ProdGlyph, { MushroomShape, PumpkinShape, BuckwheatShape } from './ProdGlyph';
+     6→import { DISH_PHOTOS } from '../data/dishPhotos';
+     7→
+     8→function rgb(hex: string): [number, number, number] {
+     9→  const n = parseInt(hex.slice(1), 16);
+    10→  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    11→}
+    12→function shade(hex: string, amt: number): string {
+    13→  const [r, g, b] = rgb(hex);
+    14→  const f = (v: number) => Math.max(0, Math.min(255, Math.round(v + amt)));
+    15→  return `rgb(${f(r)},${f(g)},${f(b)})`;
+    16→}
+    17→
+    18→function Cooked({ arch, pal, seed, uid, ids, title }: {
+    19→  arch: Archetype; pal: string[]; seed: number; uid: string; ids: string[]; title: string;
+    20→}) {
+    21→  const rnd = mulberry(seed);
+    22→  const c = (i: number) => pal[i % pal.length];
+    23→  const f0 = `url(#${uid}f0)`, f1 = `url(#${uid}f1)`;
+    24→  const has = (id: string) => ids.includes(id);
+    25→  const gloss = (cx: number, cy: number, rx: number, ry: number, o = 0.5) =>
+    26→    <ellipse cx={cx} cy={cy} rx={rx} ry={ry} fill={`url(#${uid}g)`} opacity={o} />;
+    27→  const herb = (x: number, y: number, s = 1) => (
+    28→    <g transform={`translate(${x} ${y}) scale(${s}) rotate(${rnd() * 40 - 20})`}>
+    29→      <path d="M0 0 q3 -6 0 -11" stroke="#3f7d4e" strokeWidth="1.8" fill="none" strokeLinecap="round" />
+    30→      <ellipse cx="-3" cy="-6" rx="3.4" ry="1.8" fill="#4c8f5d" transform="rotate(-28 -3 -6)" />
+    31→      <ellipse cx="3" cy="-8" rx="3.4" ry="1.8" fill="#3f7d4e" transform="rotate(24 3 -8)" />
+    32→    </g>
+    33→  );
+    34→  const berry = (x: number, y: number, r: number, col: string) => (
+    35→    <g><circle cx={x} cy={y} r={r} fill={col} stroke={shade(col, -40)} strokeWidth="0.8" />{gloss(x - r * 0.3, y - r * 0.35, r * 0.4, r * 0.28, 0.7)}</g>
+    36→  );
+    37→  const lemon = (x: number, y: number, r: number) => (
+    38→    <g>
+    39→      <circle cx={x} cy={y} r={r} fill="#f2d06b" stroke="#d9a83c" strokeWidth="1.2" />
+    40→      <path d={`M${x} ${y - r + 2} v${2 * r - 4} M${x - r + 2} ${y} h${2 * r - 4} M${x - r * 0.6} ${y - r * 0.6} l${r * 1.2} ${r * 1.2} M${x + r * 0.6} ${y - r * 0.6} l${-r * 1.2} ${r * 1.2}`} stroke="#fdf6d8" strokeWidth="1.3" />
+    41→    </g>
+    42→  );
+    43→  const dollop = (x: number, y: number, r: number) => (
+    44→    <g><circle cx={x} cy={y} r={r} fill="#f7f1e3" stroke="rgba(180,150,100,.35)" strokeWidth="0.8" />{gloss(x - r * 0.3, y - r * 0.35, r * 0.45, r * 0.3, 0.8)}</g>
+    45→  );
+    46→  // фирменные гарниры по реальным ингредиентам рецепта
+    47→  const sig = (): ReactElement[] => {
+    48→    const out: ReactElement[] = [];
+    49→    const at = (rr = 24) => {
+    50→      const a = rnd() * 6.283, r = 6 + rnd() * rr;
+    51→      return [100 + Math.cos(a) * r, 100 + Math.sin(a) * r * 0.6] as const;
+    52→    };
+    53→    if (has('banana')) for (let i = 0; i < 3; i++) {
+    54→      const [x, y] = at();
+    55→      out.push(<g key={`ba${i}`}><circle cx={x} cy={y} r="6" fill="#f2d06b" stroke="#d9a83c" strokeWidth="1" /><circle cx={x} cy={y} r="2.4" fill="#f7e9b8" /><path d={`M${x - 2} ${y} h4 M${x} ${y - 2} v4`} stroke="#d9a83c" strokeWidth="0.7" /></g>);
+    56→    }
+    57→    if (has('berries')) for (let i = 0; i < 4; i++) { const [x, y] = at(); out.push(<g key={`be${i}`}>{berry(x, y, 3.4 + rnd() * 1.4, '#7b5ea7')}</g>); }
+    58→    if (has('apple')) for (let i = 0; i < 2; i++) {
+    59→      const [x, y] = at();
+    60→      out.push(<g key={`ap${i}`} transform={`rotate(${rnd() * 40 - 20} ${x} ${y})`}><path d={`M${x - 6} ${y} a6 6 0 0 1 12 0 z`} fill="#d9776b" /><path d={`M${x - 4.5} ${y - 0.8} a4.5 4.5 0 0 1 9 0 z`} fill="#f7e9d8" /></g>);
+    61→    }
+    62→    if (has('honey')) out.push(<path key="ho" d="M78 96 l8 5 l8 -5 l8 5 l8 -5 l8 5" stroke="#d99a3c" strokeWidth="2.4" fill="none" strokeLinecap="round" opacity="0.85" />);
+    63→    if (has('butter')) out.push(<g key="bu"><rect x="94" y="86" width="12" height="8" rx="2" fill="#f2d06b" stroke="rgba(180,140,40,.5)" strokeWidth="0.8" />{gloss(97, 88, 3, 1.6, 0.9)}</g>);
+    64→    if (has('cheese')) for (let i = 0; i < 3; i++) { const [x, y] = at(); out.push(<rect key={`ch${i}`} x={x} y={y} width="6" height="5" rx="1" fill="#f2c14e" stroke="#d9a83c" strokeWidth="0.7" transform={`rotate(${rnd() * 30 - 15} ${x} ${y})`} />); }
+    65→    if (has('tomato')) for (let i = 0; i < 2; i++) {
+    66→      const [x, y] = at();
+    67→      out.push(<g key={`to${i}`}><circle cx={x} cy={y} r="5.5" fill="#e2574c" stroke="#a33a30" strokeWidth="0.8" /><circle cx={x} cy={y} r="2.6" fill="#ef8a7e" />{gloss(x - 2, y - 2, 1.8, 1.1, 0.8)}</g>);
+    68→    }
+    69→    if (has('lemon')) out.push(<g key="le">{lemon(126, 88, 8)}</g>);
+    70→    if (has('walnut')) for (let i = 0; i < 2; i++) { const [x, y] = at(); out.push(<g key={`wa${i}`}><ellipse cx={x} cy={y} rx="4.5" ry="3.4" fill="#a97c50" stroke="#7a5535" strokeWidth="0.8" /><path d={`M${x - 2.5} ${y} q2.5 -2 5 0`} stroke="#7a5535" strokeWidth="0.8" fill="none" /></g>); }
+    71→    if (has('chocolate')) out.push(<path key="co" d="M80 92 q6 6 12 0 q6 -6 12 0 q6 6 12 0" stroke="#6b4a3a" strokeWidth="2.4" fill="none" strokeLinecap="round" />);
+    72→    if (has('sourcream') || has('cream') || has('yogurt')) out.push(<g key="sc">{dollop(108, 96, 8)}</g>);
+    73→    if (has('cucumber')) for (let i = 0; i < 3; i++) { const [x, y] = at(); out.push(<g key={`cu${i}`}><circle cx={x} cy={y} r="4.5" fill="#79b06a" stroke="#4c8f5d" strokeWidth="0.9" /><circle cx={x} cy={y} r="2.4" fill="#bcd9a0" /></g>); }
+    74→    if (has('carrot')) out.push(<g key="ca"><path d="M84 112 l10 -3 M98 116 l10 -3 M112 110 l10 -3" stroke="#ef8f3c" strokeWidth="2" strokeLinecap="round" /></g>);
+    75→    if (has('mushrooms')) for (let i = 0; i < 2; i++) { const [x, y] = at(); out.push(<g key={`mu${i}`}><path d={`M${x - 5} ${y} a5 4 0 0 1 10 0 z`} fill="#b0876a" stroke="#8a654c" strokeWidth="0.8" /><rect x={x - 1.5} y={y} width="3" height="4" rx="1" fill="#e8dcc8" /></g>); }
+    76→    if (has('herbs') || has('spinach')) out.push(<g key="he">{herb(96, 88)}{herb(112, 104, 0.8)}</g>);
+    77→    return out;
+    78→  };
+    79→  const dots = (n: number, r: number, size: number, cy = 104) =>
+    80→    Array.from({ length: n }, (_, i) => {
+    81→      const a = rnd() * 6.283, rr = rnd() * r;
+    82→      const x = 100 + Math.cos(a) * rr, y = cy + Math.sin(a) * rr * 0.7;
+    83→      return <circle key={i} cx={x} cy={y} r={size + rnd() * 1.6} fill={c(i + 1)} stroke="rgba(255,255,255,.45)" strokeWidth="0.8" />;
+    84→    });
+    85→  const board = (
+    86→    <g>
+    87→      <rect x="42" y="66" width="116" height="76" rx="16" fill={`url(#${uid}b)`} />
+    88→      <path d="M52 84 h96 M52 104 h96 M52 124 h96" stroke="rgba(120,80,40,.25)" strokeWidth="1.4" />
+    89→      <rect x="42" y="66" width="116" height="76" rx="16" fill="none" stroke="rgba(90,58,34,.35)" strokeWidth="1.5" />
+    90→    </g>
+    91→  );
+    92→  const tilt = rnd() * 8 - 4;
+    93→  const scale = `translate(100 104) scale(1.16) translate(-100 -104) rotate(${tilt} 100 104)`;
+    94→
+    95→  switch (arch) {
+    96→    case 'soup':
+    97→      return (<g transform={scale}>
+    98→        <circle cx="100" cy="104" r="57" fill={`url(#${uid}p)`} stroke="rgba(28,27,24,.12)" strokeWidth="1.5" />
+    99→        <circle cx="100" cy="104" r="48" fill={f0} />
+   100→        <circle cx="100" cy="104" r="48" fill="none" stroke={shade(c(0), -45)} strokeWidth="1.5" opacity="0.6" />
+   101→        {gloss(86, 88, 26, 12, 0.4)}
+   102→        {dots(7, 36, 3.6)}
+   103→        {dollop(110, 98, 9)}
+   104→        {herb(104, 92, 0.9)}
+   105→        <path d="M134 72 l17 -15" stroke="#9aa7b0" strokeWidth="5" strokeLinecap="round" />
+   106→        <ellipse cx="132" cy="74" rx="7" ry="4.5" fill="#b8c4cc" transform="rotate(-40 132 74)" />
+   107→      </g>);
+   108→    case 'porridge': {
+   109→      const base = mix(c(0), '#f3ead6', 0.45);
+   110→      return (<g transform={scale}>
+   111→        <circle cx="100" cy="104" r="55" fill={`url(#${uid}p)`} stroke="rgba(28,27,24,.12)" strokeWidth="1.5" />
+   112→        <circle cx="100" cy="104" r="46" fill={base} />
+   113→        <circle cx="100" cy="104" r="46" fill="none" stroke={shade(base, -45)} strokeWidth="1.5" opacity="0.6" />
+   114→        <ellipse cx="100" cy="106" rx="30" ry="17" fill="none" stroke={shade(base, -28)} strokeWidth="2.4" opacity="0.5" />
+   115→        <ellipse cx="100" cy="106" rx="17" ry="9" fill="none" stroke={shade(base, -28)} strokeWidth="2" opacity="0.4" />
+   116→        {gloss(88, 90, 22, 10, 0.5)}
+   117→        {sig()}
+   118→      </g>);
+   119→    }
+   120→    case 'patty': {
+   121→      const golden = /сырник|вареники/i.test(title);
+   122→      const body = golden ? `url(#${uid}y)` : f0;
+   123→      const edge = golden ? '#b9854e' : shade(c(0), -45);
+   124→      return (<g transform={scale}>
+   125→        <path d="M62 122 q38 14 76 0" stroke={shade(c(0), -50)} strokeWidth="7" fill="none" strokeLinecap="round" opacity="0.3" />
+   126→        {[[-24, 6], [10, -8], [22, 14]].map(([dx, dy], i) => (
+   127→          <g key={i}>
+   128→            <ellipse cx={100 + dx} cy={106 + dy} rx={golden ? 14 : 17} ry={golden ? 10 : 12} fill={body} stroke={edge} strokeWidth="1.2" />
+   129→            {!golden && <path d={`M${92 + dx} ${102 + dy} h16 M${92 + dx} ${108 + dy} h16`} stroke="rgba(60,30,10,.3)" strokeWidth="2" strokeLinecap="round" />}
+   130→            {golden && <path d={`M${94 + dx} ${103 + dy} q6 3 12 0`} stroke="rgba(150,90,30,.4)" strokeWidth="1.6" fill="none" strokeLinecap="round" />}
+   131→            {gloss(96 + dx, 100 + dy, 7, 3.4, 0.55)}
+   132→          </g>
+   133→        ))}
+   134→        {dollop(76, 88, 10)}
+   135→        {sig()}
+   136→        {herb(128, 122)}
+   137→      </g>);
+   138→    }
+   139→    case 'bake':
+   140→      return (<g transform={scale}>
+   141→        {board}
+   142→        <rect x="56" y="74" width="88" height="60" rx="10" fill="#d9a86b" stroke="rgba(90,58,34,.4)" strokeWidth="1.2" />
+   143→        <rect x="62" y="80" width="76" height="48" rx="7" fill={f0} />
+   144→        <path d="M62 96 h76 M62 112 h76" stroke="rgba(255,255,255,.4)" strokeWidth="3" />
+   145→        <path d="M80 80 v48 M100 80 v48 M120 80 v48" stroke="rgba(255,255,255,.25)" strokeWidth="2.5" />
+   146→        {gloss(84, 88, 20, 8, 0.45)}
+   147→        <circle cx="122" cy="88" r="7" fill="#f2c14e" />{gloss(120, 86, 3, 2, 0.8)}
+   148→        {Array.from({ length: 4 }, (_, i) => <circle key={i} cx={72 + rnd() * 56} cy={88 + rnd() * 32} r={2 + rnd() * 1.5} fill="#f2c14e" opacity="0.85" />)}
+   149→        {herb(134, 78, 0.9)}
+   150→      </g>);
+   151→    case 'pancake': {
+   152→      if (has('bread')) return (<g transform={scale}>
+   153→        {[[-20, 8, -10], [6, -4, 6], [20, 14, -4]].map(([dx, dy, rot], i) => (
+   154→          <g key={i} transform={`rotate(${rot} ${100 + dx} ${104 + dy})`}>
+   155→            <rect x={86 + dx} y={94 + dy} width="28" height="22" rx="7" fill="#d9a86b" stroke="#a97c50" strokeWidth="1.2" />
+   156→            <rect x={90 + dx} y={98 + dy} width="20" height="14" rx="5" fill="#f0e6d2" />
+   157→            {gloss(96 + dx, 100 + dy, 6, 2.4, 0.6)}
+   158→          </g>
+   159→        ))}
+   160→        {has('butter') && <g><rect x="98" y="86" width="11" height="7" rx="2" fill="#f2d06b" />{gloss(101, 88, 3, 1.4, 0.9)}</g>}
+   161→        {sig()}
+   162→      </g>);
+   163→      if (/оладьи/i.test(title)) return (<g transform={scale}>
+   164→        {[[-22, 8], [8, -6], [20, 14]].map(([dx, dy], i) => (
+   165→          <g key={i}>
+   166→            <ellipse cx={100 + dx} cy={106 + dy} rx="15" ry="11" fill={`url(#${uid}y)`} stroke="#b9854e" strokeWidth="1.2" />
+   167→            <ellipse cx={100 + dx} cy={104 + dy} rx="10" ry="6.5" fill="rgba(255,240,200,.5)" />
+   168→            {gloss(96 + dx, 100 + dy, 6, 2.6, 0.6)}
+   169→          </g>
+   170→        ))}
+   171→        {dollop(78, 86, 9)}
+   172→        {sig()}
+   173→      </g>);
+   174→      return (<g transform={scale}>
+   175→        <path d="M64 128 q36 12 72 0" stroke="#d99a3c" strokeWidth="5" fill="none" strokeLinecap="round" opacity="0.5" />
+   176→        {[124, 113, 102, 91].map((y, i) => (
+   177→          <g key={i}>
+   178→            <ellipse cx="100" cy={y} rx={36 - i * 2} ry="9" fill={i % 2 ? '#e8c98c' : '#f0d9a8'} stroke="rgba(150,100,40,.3)" strokeWidth="1" />
+   179→            <ellipse cx="100" cy={y - 2} rx={32 - i * 2} ry="6" fill="rgba(255,255,255,.28)" />
+   180→          </g>
+   181→        ))}
+   182→        <rect x="92" y="79" width="16" height="9" rx="2" fill="#f2d06b" stroke="rgba(180,140,40,.5)" strokeWidth="0.8" />
+   183→        {gloss(96, 81, 4, 2, 0.9)}
+   184→        <path d="M78 88 q22 10 44 0 M84 92 q16 8 32 0" stroke="#d99a3c" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+   185→        {sig()}
+   186→        {Array.from({ length: 6 }, (_, i) => <circle key={i} cx={78 + rnd() * 44} cy={84 + rnd() * 10} r="1" fill="#fff" opacity="0.9" />)}
+   187→      </g>);
+   188→    }
+   189→    case 'salad':
+   190→      return (<g transform={scale}>
+   191→        <path d="M48 96 a52 40 0 0 0 104 0 z" fill={`url(#${uid}p)`} stroke="rgba(28,27,24,.12)" strokeWidth="1.5" />
+   192→        <path d="M52 98 a48 34 0 0 0 96 0 z" fill="rgba(28,27,24,.05)" />
+   193→        {Array.from({ length: 14 }, (_, i) => {
+   194→          const x = 62 + rnd() * 76, y = 94 + rnd() * 26;
+   195→          return <rect key={i} x={x} y={y} width={7 + rnd() * 4} height={6 + rnd() * 4} rx="2" fill={c(i)} stroke={shade(c(i), -35)} strokeWidth="0.7" transform={`rotate(${rnd() * 40 - 20} ${x} ${y})`} />;
+   196→        })}
+   197→        {sig()}
+   198→        {gloss(88, 100, 26, 9, 0.35)}
+   199→        {herb(100, 92)}
+   200→      </g>);
+   201→    case 'glass':
+   202→      return (<g transform={scale}>
+   203→        <rect x="78" y="48" width="44" height="86" rx="9" fill="rgba(255,255,255,.55)" stroke="rgba(28,27,24,.15)" strokeWidth="1.5" />
+   204→        <rect x="82" y="86" width="36" height="44" rx="6" fill={f0} />
+   205→        <rect x="82" y="66" width="36" height="22" fill={f1} opacity="0.9" />
+   206→        <ellipse cx="100" cy="62" rx="18" ry="6" fill="#f7f1e3" />
+   207→        {gloss(94, 60, 8, 2.6, 0.8)}
+   208→        <rect x="84" y="52" width="5" height="76" rx="2.5" fill="rgba(255,255,255,.5)" />
+   209→        {Array.from({ length: 5 }, (_, i) => <circle key={i} cx={114 + rnd() * 4} cy={70 + rnd() * 50} r="1.2" fill="#fff" opacity="0.7" />)}
+   210→        <path d="M112 44 l8 -14" stroke="#e2574c" strokeWidth="4" strokeLinecap="round" />
+   211→        {berry(86, 58, 4.5, c(2))}
+   212→      </g>);
+   213→    case 'fish':
+   214→      return (<g transform={scale}>
+   215→        <ellipse cx="98" cy="116" rx="40" ry="9" fill="#f7f1e3" opacity="0.9" />
+   216→        <path d="M60 104 q4 -16 36 -16 q30 0 34 14 q-4 16 -34 16 q-32 0 -36 -14" fill={f0} stroke={shade(c(0), -45)} strokeWidth="1.2" />
+   217→        <path d="M128 102 l20 -11 v22 z" fill={f0} stroke={shade(c(0), -45)} strokeWidth="1.2" />
+   218→        <path d="M88 94 q7 10 0 20 M102 92 q7 12 0 24 M116 94 q6 10 0 20" stroke="rgba(255,255,255,.5)" strokeWidth="2" fill="none" />
+   219→        {gloss(88, 96, 16, 5, 0.5)}
+   220→        <circle cx="74" cy="100" r="2.4" fill="#1c1b18" />
+   221→        {lemon(134, 80, 9)}
+   222→        {herb(96, 122)}{herb(120, 124, 0.8)}
+   223→      </g>);
+   224→    case 'meat':
+   225→      return (<g transform={scale}>
+   226→        <ellipse cx="100" cy="120" rx="42" ry="10" fill={shade(c(0), -60)} opacity="0.4" />
+   227→        {[0, 1, 2].map((i) => (
+   228→          <g key={i} transform={`translate(${i * 6 - 6} ${-i * 5}) rotate(${i * 4 - 4} 100 104)`}>
+   229→            <rect x="66" y="92" width="62" height="26" rx="11" fill={f0} stroke={shade(c(0), -50)} strokeWidth="1.2" />
+   230→            <path d="M74 99 h46 M74 106 h46" stroke="rgba(50,25,10,.3)" strokeWidth="2.2" strokeLinecap="round" />
+   231→            {gloss(84, 96, 14, 3.6, 0.5)}
+   232→          </g>
+   233→        ))}
+   234→        {Array.from({ length: 5 }, (_, i) => <circle key={i} cx={70 + rnd() * 60} cy={124 + rnd() * 6} r="1.1" fill="#1c1b18" opacity="0.6" />)}
+   235→        {herb(132, 124)}{herb(68, 126, 0.8)}
+   236→      </g>);
+   237→    case 'pasta':
+   238→      return (<g transform={scale}>
+   239→        {[0, 1, 2, 3, 4].map((i) => (
+   240→          <g key={i}>
+   241→            <path d={`M64 ${98 + i * 5} q36 ${-14 + i * 3} 72 0`} stroke="#e8c98c" strokeWidth="5" fill="none" strokeLinecap="round" />
+   242→            <path d={`M66 ${97 + i * 5} q34 ${-13 + i * 3} 68 0`} stroke="rgba(255,255,255,.4)" strokeWidth="1.6" fill="none" strokeLinecap="round" />
+   243→          </g>
+   244→        ))}
+   245→        <circle cx="100" cy="90" r="13" fill={`url(#${uid}t)`} stroke="#8e2b20" strokeWidth="1" />
+   246→        {gloss(95, 85, 6, 3, 0.65)}
+   247→        {Array.from({ length: 4 }, (_, i) => <circle key={i} cx={90 + rnd() * 20} cy={84 + rnd() * 12} r="1.4" fill="#f7f1e3" />)}
+   248→        {herb(104, 78)}{herb(86, 80, 0.8)}
+   249→        {Array.from({ length: 5 }, (_, i) => <circle key={i} cx={70 + rnd() * 60} cy={118 + rnd() * 8} r="1.2" fill="#fff" opacity="0.9" />)}
+   250→      </g>);
+   251→    case 'egg': {
+   252→      if (/омлет/i.test(title)) return (<g transform={scale}>
+   253→        <path d="M62 108 q6 -28 38 -28 q32 0 38 28 q-10 16 -38 16 q-28 0 -38 -16" fill={`url(#${uid}y)`} stroke="#d99a3c" strokeWidth="1.2" />
+   254→        <path d="M70 100 q30 -14 60 0" stroke="rgba(255,240,200,.6)" strokeWidth="3" fill="none" strokeLinecap="round" />
+   255→        <path d="M76 112 q24 8 48 0" stroke="rgba(180,120,40,.35)" strokeWidth="2" fill="none" strokeLinecap="round" />
+   256→        {gloss(86, 92, 16, 5, 0.6)}
+   257→        {sig()}
+   258→        {herb(104, 82)}
+   259→      </g>);
+   260→      return (<g transform={scale}>
+   261→        <path d="M64 104 q10 -22 36 -18 q26 -4 36 18 q-8 20 -36 18 q-28 2 -36 -18" fill={`url(#${uid}p)`} stroke="rgba(28,27,24,.1)" strokeWidth="1.2" />
+   262→        {gloss(84, 94, 14, 5, 0.7)}
+   263→        <circle cx="100" cy="102" r="13" fill={`url(#${uid}y)`} stroke="#d99a3c" strokeWidth="1" />
+   264→        {gloss(95, 97, 5, 3, 0.9)}
+   265→        {berry(70, 120, 5.5, '#e2574c')}{berry(130, 120, 5.5, '#e2574c')}
+   266→        {herb(112, 84)}
+   267→        {Array.from({ length: 4 }, (_, i) => <circle key={i} cx={80 + rnd() * 40} cy={112 + rnd() * 8} r="0.9" fill="#1c1b18" opacity="0.55" />)}
+   268→      </g>);
+   269→    }
+   270→    case 'wrap':
+   271→      return (<g transform={scale}>
+   272→        {board}
+   273→        <rect x="56" y="88" width="84" height="30" rx="15" fill={`url(#${uid}w)`} stroke="rgba(150,100,40,.4)" strokeWidth="1.2" transform="rotate(-8 100 103)" />
+   274→        <path d="M70 96 l60 -8 M72 106 l58 -8" stroke="rgba(120,70,20,.25)" strokeWidth="2" strokeLinecap="round" />
+   275→        <ellipse cx="138" cy="97" rx="12" ry="14" fill="#f0e6d2" stroke="rgba(150,100,40,.4)" strokeWidth="1.2" />
+   276→        <circle cx="136" cy="92" r="4" fill={c(0)} /><circle cx="141" cy="100" r="4" fill={c(1)} /><circle cx="134" cy="102" r="3" fill={c(2)} />
+   277→        {gloss(84, 92, 18, 4, 0.5)}
+   278→        <rect x="62" y="124" width="16" height="4" rx="2" fill="#79b06a" transform="rotate(-12 70 126)" />
+   279→        <rect x="82" y="126" width="16" height="4" rx="2" fill="#e2574c" transform="rotate(-8 90 128)" />
+   280→      </g>);
+   281→    case 'dessert':
+   282→      return (<g transform={scale}>
+   283→        <path d="M70 124 q30 10 60 0" stroke="#d99a3c" strokeWidth="4" fill="none" strokeLinecap="round" opacity="0.5" />
+   284→        <circle cx="96" cy="102" r="26" fill={f0} stroke={shade(c(0), -40)} strokeWidth="1.2" />
+   285→        {Array.from({ length: 7 }, (_, i) => <circle key={i} cx={82 + rnd() * 28} cy={90 + rnd() * 24} r="1.3" fill={shade(c(0), -35)} opacity="0.6" />)}
+   286→        {gloss(88, 92, 10, 5, 0.6)}
+   287→        <circle cx="124" cy="92" r="15" fill={f1} stroke={shade(c(1), -40)} strokeWidth="1.2" />
+   288→        {gloss(119, 87, 6, 3, 0.6)}
+   289→        {sig()}
+   290→        <rect x="128" y="108" width="8" height="20" rx="2" fill="#d9a86b" transform="rotate(24 132 118)" />
+   291→      </g>);
+   292→    case 'veg':
+   293→      return (<g transform={scale}>
+   294→        <ellipse cx="100" cy="116" rx="42" ry="10" fill="#c9c25a" opacity="0.3" />
+   295→        {Array.from({ length: 10 }, (_, i) => {
+   296→          const a = rnd() * 6.283, rr = rnd() * 34;
+   297→          const x = 100 + Math.cos(a) * rr, y = 102 + Math.sin(a) * rr * 0.7;
+   298→          return (
+   299→            <g key={i}>
+   300→              <rect x={x} y={y} width="12" height="10" rx="3" fill={c(i)} stroke={shade(c(i), -40)} strokeWidth="0.8" transform={`rotate(${rnd() * 30 - 15} ${x} ${y})`} />
+   301→              <path d={`M${x + 2} ${y + 3} h8`} stroke="rgba(60,30,10,.25)" strokeWidth="1.4" transform={`rotate(${rnd() * 30 - 15} ${x} ${y})`} />
+   302→            </g>
+   303→          );
+   304→        })}
+   305→        {gloss(88, 94, 22, 8, 0.35)}
+   306→        {herb(104, 88)}{herb(76, 116, 0.8)}
+   307→      </g>);
+   308→    default: // grain
+   309→      return (<g transform={scale}>
+   310→        <ellipse cx="100" cy="106" rx="42" ry="26" fill={f0} stroke={shade(c(0), -40)} strokeWidth="1.2" />
+   311→        {Array.from({ length: 20 }, (_, i) => {
+   312→          const a = rnd() * 6.283, rr = rnd() * 36;
+   313→          return <circle key={i} cx={100 + Math.cos(a) * rr} cy={106 + Math.sin(a) * rr * 0.6} r="2.2" fill={i % 2 ? shade(c(0), 40) : shade(c(0), -30)} />;
+   314→        })}
+   315→        {gloss(88, 94, 18, 7, 0.45)}
+   316→        {Array.from({ length: 3 }, (_, i) => <rect key={i} x={82 + rnd() * 30} y={92 + rnd() * 16} width="9" height="7" rx="2" fill={c(i + 1)} stroke={shade(c(i + 1), -40)} strokeWidth="0.7" transform={`rotate(${rnd() * 30 - 15} 100 104)`} />)}
+   317→        {sig()}
+   318→        {herb(100, 86)}
+   319→      </g>);
+   320→  }
+   321→}
+   322→
+   323→export default function DishVisual({
+   324→  recipe, grams, progress = 1, interactive = false, size = 200,
+   325→}: {
+   326→  recipe: Recipe; grams?: Record<string, number>; progress?: number; interactive?: boolean; size?: number;
+   327→}) {
+   328→  const [selected, setSelected] = useState<string | null>(null);
+   329→  const seed = hash(recipe.id);
+   330→  const uid = `g${Math.round(seed * 1e6)}`;
+   331→  const pal = useMemo(() => paletteFor(recipe), [recipe]);
+   332→  const arch = useMemo(() => archetypeFor(recipe), [recipe]);
+   333→  const ids = useMemo(() => recipe.ingredients.map((i) => i.productId), [recipe]);
+   334→  const cookPal = useMemo(
+   335→    () => (arch === 'fish' ? [mix(pal[0] ?? '#e8b28a', '#e2b07a', 0.5), ...pal.slice(1)] : pal),
+   336→    [arch, pal],
+   337→  );
+   338→
+   339→  const tokens = useMemo(() => {
+   340→    const n = recipe.ingredients.length;
+   341→    return recipe.ingredients.map((ing, i) => {
+   342→      const p = PRODUCTS.find((x) => x.id === ing.productId)!;
+   343→      const g = grams?.[ing.productId] ?? ing.grams;
+   344→      const angle = (seed % 1000) / 1000 * 6.283 + (i / n) * 6.283;
+   345→      const r = Math.max(9, Math.min(17, Math.sqrt(g) / 2.6));
+   346→      return { id: ing.productId, name: p.name, emoji: p.emoji, g, angle, r, color: colorFor(ing.productId) };
+   347→    });
+   348→  }, [recipe, grams, seed]);
+   349→
+   350→  const dishColor = useMemo(() => {
+   351→    let R = 0, G = 0, B = 0, W = 0;
+   352→    for (const t of tokens) { const [r, g, b] = rgb(t.color); R += r * t.g; G += g * t.g; B += b * t.g; W += t.g; }
+   353→    if (!W) return '#e8b28a';
+   354→    return `rgb(${Math.round(R / W)},${Math.round(G / W)},${Math.round(B / W)})`;
+   355→  }, [tokens]);
+   356→
+   357→  const p = Math.max(0, Math.min(1, progress));
+   358→  const cooked = !interactive || p > 0.65;
+   359→  const sel = tokens.find((t) => t.id === selected);
+   360→  const c0 = cookPal[0] ?? '#e8b28a', c1 = cookPal[1] ?? c0;
+   361→  const hot = HOT_ARCHETYPES.includes(arch);
+   362→  const photo = DISH_PHOTOS[recipe.id];
+   363→
+   364→  return (
+   365→    <div className="dishvisual" style={{ width: size }}>
+   366→      <svg viewBox="0 0 200 200" width={size} height={size} role="img" aria-label={`Визуал блюда ${recipe.title}`}>
+   367→        <defs>
+   368→          <radialGradient id={`${uid}p`} cx="38%" cy="30%" r="85%">
+   369→            <stop offset="0%" stopColor="#ffffff" /><stop offset="70%" stopColor="#f6f0e4" /><stop offset="100%" stopColor="#e5ddca" />
+   370→          </radialGradient>
+   371→          <radialGradient id={`${uid}w`} cx="50%" cy="40%" r="75%">
+   372→            <stop offset="0%" stopColor="#fffdf7" /><stop offset="78%" stopColor="#f6efdf" /><stop offset="100%" stopColor="#e9e0cb" />
+   373→          </radialGradient>
+   374→          <radialGradient id={`${uid}f0`} cx="36%" cy="30%" r="85%">
+   375→            <stop offset="0%" stopColor={shade(c0, 46)} /><stop offset="55%" stopColor={c0} /><stop offset="100%" stopColor={shade(c0, -38)} />
+   376→          </radialGradient>
+   377→          <radialGradient id={`${uid}f1`} cx="36%" cy="30%" r="85%">
+   378→            <stop offset="0%" stopColor={shade(c1, 46)} /><stop offset="55%" stopColor={c1} /><stop offset="100%" stopColor={shade(c1, -38)} />
+   379→          </radialGradient>
+   380→          <radialGradient id={`${uid}y`} cx="36%" cy="30%" r="85%">
+   381→            <stop offset="0%" stopColor="#ffd97a" /><stop offset="60%" stopColor="#f2c14e" /><stop offset="100%" stopColor="#d99a3c" />
+   382→          </radialGradient>
+   383→          <radialGradient id={`${uid}t`} cx="36%" cy="30%" r="85%">
+   384→            <stop offset="0%" stopColor="#e06a5a" /><stop offset="60%" stopColor="#c0392b" /><stop offset="100%" stopColor="#8e2b20" />
+   385→          </radialGradient>
+   386→          <linearGradient id={`${uid}b`} x1="0" y1="0" x2="1" y2="1">
+   387→            <stop offset="0%" stopColor="#d9a86b" /><stop offset="100%" stopColor="#b9854e" />
+   388→          </linearGradient>
+   389→          <radialGradient id={`${uid}g`} cx="50%" cy="50%" r="50%">
+   390→            <stop offset="0%" stopColor="rgba(255,255,255,.85)" /><stop offset="100%" stopColor="rgba(255,255,255,0)" />
+   391→          </radialGradient>
+   392→          <clipPath id={`${uid}c`}><circle cx="100" cy="104" r="88" /></clipPath>
+   393→        </defs>
+   394→        <ellipse cx="100" cy="186" rx="72" ry="8" fill="rgba(28,27,24,.12)" />
+   395→        {photo ? (
+   396→          <g>
+   397→            <image
+   398→              href={photo} x="12" y="16" width="176" height="176"
+   399→              preserveAspectRatio="xMidYMid slice" clipPath={`url(#${uid}c)`}
+   400→            />
+   401→            <circle cx="100" cy="104" r="87" fill="none" stroke="rgba(255,255,255,.85)" strokeWidth="3" />
+   402→            <circle cx="100" cy="104" r="88" fill="none" stroke="rgba(28,27,24,.14)" strokeWidth="1.5" />
+   403→          </g>
+   404→        ) : (
+   405→          <g>
+   406→            <circle cx="100" cy="104" r="88" fill={`url(#${uid}p)`} stroke="rgba(28,27,24,.1)" strokeWidth="1.5" />
+   407→            <path d="M30 74 a86 86 0 0 1 60 -52" stroke="rgba(255,255,255,.9)" strokeWidth="3" fill="none" strokeLinecap="round" />
+   408→            <circle cx="100" cy="104" r="70" fill={`url(#${uid}w)`} />
+   409→            {cooked ? <Cooked arch={arch} pal={cookPal} seed={seed} uid={uid} ids={ids} title={recipe.title} /> : (
+   410→              <circle cx="100" cy="104" r={8 + p * 40} fill={dishColor} opacity={0.15 + p * 0.8} />
+   411→            )}
+   412→          </g>
+   413→        )}
+   414→        {!photo && hot && (cooked || p > 0.5) && (
+   415→          <g className="steam" stroke="rgba(28,27,24,.28)" strokeWidth="3" strokeLinecap="round" fill="none">
+   416→            <path d="M84 34 q4 -8 0 -14 q-4 -6 0 -12" /><path d="M100 30 q4 -8 0 -14 q-4 -6 0 -12" /><path d="M116 34 q4 -8 0 -14 q-4 -6 0 -12" />
+   417→          </g>
+   418→        )}
+   419→        {!photo && !cooked && (
+   420→          <g>
+   421→            {tokens.map((t) => {
+   422→              const rad = 52 + (10 - 52) * p;
+   423→              const x = 100 + Math.cos(t.angle) * rad, y = 104 + Math.sin(t.angle) * rad;
+   424→              const isSel = selected === t.id;
+   425→              return (
+   426→                <g key={t.id} opacity={1 - p * 0.85}
+   427→                  onClick={interactive ? () => setSelected(isSel ? null : t.id) : undefined}
+   428→                  style={interactive ? { cursor: 'pointer' } : undefined}>
+   429→                  <circle cx={x} cy={y} r={t.r} fill={t.color} stroke={isSel ? 'var(--green)' : 'rgba(255,255,255,.85)'} strokeWidth={isSel ? 3 : 1.5} />
+   430→                  {t.id === 'mushrooms' || t.id === 'pumpkin' || t.id === 'buckwheat' ? (
+   431→                    <g transform={`translate(${x - t.r * 0.72} ${y - t.r * 0.72}) scale(${(t.r * 1.44) / 20})`}>
+   432→                      {t.id === 'mushrooms' ? <MushroomShape /> : t.id === 'pumpkin' ? <PumpkinShape /> : <BuckwheatShape />}
+   433→                    </g>
+   434→                  ) : (
+   435→                    <text x={x} y={y + t.r * 0.34} textAnchor="middle" fontSize={t.r * 1.05}>{t.emoji}</text>
+   436→                  )}
+   437→                </g>
+   438→              );
+   439→            })}
+   440→          </g>
+   441→        )}
+   442→      </svg>
+   443→      {interactive && photo && (
+   444→        <div className="dishvisual-chips">
+   445→          {tokens.map((t) => (
+   446→            <button
+   447→              key={t.id}
+   448→              type="button"
+   449→              className={'dv-chip' + (selected === t.id ? ' dv-chip-on' : '')}
+   450→              onClick={() => setSelected(selected === t.id ? null : t.id)}
+   451→            >
+   452→              <ProdGlyph id={t.id} emoji={t.emoji} size={13} />
+   453→              {t.name}
+   454→            </button>
+   455→          ))}
+   456→        </div>
+   457→      )}
+   458→      {interactive && (
+   459→        <div className="dishvisual-bar">
+   460→          <span className="dishvisual-caption">
+   461→            {sel
+   462→              ? <><ProdGlyph id={sel.id} emoji={sel.emoji} size={14} /> {`${sel.name} · ${Math.round(sel.g)} г · ${Math.round((sel.g * kcalFor(sel.id)) / 100)} ккал`}</>
+   463→              : cooked
+   464→                ? 'Блюдо готово · приятного аппетита'
+   465→                : 'Нажми на ингредиент, чтобы узнать вес и калории'}
+   466→          </span>
+   467→        </div>
+   468→      )}
+   469→    </div>
+   470→  );
+   471→}
+   472→
