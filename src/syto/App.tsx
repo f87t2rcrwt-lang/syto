@@ -1,5 +1,5 @@
 "use client";
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { StoreProvider, useStore } from './state/store';
 import { ToastProvider, useToast } from './components/ui';
 import Shader from './components/Shader';
@@ -13,12 +13,41 @@ import Recipes from './screens/Recipes';
 import Market from './screens/Market';
 import Cabinet from './screens/Cabinet';
 
+/* Filled SVG-иконки таббара в стиле Food.ru (fill: currentColor, 24px) */
+const TAB_ICONS: Record<string, ReactNode> = {
+  today: (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z" />
+    </svg>
+  ),
+  week: (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M20 3h-1V1h-2v2H7V1H5v2H4c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 18H4V8h16v13z" />
+    </svg>
+  ),
+  recipes: (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M18 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 4h5v8l-2.5-1.5L6 12V4z" />
+    </svg>
+  ),
+  market: (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M15.55 13c.75 0 1.41-.41 1.75-1.03l3.58-6.49A1 1 0 0 0 20 4H5.21l-.94-2H1v2h2l3.6 7.59-1.35 2.44C4.52 15.37 5.48 17 7 17h12v-2H7l1.1-2h7.45zM7 18c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm10 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" />
+    </svg>
+  ),
+  cabinet: (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
+    </svg>
+  ),
+};
+
 const TABS = [
-  { id: 'today', label: 'Сегодня', icon: '🍳' },
-  { id: 'week', label: 'Неделя', icon: '🗓' },
-  { id: 'recipes', label: 'Рецепты', icon: '📖' },
-  { id: 'market', label: 'Маркет', icon: '🧺' },
-  { id: 'cabinet', label: 'Кабинет', icon: '👛' },
+  { id: 'today', label: 'Сегодня' },
+  { id: 'week', label: 'Неделя' },
+  { id: 'recipes', label: 'Рецепты' },
+  { id: 'market', label: 'Маркет' },
+  { id: 'cabinet', label: 'Кабинет' },
 ];
 
 function Welcome() {
@@ -71,7 +100,12 @@ function Welcome() {
       )}
       <div className="welcome-inner">
         {/* Логотип скрываем на слайде-инструкции: он накладывается на заголовок */}
-        {!s.howto && <div className="welcome-logo">СЫТО<span>.</span></div>}
+        {!s.howto && (
+          <div className="welcome-logo">
+            <span className="logo-mark" aria-hidden="true">С<span>.</span></span>
+            <span className="welcome-logo-word">СЫТО</span>
+          </div>
+        )}
         <div className={'welcome-slide' + (s.howto ? ' howto-slide' : '')} key={slide}>
           {s.howto ? (
             <>
@@ -122,7 +156,8 @@ function Shell() {
   return (
     <div className="app">
       <header className="app-head">
-        <div className="logo">СЫТО<span>.</span></div>
+        <div className="logo-mark" aria-hidden="true">С<span>.</span></div>
+        <div className="logo">СЫТО</div>
         <span className="app-tag">семейное питание</span>
       </header>
       <main key={tab} className="fade-in">
@@ -136,9 +171,9 @@ function Shell() {
         {TABS.map((t) => (
           <button key={t.id} className={'tab' + (tab === t.id ? ' tab-on' : '')} onClick={() => go(t.id)}>
             <span className="tab-icon">
-              {t.icon}
+              {TAB_ICONS[t.id]}
               {t.id === 'market' && state.cart.length > 0 && (
-                <i className="tab-badge">{activeCartItems(state.cart, state.pantry).length || '🏠'}</i>
+                <i className="tab-badge">{activeCartItems(state.cart, state.pantry).length || ''}</i>
               )}
             </span>
             <span className="tab-label">{t.label}</span>

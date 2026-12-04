@@ -62,7 +62,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 
 .shader { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .ambient { position: fixed; inset: 0; z-index: 0; }
-.ambient .shader { opacity: 0.5; }
+.ambient .shader { opacity: 0.4; }
 
 .app {
   position: relative;
@@ -82,38 +82,49 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .fade-in { animation: fadeIn 0.35s ease both; }
 @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
-/* ---------- header & tabbar ---------- */
+/* ---------- header & tabbar (Food.ru: sticky белая шапка 56px + жёлтый логотип-квадрат) ---------- */
 .app-head {
-  display: flex; align-items: baseline; gap: 10px;
-  padding: 18px 20px 10px;
+  position: sticky; top: 0; z-index: 30;
+  display: flex; align-items: center; gap: 10px;
+  height: 56px; padding: 0 16px;
+  background: #fff;
+  box-shadow: 0 2px 4px rgba(36, 31, 32, 0.1);
 }
-.logo { font-family: var(--font-display); font-weight: 800; font-size: 20px; letter-spacing: 0.02em; text-transform: uppercase; }
-.logo span { color: var(--yellow); }
-.app-tag { color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.logo-mark {
+  width: 40px; height: 40px; flex-shrink: 0;
+  border-radius: 13px;
+  background: var(--yellow);
+  display: grid; place-items: center;
+  font-family: var(--font-display);
+  font-weight: 800; font-size: 18px; line-height: 1;
+  color: var(--ink);
+}
+.logo-mark span { color: var(--ink); }
+.logo { font-family: var(--font-display); font-weight: 800; font-size: 19px; letter-spacing: 0.02em; text-transform: uppercase; }
+.app-tag { color: var(--muted); font-size: 10.5px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; margin-left: auto; text-align: right; }
 
 .tabbar {
   position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
   width: 100%; max-width: 480px;
   display: flex;
-  background: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border-top: 1px solid var(--line);
-  padding: 8px 6px calc(10px + env(safe-area-inset-bottom));
+  background: #fff;
+  border-top: 0.5px solid var(--line);
+  padding: 6px 4px calc(8px + env(safe-area-inset-bottom));
   z-index: 40;
   box-shadow: 0 -1px 4px rgba(36, 31, 32, 0.05);
 }
 .tab {
   flex: 1; background: none; border: 0;
-  display: flex; flex-direction: column; align-items: center; gap: 3px;
-  padding: 8px 2px; border-radius: 14px;
-  color: var(--muted); transition: color 0.2s;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 7px 2px; border-radius: 10px;
+  color: var(--faint); transition: color 0.2s;
   min-height: 50px; /* крупная цель касания — понятно ребёнку */
 }
-.tab-icon { position: relative; font-size: 24px; filter: grayscale(1) opacity(0.5); transition: filter 0.2s, transform 0.2s; }
-.tab-label { font-size: 11.5px; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; }
+.tab-icon { position: relative; width: 24px; height: 24px; display: grid; place-items: center; transition: transform 0.2s; }
+.tab-icon svg { width: 24px; height: 24px; fill: currentColor; display: block; }
+.tab-label { font-size: 10px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; }
 .tab-on { color: var(--ink); }
-.tab-on .tab-icon { filter: none; transform: translateY(-2px) scale(1.12); }
+.tab-on .tab-icon { transform: scale(1.08); }
 .tab-on .tab-label { position: relative; color: var(--ink); }
 .tab-on .tab-label::after { content: ''; position: absolute; left: 50%; bottom: -4px; transform: translateX(-50%); width: 14px; height: 3px; border-radius: 2px; background: var(--yellow); }
 .tab-badge {
@@ -132,8 +143,9 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   overflow-y: auto;
 }
 .welcome-slide.howto-slide h1 { font-size: 24px; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.02em; font-weight: 700; }
-.welcome-logo { position: absolute; top: 26px; left: 24px; font-family: var(--font-display); font-weight: 800; font-size: 22px; text-transform: uppercase; letter-spacing: 0.02em; }
-.welcome-logo span { color: var(--yellow); }
+.welcome-logo { position: absolute; top: 26px; left: 24px; display: flex; align-items: center; gap: 10px; }
+.welcome-logo .logo-mark { width: 36px; height: 36px; font-size: 16px; box-shadow: 0 2px 8px rgba(255, 222, 0, 0.35); }
+.welcome-logo-word { font-family: var(--font-display); font-weight: 800; font-size: 22px; text-transform: uppercase; letter-spacing: 0.02em; }
 .welcome-slide { animation: fadeIn 0.4s ease both; }
 .welcome-emoji { font-size: 54px; margin-bottom: 14px; }
 .welcome-slide h1 { font-size: 30px; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.02em; font-weight: 700; }
