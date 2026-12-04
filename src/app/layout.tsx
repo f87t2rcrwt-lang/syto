@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import "@fontsource-variable/manrope";
-import "@fontsource-variable/unbounded";
 import "@/syto/styles.css";
 
 export const metadata: Metadata = {
@@ -19,7 +18,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#faf6ef",
+  themeColor: "#F8F8F8",
 };
 
 export default function RootLayout({

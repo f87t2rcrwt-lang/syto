@@ -41,17 +41,17 @@ void main(){
   float n2 = fbm(q * 2.4 - vec2(t * 0.6, t * 0.4) + n1);
   float n3 = fbm(q * 3.2 + vec2(-t * 0.3, t * 0.5) + n2 * 0.8);
 
-  vec3 cream  = vec3(0.980, 0.965, 0.937);
-  vec3 peach  = vec3(1.000, 0.780, 0.600);
-  vec3 apricot= vec3(0.992, 0.620, 0.420);
-  vec3 leaf   = vec3(0.420, 0.680, 0.500);
-  vec3 deep   = vec3(0.180, 0.420, 0.310);
+  vec3 cream   = vec3(0.992, 0.980, 0.945);   /* #FDFB warm white */
+  vec3 peach   = vec3(1.000, 0.882, 0.706);   /* #FFE1B4 peachy hero overlay */
+  vec3 yellow  = vec3(1.000, 0.870, 0.000);   /* #FFDE00 brand yellow */
+  vec3 orange  = vec3(1.000, 0.588, 0.106);   /* #FF961B orange accent */
+  vec3 deep    = vec3(0.141, 0.122, 0.125);   /* #241F20 warm black */
 
   vec3 col = cream;
-  col = mix(col, peach, smoothstep(0.35, 0.85, n1) * 0.75);
-  col = mix(col, apricot, smoothstep(0.55, 0.95, n2) * 0.45);
-  col = mix(col, leaf, smoothstep(0.52, 0.92, n3) * 0.55);
-  col = mix(col, deep, smoothstep(0.72, 1.0, n1 * n3 * 1.6) * 0.35);
+  col = mix(col, peach, smoothstep(0.30, 0.85, n1) * 0.85);
+  col = mix(col, yellow, smoothstep(0.45, 0.95, n2) * 0.55);
+  col = mix(col, orange, smoothstep(0.65, 1.00, n3) * 0.30);
+  col = mix(col, deep, smoothstep(0.85, 1.10, n1 * n3 * 1.6) * 0.18);
 
   float grain = hash(gl_FragCoord.xy + uTime) * 0.035;
   col += grain - 0.0175;

@@ -1,0 +1,302 @@
+/home/z/my-project/src/syto/screens/Today.tsx:      <div className="showcase-cap-row">
+/home/z/my-project/src/syto/screens/Today.tsx:          className="btn btn-green btn-sm"
+/home/z/my-project/src/syto/screens/Today.tsx:        <div className="dinner-individual">
+/home/z/my-project/src/syto/screens/Today.tsx:              <button key={d.memberId} className="dinner-person" onClick={() => openProfile(m.id)}>
+/home/z/my-project/src/syto/screens/Today.tsx:          {s.dishes.length > 3 && <span className="hint">и ещё {s.dishes.length - 3}</span>}
+/home/z/my-project/src/syto/screens/Today.tsx:    <div className="screen">
+/home/z/my-project/src/syto/screens/Today.tsx:      <section className="hero">
+/home/z/my-project/src/syto/screens/Today.tsx:        <div className="hero-inner">
+/home/z/my-project/src/syto/screens/Today.tsx:          <div className="hero-top">
+/home/z/my-project/src/syto/screens/Today.tsx:            <span className="hero-greet">{greet} · {dateStr}</span>
+/home/z/my-project/src/syto/screens/Today.tsx:            <button className="hero-family" onClick={() => { setProfileId(null); setFamilyOpen(true); }} title="Вся семья">
+/home/z/my-project/src/syto/screens/Today.tsx:                <span key={m.id} className="hero-family-avatar"><Avatar member={m} size={28} /></span>
+/home/z/my-project/src/syto/screens/Today.tsx:          <h1 className="hero-title">Что приготовить?<br /><em>Уже решено.</em></h1>
+/home/z/my-project/src/syto/screens/Today.tsx:          <p className="hero-sub">
+/home/z/my-project/src/syto/screens/Today.tsx:          <button className="btn btn-dark hero-cta" onClick={buildCart}>
+/home/z/my-project/src/syto/screens/Today.tsx:        className="showcase"
+/home/z/my-project/src/syto/screens/Today.tsx:              <img className="showcase-photo" src={fallbackDishPhoto()} alt="Блюдо" draggable={false} />
+/home/z/my-project/src/syto/screens/Today.tsx:            <div className="showcase-cap">
+/home/z/my-project/src/syto/screens/Today.tsx:              <span className="meal-slot">Сегодня</span>
+/home/z/my-project/src/syto/screens/Today.tsx:              <div className="showcase-cap-row">
+/home/z/my-project/src/syto/screens/Today.tsx:              <p className="hint">Проверьте аллергии в профилях семьи.</p>
+/home/z/my-project/src/syto/screens/Today.tsx:            <div className="showcase-track" style={{ transform: `translateX(-${activeIdx * 100}%)` }}>
+/home/z/my-project/src/syto/screens/Today.tsx:                    className="showcase-slide"
+/home/z/my-project/src/syto/screens/Today.tsx:                        <img className="showcase-photo" src={photo} alt={SLOT_LABEL[s.slot]} draggable={false} />
+/home/z/my-project/src/syto/screens/Today.tsx:            <div className="showcase-cap">
+/home/z/my-project/src/syto/screens/Today.tsx:              <span className="meal-slot">{SLOT_LABEL[slides[activeIdx].slot]} · сегодня</span>
+/home/z/my-project/src/syto/screens/Today.tsx:                  className="showcase-arrow prev"
+/home/z/my-project/src/syto/screens/Today.tsx:                  className="showcase-arrow next"
+/home/z/my-project/src/syto/screens/Today.tsx:                <div className="showcase-dots" role="tablist" aria-label="Приёмы пищи">
+/home/z/my-project/src/syto/screens/Today.tsx:                      className={i === activeIdx ? 'on' : ''}
+/home/z/my-project/src/syto/screens/Today.tsx:      <section className="section">
+/home/z/my-project/src/syto/screens/Today.tsx:        <div className="section-head">
+/home/z/my-project/src/syto/screens/Today.tsx:          <button className="link" onClick={() => { setProfileId(null); setFamilyOpen(true); }}>Семья →</button>
+/home/z/my-project/src/syto/screens/Today.tsx:        <div className="members-row">
+/home/z/my-project/src/syto/screens/Today.tsx:              <button key={m.id} className="member-pill" onClick={() => openProfile(m.id)} title={`Профиль: ${m.name}`}>
+/home/z/my-project/src/syto/screens/Today.tsx:        <p className="hint">Кольца показывают, сколько из дневной нормы уже отмечено съеденным. Нажми на человека — откроется его профиль.</p>
+/home/z/my-project/src/syto/screens/Today.tsx:      <section className="section">
+/home/z/my-project/src/syto/screens/Today.tsx:        <div className="section-head">
+/home/z/my-project/src/syto/screens/Today.tsx:          <button className="link" onClick={() => go('week')}>Вся неделя →</button>
+/home/z/my-project/src/syto/screens/Today.tsx:        <div className="meal-list">
+/home/z/my-project/src/syto/screens/Today.tsx:                  <div className="meal-card-wrap">
+/home/z/my-project/src/syto/screens/Today.tsx:                    <button className="meal-card" onClick={() => setRecipeId(sharedR.id)}>
+/home/z/my-project/src/syto/screens/Today.tsx:                      <div className="meal-thumb"><DishVisual recipe={sharedR} size={64} /></div>
+/home/z/my-project/src/syto/screens/Today.tsx:                      <div className="meal-info">
+/home/z/my-project/src/syto/screens/Today.tsx:                        <span className="meal-slot">{SLOT_LABEL[meal.slot]} · на всех</span>
+/home/z/my-project/src/syto/screens/Today.tsx:                        <div className="meal-meta">
+/home/z/my-project/src/syto/screens/Today.tsx:                            <span key={m.id} className="meal-kcal">{m.emoji} {mealKcalForMember(meal, m.id)}</span>
+/home/z/my-project/src/syto/screens/Today.tsx:                      <span className="meal-arrow">→</span>
+/home/z/my-project/src/syto/screens/Today.tsx:                      className="meal-swap-mini"
+/home/z/my-project/src/syto/screens/Today.tsx:                  <div className="meal-card meal-individual-card">
+/home/z/my-project/src/syto/screens/Today.tsx:                    <div className="meal-info" style={{ width: '100%' }}>
+/home/z/my-project/src/syto/screens/Today.tsx:                      <span className="meal-slot">{SLOT_LABEL[meal.slot]} · у каждого своё</span>
+/home/z/my-project/src/syto/screens/Today.tsx:                          <div key={m.id} className="individual-row">
+/home/z/my-project/src/syto/screens/Today.tsx:                            <button className="individual-person" onClick={() => openProfile(m.id)}>
+/home/z/my-project/src/syto/screens/Today.tsx:                              <span className="hint">{r ? `${mealKcalForMember(meal, m.id)} ккал` : ''}</span>
+/home/z/my-project/src/syto/screens/Today.tsx:                                  className={'eaten-btn' + (rec?.status === 'full' ? ' on' : '')}
+/home/z/my-project/src/syto/screens/Today.tsx:                                  className="swap-btn"
+/home/z/my-project/src/syto/screens/Today.tsx:        <p className="hint">Кнопка ⇄ меняет блюдо. Сначала выбери кому — всей семье или одному человеку.</p>
+/home/z/my-project/src/syto/screens/Today.tsx:      <section className="section">
+/home/z/my-project/src/syto/screens/Today.tsx:        <div className="viral-card">
+/home/z/my-project/src/syto/screens/Today.tsx:            className="btn btn-green"
+/home/z/my-project/src/syto/screens/Cabinet.tsx:    <div className="screen">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:      <div className="page-head"><h1>Кабинет</h1><p>Семья, кошелёк и заказы — всё в одном месте</p></div>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:      <section className="wallet">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <div className="wallet-inner">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <div className="wallet-row">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:              <span className="wallet-label">Баланс <i className="demo-mark">демо</i></span>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:              <b className="wallet-value">{fmtRub(state.balance)}</b>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:              <span className="wallet-label">Баллы <i className="demo-mark">демо</i></span>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:              <b className="wallet-value">⭐ {state.points.toLocaleString('ru-RU')}</b>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <div className="wallet-actions">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:            <button className="btn btn-dark btn-sm" onClick={() => setTopupOpen(true)}>Пополнить</button>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:              className="btn btn-light btn-sm"
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <p className="wallet-hint">💰 Демо-баланс и баллы лояльности. 1 балл = 1 ₽, баллами до 30% заказа. Кэшбэк — после доставки. Реальных платежей нет.</p>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:      <section className="section">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <div className="section-head"><h2>Семья на всех устройствах</h2></div>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <p className="section-purpose">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <span className="section-purpose-icon">🔗 Для чего это</span>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:      <section className="section">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <div className="section-head"><h2>Напоминания</h2></div>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <p className="section-purpose">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <span className="section-purpose-icon">🔔 Для чего это</span>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:      <section className="section">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <div className="section-head"><h2>История недель</h2></div>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <p className="section-purpose">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <span className="section-purpose-icon">📚 Для чего это</span>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:      <section className="section">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <div className="section-head">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <button className="link" onClick={() => go?.('today')}>Профили →</button>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <p className="section-purpose">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <span className="section-purpose-icon">👨‍👩‍👦 Для чего это</span>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <div className="cabinet-family">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:            <div key={m.id} className="cabinet-family-chip">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <div className="info-card">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <div className="info-row"><span>Режим плана</span><b>{state.planMode === 'personal' ? 'каждому своё' : 'одно на всех'}</b></div>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <div className="info-row"><span>Город</span><b>{regionNameById(state.regionId)}</b></div>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <div className="info-row"><span>Любимых недель</span><b>{favorites.length}</b></div>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <div className="info-row"><span>Архив недель</span><b>{state.weekHistory.length}</b></div>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <div className="info-row"><span>Человек в семье</span><b>{state.members.length}</b></div>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <button className="info-row info-row-link" onClick={() => go?.('market')}>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:            <b>{state.fridge.length} поз. <i className="link-arrow">в Маркете →</i></b>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:      <section className="section">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <div className="section-head"><h2>Заказы</h2></div>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <p className="section-purpose">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <span className="section-purpose-icon">🧾 Для чего это</span>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        {state.orders.length === 0 && <p className="hint">Заказов пока нет — соберите корзину из меню.</p>}
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <div className="order-list">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:              <div key={o.id} className="order-card">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:                <div className="order-top">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:                  <b>{s.emoji} {o.id}{o.demo && <i className="demo-mark">демо</i>}</b>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:                  <span className={'order-status' + (o.status === 'Доставлен' ? ' ok' : '')}>{o.status}</span>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:                <span className="order-meta">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:                  <div className="delivery-steps">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:                      <div key={st.id} className={'delivery-step' + (st.done ? ' done' : '')}>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:                        <span className="delivery-step-icon">{st.done ? '✓' : st.emoji}</span>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:                        <div className="delivery-step-info">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:                            className="delivery-step-action"
+/home/z/my-project/src/syto/screens/Cabinet.tsx:                <div className="order-bottom">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:                  <span className="green">кэшбэк +{fmtRub(o.cashback)} · +{o.pointsEarned} ⭐</span>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <button className="btn btn-ghost btn-block" style={{ marginTop: 10 }} onClick={() => go?.('market')}>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <section className="section">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <div className="section-head">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:            <button className="link" onClick={() => go?.('week')}>К неделе →</button>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <p className="section-purpose">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:            <span className="section-purpose-icon">♡ Для чего это</span>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:            <div key={w.id} className="favweek-row">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:              <div className="favweek-info">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:                className="btn btn-green btn-sm"
+/home/z/my-project/src/syto/screens/Cabinet.tsx:      <section className="section">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <div className="section-head"><h2>История баланса</h2></div>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <p className="section-purpose">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <span className="section-purpose-icon">📊 Для чего это</span>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <ul className="tx-list">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:              <b className={t.amount >= 0 ? 'green' : ''}>{t.amount >= 0 ? '+' : ''}{fmtRub(t.amount)}</b>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <section className="section">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <div className="section-head"><h2>Приглашения</h2></div>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <p className="section-purpose">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:            <span className="section-purpose-icon">🎁 Для чего это</span>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <div className="invite-list">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:              <div key={i.id} className="invite-row">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:                  <span className="order-status ok">+300 ⭐</span>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:                    className="btn btn-ghost btn-sm"
+/home/z/my-project/src/syto/screens/Cabinet.tsx:      <section className="section">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <div className="section-head"><h2>Как пользоваться</h2></div>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <p className="section-purpose">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <span className="section-purpose-icon">📖 Для чего это</span>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <button className="entry-card" onClick={() => setHowtoOpen(true)}>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:      <section className="section">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <div className="section-head"><h2>Партнёрам</h2></div>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <p className="section-purpose">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <span className="section-purpose-icon">🤝 Для чего это</span>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <button className="btn btn-ghost btn-block" style={{ marginBottom: 10 }} onClick={() => dispatch({ type: 'role-set', role: approved.role })}>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <button className="entry-card" onClick={() => setPartnerOpen(true)}>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <div className="chips">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          className="btn btn-green btn-block"
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <p className="hint">Демо-пополнение. В продакшн — платёжный шлюз ЮKassa / СБП с фискализацией.</p>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:      <p className="hint">Клиентам СЫТО бесплатен. Партнёры платят за доступ к аудитории и продажи — и получают отдельный кабинет с аналитикой и выплатами.</p>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:    <div className="partner-status">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <button className="btn btn-ghost btn-sm" onClick={() => { dispatch({ type: 'partner-approve', id: app.id }); toast('Партнёр подключён ✓ Кабинет активирован'); }}>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <span className="order-status ok">Подключён</span>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:    <div className="screen">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:      <div className="role-head">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <span className="role-emoji">🧺</span>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <div className="role-badges">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:            <i className="tag">{app.form}</i>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:            <i className="tag">тариф «{app.plan}»</i>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:            <i className="tag tag-warn">{app.nds}</i>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:      <section className="section">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <div className="section-head"><h2>Продажи через СЫТО</h2><span className="hint">демо-данные</span></div>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <p className="section-purpose">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <span className="section-purpose-icon">📊 Для чего это</span>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <div className="stats-grid">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <div><b className="green">{fmtRub(32984)}</b><span>комиссия {plan.commission}%</span></div>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <div className="mini-bars" aria-hidden aria-label="Заказы по неделям месяца: 42, 55, 38, 61">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:              <div key={i} className="mini-bar" style={{ height: `${v}%` }} title={`Неделя ${i + 1}: ${v} заказов`} aria-label={`${label}: ${v} заказов`}>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <p className="hint" style={{ marginTop: 6 }}>Столбцы — заказы по 4 неделям текущего месяца. Цифра над столбцом — количество заказов.</p>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:      <section className="section">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <div className="section-head"><h2>Выплаты</h2></div>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <p className="section-purpose">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <span className="section-purpose-icon">💸 Для чего это</span>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <div className="info-card">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <div className="info-row"><span>Следующая выплата</span><b>в понедельник</b></div>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <div className="info-row"><span>К выплате</span><b className="green">{fmtRub(78400)}</b></div>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <div className="info-row"><span>Схема</span><b>раз в неделю · р/с</b></div>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:      <section className="section">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <div className="section-head"><h2>Подписка</h2></div>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <p className="section-purpose">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <span className="section-purpose-icon">📦 Для чего это</span>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <div className="info-card">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <div className="info-row"><span>Тариф «{plan.name}»</span><b>{fmtRub(plan.price)}/мес</b></div>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <div className="info-row"><span>Следующее списание</span><b>30.12.2026</b></div>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <div className="info-row"><span>Статус</span><span className="order-status ok">Активна</span></div>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <ul className="plan-features">{plan.features.map((f) => <li key={f}>{f}</li>)}</ul>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:      <section className="section">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <div className="section-head"><h2>Документы</h2></div>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <p className="section-purpose">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <span className="section-purpose-icon">🧾 Для чего это</span>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <div className="info-card">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <div className="info-row"><span>ИНН</span><b>{app.inn}</b></div>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <div className="info-row"><span>{app.form === 'ИП' ? 'ОГРНИП' : 'ОГРН'}</span><b>{app.ogrn}</b></div>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <div className="info-row"><span>Налогообложение</span><b>{app.tax} · {app.nds}</b></div>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <div className="info-row"><span>Агентский договор</span><span className="order-status ok">Подписан · ЭДО</span></div>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:      <section className="section">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <div className="section-head"><h2>Партнёру</h2></div>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <div key={a.id} className="accordion">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:      <section className="section">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <button className="btn btn-ghost btn-block" onClick={() => { dispatch({ type: 'role-set', role: 'client' }); toast('Режим клиента'); }}>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:    <div className="screen">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:      <div className="role-head">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <span className="role-emoji">✍️</span>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <div className="role-badges">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:            <i className="tag">{app.form}</i>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:            <i className="tag">тариф «Автор»</i>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:            <i className="tag">проверенный автор</i>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:      <section className="section">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <div className="section-head"><h2>Ваш доход</h2><span className="hint">демо-данные</span></div>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <p className="section-purpose">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <span className="section-purpose-icon">📊 Для чего это</span>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <div className="stats-grid">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <div><b className="green">{fmtRub(9540)}</b><span>заработок · до 12%</span></div>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <div className="mini-bars" aria-hidden aria-label="Клики по месяцам: 280, 384, 480, 416, 576">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:            <div key={i} className="mini-bar" style={{ height: `${(v / 600) * 100}%` }} title={`Месяц ${i + 1}: ${v} кликов`} aria-label={`Месяц ${i + 1}: ${v} кликов`}>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <p className="hint" style={{ marginTop: 6 }}>Столбцы — клики по 5 месяцам. Цифра над столбцом — количество кликов. Растёт — значит, рецепты работают.</p>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:      <section className="section">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <div className="section-head"><h2>Ваша ссылка</h2></div>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <p className="section-purpose">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <span className="section-purpose-icon">🔗 Для чего это</span>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          className="link-card"
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <p className="hint">Ставьте её под рецептами: каждый заказ по ссылке приносит вам до 12%.</p>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:      <section className="section">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <div className="section-head"><h2>Подписка и выплаты</h2></div>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <p className="section-purpose">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <span className="section-purpose-icon">💸 Для чего это</span>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <div className="info-card">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <div className="info-row"><span>Тариф «Автор»</span><b>{fmtRub(BLOGGER_PLAN.price)}/мес</b></div>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <div className="info-row"><span>Выплата заработка</span><b>5 числа · на карту</b></div>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <div className="info-row"><span>Статус</span><span className="order-status ok">Активна</span></div>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:      <section className="section">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <div className="section-head"><h2>Автору</h2></div>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <div key={a.id} className="accordion">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:      <section className="section">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <button className="btn btn-ghost btn-block" onClick={() => { dispatch({ type: 'role-set', role: 'client' }); toast('Режим клиента'); }}>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:    <div className="form partner-form">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:          <div className="grid-2">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <div className="grid-2">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:        <div className="plan-list">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:            <button key={p.id} className={'plan-card' + (plan === p.id ? ' plan-on' : '')} onClick={() => setPlan(p.id)}>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:              <div className="plan-top">
+/home/z/my-project/src/syto/screens/Cabinet.tsx:              {'commission' in p && <span className="plan-commission">комиссия с заказа {(p as any).commission}%</span>}
+/home/z/my-project/src/syto/screens/Cabinet.tsx:      <button className="btn btn-dark btn-block" onClick={submit}>
+/home/z/my-project/src/syto/screens/Cabinet.tsx:      <p className="hint">
+/home/z/my-project/src/syto/screens/Week.tsx:    <div className="mode-switch">
+/home/z/my-project/src/syto/screens/Week.tsx:          className={'mode-card' + (mode === o.v ? ' on' : '')}
+/home/z/my-project/src/syto/screens/Week.tsx:          <span className="mode-icon">{o.icon}</span>
+/home/z/my-project/src/syto/screens/Week.tsx:    <div className="screen">
+/home/z/my-project/src/syto/screens/Week.tsx:      <div className="page-head week-head">
+/home/z/my-project/src/syto/screens/Week.tsx:        <div className="week-fill-badge">
+/home/z/my-project/src/syto/screens/Week.tsx:      <div className="section" style={{ paddingTop: 0 }}>
+/home/z/my-project/src/syto/screens/Week.tsx:        <p className="hint">
+/home/z/my-project/src/syto/screens/Week.tsx:      <div className="member-switch">
+/home/z/my-project/src/syto/screens/Week.tsx:        <button className={'mswitch' + (viewMember === null ? ' on' : '')} onClick={() => setViewMemberId(null)}>
+/home/z/my-project/src/syto/screens/Week.tsx:            className={'mswitch' + (viewMemberId === m.id ? ' on' : '')}
+/home/z/my-project/src/syto/screens/Week.tsx:        <div className="week-warn">
+/home/z/my-project/src/syto/screens/Week.tsx:        <div className="week-info">
+/home/z/my-project/src/syto/screens/Week.tsx:      <div className="week-actions">
+/home/z/my-project/src/syto/screens/Week.tsx:        <button className="btn btn-ghost" onClick={() => { dispatch({ type: 'reroll' }); toast('Меню пересобрано 🎲'); }}>
+/home/z/my-project/src/syto/screens/Week.tsx:        <button className="btn btn-green" onClick={weekCart}>🧺 Корзина на неделю</button>
+/home/z/my-project/src/syto/screens/Week.tsx:          className="btn btn-ghost"
+/home/z/my-project/src/syto/screens/Week.tsx:          className="btn btn-ghost"
+/home/z/my-project/src/syto/screens/Week.tsx:          className="btn btn-ghost"
+/home/z/my-project/src/syto/screens/Week.tsx:      <div className="share-card">
+/home/z/my-project/src/syto/screens/Week.tsx:        <div className="share-card-head">
+/home/z/my-project/src/syto/screens/Week.tsx:          <span className="share-card-emoji" aria-hidden>🔗</span>
+/home/z/my-project/src/syto/screens/Week.tsx:          <div className="share-card-title">
+/home/z/my-project/src/syto/screens/Week.tsx:        <div className="share-card-actions">
+/home/z/my-project/src/syto/screens/Week.tsx:            className="btn btn-green"
+/home/z/my-project/src/syto/screens/Week.tsx:            className="btn btn-dark"
+/home/z/my-project/src/syto/screens/Week.tsx:        <p className="hint">Ссылка кодирует меню недели (seed, замены, режим). Работает даже для тех, у кого ещё нет СЫТО: откроется приветствие, неделя применится сама.</p>
+/home/z/my-project/src/syto/screens/Week.tsx:        <section className="section favweeks">
+/home/z/my-project/src/syto/screens/Week.tsx:          <div className="section-head"><h2>Любимые недели</h2><span className="hint">нажмите «Повторить»</span></div>
+/home/z/my-project/src/syto/screens/Week.tsx:            <div key={w.id} className="favweek-row">
+/home/z/my-project/src/syto/screens/Week.tsx:              <div className="favweek-info">
+/home/z/my-project/src/syto/screens/Week.tsx:              <div className="favweek-actions">
+/home/z/my-project/src/syto/screens/Week.tsx:                  className={'btn btn-sm ' + (w.seed === state.weekSeed && w.planMode === state.planMode ? 'btn-ghost' : 'btn-green')}
+/home/z/my-project/src/syto/screens/Week.tsx:                <button className="icon-btn" onClick={() => { dispatch({ type: 'favweek-remove', id: w.id }); toast('Удалено из любимых'); }} aria-label="Удалить">✕</button>
+/home/z/my-project/src/syto/screens/Week.tsx:          <p className="hint">Сохраняется seed + замены + режим. Если профили семьи изменились, СЫТО сама подберёт безопасные блюда под каждого.</p>
+/home/z/my-project/src/syto/screens/Week.tsx:      <div className="week-list">
+/home/z/my-project/src/syto/screens/Week.tsx:            <div key={day} className={'day-card' + (open ? ' day-open' : '') + (day === todayIdx ? ' day-today' : '')}>
+/home/z/my-project/src/syto/screens/Week.tsx:              <button className="day-head" onClick={() => setOpenDay(open ? -1 : day)}>
+/home/z/my-project/src/syto/screens/Week.tsx:                <div className="day-head-left">
+/home/z/my-project/src/syto/screens/Week.tsx:                  {day === todayIdx && <i className="today-dot">сегодня</i>}
+/home/z/my-project/src/syto/screens/Week.tsx:                  {dayEmpty > 0 && <i className="day-warn-pill">⚠️ {dayEmpty}</i>}
+/home/z/my-project/src/syto/screens/Week.tsx:                <span className="day-emojis">
+/home/z/my-project/src/syto/screens/Week.tsx:                <span className="day-kcal">{kcal.toLocaleString('ru-RU')} ккал</span>
+/home/z/my-project/src/syto/screens/Week.tsx:                <span className="day-chevron">{open ? '−' : '+'}</span>
+/home/z/my-project/src/syto/screens/Week.tsx:                <div className="day-meals">
+/home/z/my-project/src/syto/screens/Week.tsx:                        <div key={meal.slot} className={'day-meal' + (!r ? ' day-meal-empty' : '')}>
+/home/z/my-project/src/syto/screens/Week.tsx:                              <button className="day-meal-main" onClick={() => setRecipeId(r.id)}>
+/home/z/my-project/src/syto/screens/Week.tsx:                                <span className="day-meal-thumb"><DishVisual recipe={r} size={44} /></span>
+/home/z/my-project/src/syto/screens/Week.tsx:                                  <span className="meal-slot">{SLOT_LABEL[meal.slot]}</span>
+
+[Showing results with pagination = limit: 300]
