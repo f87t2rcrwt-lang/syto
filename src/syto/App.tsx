@@ -173,6 +173,9 @@ function Shell() {
             <span className="brand-word">СЫТО</span>
           </button>
 
+          {/* Имя текущего раздела в шапке (мобильный): всегда понятно, где ты находишься */}
+          <span className="hd-section" aria-live="polite">{TABS.find((t) => t.id === tab)?.label}</span>
+
           {/* Навигация разделов — видна на десктопе (на мобильном таббар внизу) */}
           <nav className="site-nav" aria-label="Разделы">
             {TABS.map((t) => (

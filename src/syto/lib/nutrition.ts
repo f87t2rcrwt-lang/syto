@@ -4,7 +4,7 @@ import type {
   FridgeItem,
 } from './types';
 import { isHardRestriction } from './types';
-import { RECIPES } from '../data/recipes';
+import { ALL_RECIPES, allRecipeById } from '../data/recipes';
 import {
   PRODUCTS, DERIVED_ALLERGENS, allergenPresenceFor,
 } from '../data/products';
@@ -160,15 +160,82 @@ export function softHitFor(r: Recipe, member: Member): Restriction | undefined {
  * Жёстко-безопасный пул слота для человека (без нарушения аллергий/непереносимостей/принципов).
  * Сначала отдаём то, что не бьёт и мягкие ограничения; если пусто — просто жёстко-безопасное.
  */
+/*
+ * Кэш пулов: в каталоге 1000+ блюд, а проверка аллергенов стоит недёшево.
+ * Ключ — сигнатура ограничений человека (не ссылка на объект): даже если объект
+ * профиля изменили «на месте», пул пересчитается заново. Безопасность прежде скорости.
+ */
+const POOL_CACHE = new Map<string, Recipe[]>();
+function cachedPool(key: string, build: () => Recipe[]): Recipe[] {
+  const hit = POOL_CACHE.get(key);
+  if (hit) return hit;
+  if (POOL_CACHE.size > 400) POOL_CACHE.clear();
+  const pool = build();
+  POOL_CACHE.set(key, pool);
+  return pool;
+}
+function memberSig(m: Member): string {
+  return `${m.id}|${(m.restrictions ?? []).map((x) => `${x.kind}:${x.tag}`).sort().join(',')}`;
+}
+function familySig(members: Member[]): string {
+  return members.map(memberSig).sort().join('/');
+}
+
+/** Блюдо — суп (к нему планер подбирает «второе», чтобы обед был сытным). */
+export function isSoupRecipe(r: Recipe): boolean {
+  return !!r?.tags?.includes('суп');
+}
+function isSaladRecipe(r: Recipe): boolean {
+  return !!r?.tags?.includes('салат');
+}
+
+/** Безопасные «горячие» блюда (обед/ужин) для человека и слота — по тегу «горячее». */
+export function hotPoolFor(member: Member, slot: MealSlot = 'dinner'): Recipe[] {
+  return cachedPool(`hot:${slot}:${memberSig(member)}`, () => {
+    const pool = ALL_RECIPES.filter((r) => r.slot === slot && r.tags.includes('горячее') && !blockedFor(r, member));
+    const softFree = pool.filter((r) => !softBlockedFor(r, member));
+    return softFree.length ? softFree : pool;
+  });
+}
+export function hotPoolForFamily(members: Member[], slot: MealSlot = 'dinner'): Recipe[] {
+  return cachedPool(`hotF:${slot}:${familySig(members)}`, () =>
+    ALL_RECIPES.filter((r) => r.slot === slot && r.tags.includes('горячее') && members.every((m) => !blockedFor(r, m))));
+}
+export function soupPoolFor(member: Member): Recipe[] {
+  return cachedPool(`soup:${memberSig(member)}`, () =>
+    ALL_RECIPES.filter((r) => isSoupRecipe(r) && !blockedFor(r, member) && !softBlockedFor(r, member)));
+}
+export function soupPoolForFamily(members: Member[]): Recipe[] {
+  return cachedPool(`soupF:${familySig(members)}`, () =>
+    ALL_RECIPES.filter((r) => isSoupRecipe(r) && members.every((m) => !blockedFor(r, m))));
+}
+/** Лёгкие салаты-дополнения к ужину (салат или гарнир-салат). */
+export function saladSidePoolFor(member: Member): Recipe[] {
+  return cachedPool(`salad:${memberSig(member)}`, () =>
+    ALL_RECIPES.filter((r) => isSaladRecipe(r) && r.kcal100 <= 160 && !blockedFor(r, member) && !softBlockedFor(r, member)));
+}
+export function saladSidePoolForFamily(members: Member[]): Recipe[] {
+  return cachedPool(`saladF:${familySig(members)}`, () =>
+    ALL_RECIPES.filter((r) => isSaladRecipe(r) && r.kcal100 <= 160 && members.every((m) => !blockedFor(r, m))));
+}
+
+/**
+ * Жёстко-безопасный пул слота для человека (без нарушения аллергий/непереносимостей/принципов).
+ * Сначала отдаём то, что не бьёт и мягкие ограничения; если пусто — просто жёстко-безопасное.
+ * Перекусы: напитки не могут быть единственным приёмом пищи — исключаем их из плана.
+ */
 export function memberSlotPool(slot: MealSlot, member: Member): Recipe[] {
-  const pool = RECIPES.filter((r) => r.slot === slot && !blockedFor(r, member));
-  const softFree = pool.filter((r) => !softBlockedFor(r, member));
-  return softFree.length ? softFree : pool;
+  return cachedPool(`slot:${slot}:${memberSig(member)}`, () => {
+    const pool = ALL_RECIPES.filter((r) => r.slot === slot && !(slot === 'snack' && r.tags.includes('напиток')) && !blockedFor(r, member));
+    const softFree = pool.filter((r) => !softBlockedFor(r, member));
+    return softFree.length ? softFree : pool;
+  });
 }
 
 /** Семейно-безопасный пул: рецепты, подходящие всем (жёстко). */
 export function familySlotPool(slot: MealSlot, members: Member[]): Recipe[] {
-  return RECIPES.filter((r) => r.slot === slot && members.every((m) => !blockedFor(r, m)));
+  return cachedPool(`fam:${slot}:${familySig(members)}`, () =>
+    ALL_RECIPES.filter((r) => r.slot === slot && !(slot === 'snack' && r.tags.includes('напиток')) && members.every((m) => !blockedFor(r, m))));
 }
 
 /**
@@ -184,11 +251,9 @@ export function familySlotPoolPreferSoft(slot: MealSlot, members: Member[]): Rec
 
 /** Легаси-API: рецепты, безопасные для всех (с учётом старых dislikes как мягких). */
 export function availableRecipes(slot: MealSlot, members: Member[]): Recipe[] {
-  return RECIPES.filter(
-    (r) => r.slot === slot && members.every((m) => !blockedFor(r, m) && !softBlockedFor(r, m)),
-  ).length > 0
-    ? RECIPES.filter((r) => r.slot === slot && members.every((m) => !blockedFor(r, m) && !softBlockedFor(r, m)))
-    : familySlotPool(slot, members);
+  const base = familySlotPool(slot, members);
+  const softFree = base.filter((r) => members.every((m) => !softBlockedFor(r, m)));
+  return softFree.length ? softFree : base;
 }
 
 /** Безопасен ли рецепт для всей семьи (жёсткие ограничения). */
@@ -449,16 +514,40 @@ function buildBaseWeek(members: Member[], seed: number, mode: PlanMode): Planned
   };
 
   const usedShared: Record<MealSlot, string[]> = { breakfast: [], lunch: [], dinner: [], snack: [] };
+  const usedSharedSide: Record<MealSlot, string[]> = { breakfast: [], lunch: [], dinner: [], snack: [] };
   const usedByMember: Record<string, Record<MealSlot, string[]>> = {};
+  const usedSideByMember: Record<string, Record<MealSlot, string[]>> = {};
   for (const m of members) {
     usedByMember[m.id] = { breakfast: [], lunch: [], dinner: [], snack: [] };
+    usedSideByMember[m.id] = { breakfast: [], lunch: [], dinner: [], snack: [] };
   }
 
-  /** Личное блюдо участника в слоте: разнообразный выбор из его пула → null. */
+  const hotSlot = (slot: MealSlot) => slot === 'lunch' || slot === 'dinner';
+
+  /**
+   * Основное блюдо для обеда/ужина: «горячее» из каталога, а на обед иногда суп.
+   * Возвращаем (main, isSoup): к супу обязателен гарнир-«второе», к остальному — по вкусу.
+   */
+  const pickHot = (slot: MealSlot, pool: Recipe[], soups: Recipe[], recent: string[], rnd: () => number): Recipe | undefined => {
+    if (slot === 'lunch' && soups.length && rnd() < 0.3) return pickWithVariety(soups, recent, rnd);
+    if (!pool.length) return pickWithVariety(soups, recent, rnd);
+    return pickWithVariety(pool, recent, rnd);
+  };
+  /**
+   * Дополнение к основному: к супу — «второе» (горячее блюдо), к ужину иногда лёгкий салат.
+   * Именно так едят в реальной семье: «суп + котлеты с пюре», «рыба с рисом + салат».
+   */
+  const pickSide = (slot: MealSlot, main: Recipe, hot: Recipe[], salads: Recipe[], recent: string[], rnd: () => number): Recipe | undefined => {
+    if (isSoupRecipe(main)) return pickWithVariety(hot.filter((r) => r.id !== main.id && r.kcal100 >= 80 && r.kcal100 <= 190), recent, rnd);
+    if (slot === 'dinner' && salads.length && rnd() < 0.35) return pickWithVariety(salads, recent, rnd);
+    return undefined;
+  };
+
+  /** Личное блюдо участника в слоте: разнообразный выбор из его пула → undefined. */
   const personalFor = (m: Member, slot: MealSlot): Recipe | undefined => {
-    const pool = memberSlotPool(slot, m);
+    const pool = hotSlot(slot) ? hotPoolFor(m, slot) : memberSlotPool(slot, m);
     const recent = usedByMember[m.id][slot];
-    return pickWithVariety(pool, recent, memberRand(m));
+    return pickHot(slot, pool, hotSlot(slot) ? soupPoolFor(m) : [], recent, memberRand(m));
   };
 
   const week: PlannedMeal[][] = [];
@@ -466,34 +555,66 @@ function buildBaseWeek(members: Member[], seed: number, mode: PlanMode): Planned
     const meals: PlannedMeal[] = [];
     for (const slot of SLOTS) {
       // --- Пытаемся общее блюдо (только в режиме 'shared') ---
-      const sharedPoolBase = mode === 'shared' ? familySlotPool(slot, members) : [];
+      const sharedPoolBase = mode === 'shared'
+        ? (hotSlot(slot) ? hotPoolForFamily(members, slot) : familySlotPool(slot, members))
+        : [];
       const sharedPoolSoft = sharedPoolBase.filter((r) => members.every((m) => !softBlockedFor(r, m)));
       const sharedPool = sharedPoolSoft.length ? sharedPoolSoft : sharedPoolBase;
+      const sharedSoups = mode === 'shared' && slot === 'lunch' ? soupPoolForFamily(members) : [];
 
-      const sharedRecipe = pickWithVariety(sharedPool, usedShared[slot], rand);
+      const sharedRecipe = pickHot(slot, sharedPool, sharedSoups, usedShared[slot], rand);
 
       if (sharedRecipe) {
         const byMember: Record<string, string | null> = {};
         const gramsByMember: Record<string, number> = {};
+        // Общий гарнир: подбираем из семейно-безопасных, если он вообще нужен
+        // «Второе» к супу может быть и обедом, и ужином — это самостоятельное горячее блюдо
+        const sideHot = [...hotPoolForFamily(members, 'lunch'), ...hotPoolForFamily(members, 'dinner')];
+        const sideSalads = saladSidePoolForFamily(members);
+        const sharedSide = pickSide(slot, sharedRecipe, sideHot, sideSalads, usedSharedSide[slot], rand);
+        const side = sharedSide
+          ? { byMember: {} as Record<string, string | null>, gramsByMember: {} as Record<string, number> }
+          : undefined;
         for (const m of members) {
           byMember[m.id] = sharedRecipe.id;
-          gramsByMember[m.id] = portionGrams(m, slot, sharedRecipe);
+          const solved = solvePortions(m, slot, sharedRecipe, sharedSide ?? null);
+          gramsByMember[m.id] = solved.mainG;
+          if (side) {
+            side.byMember[m.id] = sharedSide!.id;
+            side.gramsByMember[m.id] = solved.sideG;
+          }
         }
         usedShared[slot].push(sharedRecipe.id);
         if (usedShared[slot].length > 3) usedShared[slot].shift();
-        meals.push({ slot, byMember, gramsByMember, shared: true });
+        if (sharedSide) {
+          usedSharedSide[slot].push(sharedSide.id);
+          if (usedSharedSide[slot].length > 3) usedSharedSide[slot].shift();
+        }
+        meals.push({ slot, byMember, gramsByMember, shared: true, ...(side ? { side } : {}) });
         continue;
       }
 
       // --- Общего безопасного нет (или режим 'personal'): индивидуальные блюда ---
       const byMember: Record<string, string | null> = {};
       const gramsByMember: Record<string, number> = {};
+      let side: PlannedMeal['side'] | undefined;
       let anyDish = false;
       for (const m of members) {
         const personal = personalFor(m, slot);
         if (personal) {
           byMember[m.id] = personal.id;
-          gramsByMember[m.id] = portionGrams(m, slot, personal);
+          const personalSide = hotSlot(slot)
+            ? pickSide(slot, personal, [...hotPoolFor(m, 'lunch'), ...hotPoolFor(m, 'dinner')], saladSidePoolFor(m), usedSideByMember[m.id][slot], memberRand(m))
+            : undefined;
+          const solved = solvePortions(m, slot, personal, personalSide ?? null);
+          gramsByMember[m.id] = solved.mainG;
+          if (personalSide) {
+            side ??= { byMember: {}, gramsByMember: {} };
+            side.byMember[m.id] = personalSide.id;
+            side.gramsByMember[m.id] = solved.sideG;
+            usedSideByMember[m.id][slot].push(personalSide.id);
+            if (usedSideByMember[m.id][slot].length > 3) usedSideByMember[m.id][slot].shift();
+          }
           usedByMember[m.id][slot].push(personal.id);
           if (usedByMember[m.id][slot].length > 3) usedByMember[m.id][slot].shift();
           anyDish = true;
@@ -507,6 +628,7 @@ function buildBaseWeek(members: Member[], seed: number, mode: PlanMode): Planned
         byMember,
         gramsByMember,
         shared: false,
+        ...(side ? { side } : {}),
         empty: !anyDish,
         emptyReason: anyDish
           ? (mode === 'personal'
@@ -559,7 +681,10 @@ function applySwapsToWeek(
     for (const m of members) {
       if (swaps[`${day}:${meal.slot}:${m.id}`]) continue; // личная замена сильнее семейной
       meal.byMember[m.id] = r.id;
-      meal.gramsByMember[m.id] = portionGrams(m, meal.slot, r);
+      const sideR = meal.side ? allRecipeById(meal.side.byMember[m.id]) : null;
+      const solved = solvePortions(m, meal.slot, r, sideR);
+      meal.gramsByMember[m.id] = solved.mainG;
+      if (meal.side && sideR) meal.side.gramsByMember[m.id] = solved.sideG;
     }
     recomputeMealFlags(meal, members);
   }
@@ -575,20 +700,65 @@ function applySwapsToWeek(
     const r = memberSlotPool(meal.slot, m).find((x) => x.id === recipeId);
     if (!r) continue; // безопасность выше выбора
     meal.byMember[m.id] = r.id;
-    meal.gramsByMember[m.id] = portionGrams(m, meal.slot, r);
+    const sideR = meal.side ? allRecipeById(meal.side.byMember[m.id]) : null;
+    const solved = solvePortions(m, meal.slot, r, sideR);
+    meal.gramsByMember[m.id] = solved.mainG;
+    if (meal.side && sideR) meal.side.gramsByMember[m.id] = solved.sideG;
     recomputeMealFlags(meal, members);
   }
 
   return week;
 }
 
-/** Порция человека (г) под его норму и конкретный рецепт. */
+/** Тонкая настройка аппетита ±20% (0.8–1.2). Дефолт 1. */
+function appetiteOf(m: Member): number {
+  return Number.isFinite(Number(m.appetite)) ? Math.max(0.8, Math.min(1.2, Number(m.appetite))) : 1;
+}
+
+/**
+ * Реалистичный диапазон порции (г) для типа блюда. Без него получались
+ * «полтора литра супа на обед» и «400 г чистых котлет» — граммовка была неисправна.
+ */
+export function gramsRange(recipe: Recipe, slot: MealSlot = recipe.slot): [number, number] {
+  if (isSoupRecipe(recipe)) return [250, 500];
+  if (recipe.tags?.includes('напиток')) return [150, 400];
+  if (slot === 'breakfast') return [120, 500];
+  if (slot === 'snack') return [60, 350];
+  return [120, 550];
+}
+
+/**
+ * Порция человека (г) под его норму и конкретный рецепт — в реалистичных пределах.
+ * Ориентир: (норма слота / ккал на 100 г) × 100 × аппетит, затем ограничение
+ * диапазоном gramsRange (суп 250–500 г, второе 120–550 г, перекус 60–350 г).
+ */
 export function portionGrams(m: Member, slot: MealSlot, recipe: Recipe): number {
   const slotKcal = memberKcal(m) * SLOT_SHARE[slot];
   if (!recipe.kcal100) return 0;
-  // Тонкая настройка аппетита ±20% (0.8–1.2). Дефолт 1.
-  const appetite = Number.isFinite(Number(m.appetite)) ? Math.max(0.8, Math.min(1.2, Number(m.appetite))) : 1;
-  return Math.max(0, Math.round((slotKcal / recipe.kcal100) * 100 * appetite));
+  const g = (slotKcal / recipe.kcal100) * 100 * appetiteOf(m);
+  const [lo, hi] = gramsRange(recipe, slot);
+  return Math.max(0, Math.round(Math.min(hi, Math.max(lo, g))));
+}
+
+/**
+ * Порции «основное + дополнение» под норму слота: делим энергию слота между блюдами
+ * (суп 38% / второе 62%; основное 62% / гарнир 38%; основное 80% / салат 20%),
+ * затем ограничиваем каждое реалистичным диапазоном граммов.
+ */
+export function solvePortions(
+  m: Member, slot: MealSlot, main: Recipe, side: Recipe | null,
+): { mainG: number; sideG: number } {
+  if (!side) return { mainG: portionGrams(m, slot, main), sideG: 0 };
+  const target = memberKcal(m) * SLOT_SHARE[slot] * appetiteOf(m);
+  const soup = isSoupRecipe(main);
+  const salad = isSaladRecipe(side);
+  const mainShare = soup ? 0.38 : salad ? 0.8 : 0.62;
+  const [mLo, mHi] = gramsRange(main, slot);
+  const mainG = Math.round(Math.min(mHi, Math.max(mLo, ((target * mainShare) / Math.max(1, main.kcal100)) * 100)));
+  const mainKcal = (mainG * main.kcal100) / 100;
+  const [sLo, sHi] = salad ? [60, 200] : soup ? [150, 450] : [80, 350];
+  const sideG = Math.round(Math.min(sHi, Math.max(sLo, ((target - mainKcal) / Math.max(1, side.kcal100)) * 100)));
+  return { mainG, sideG };
 }
 
 /**
@@ -627,7 +797,23 @@ function pickWithVariety(pool: Recipe[], recent: string[], rand: () => number): 
 export function mealForMember(meal: PlannedMeal, memberId: string): Recipe | null {
   const id = meal.byMember[memberId];
   if (!id) return null;
-  return RECIPES.find((r) => r.id === id) ?? null;
+  return allRecipeById(id);
+}
+
+/** Дополнение (гарнир/второе/салат) конкретного человека в слоте — или null. */
+export function mealSideForMember(meal: PlannedMeal, memberId: string): Recipe | null {
+  const id = meal.side?.byMember[memberId];
+  if (!id) return null;
+  const r = allRecipeById(id);
+  return r && (meal.side!.gramsByMember[memberId] ?? 0) > 0 ? r : null;
+}
+
+/** Краткая подпись приёма: «Куриный суп + котлеты с пюре». */
+export function mealTitleForMember(meal: PlannedMeal, memberId: string): string {
+  const main = mealForMember(meal, memberId);
+  if (!main) return '';
+  const side = mealSideForMember(meal, memberId);
+  return side ? `${main.title} + ${side.title.toLowerCase()}` : main.title;
 }
 
 /** Общий рецепт слота (если у всех одно блюдо). */
@@ -635,24 +821,46 @@ export function mealSharedRecipe(meal: PlannedMeal): Recipe | null {
   const ids = new Set(Object.values(meal.byMember));
   if (ids.size !== 1) return null;
   const id = [...ids][0];
-  return id ? RECIPES.find((r) => r.id === id) ?? null : null;
+  return id ? allRecipeById(id) : null;
+}
+
+/** Общее дополнение слота (если у всех одно и то же). */
+export function mealSharedSide(meal: PlannedMeal): Recipe | null {
+  if (!meal.side) return null;
+  const ids = new Set(Object.values(meal.side.byMember));
+  if (ids.size !== 1) return null;
+  const id = [...ids][0];
+  return id ? allRecipeById(id) : null;
 }
 
 export function mealFamilyGrams(meal: PlannedMeal): number {
-  return Object.values(meal.gramsByMember).reduce((s, g) => s + g, 0);
+  const main = Object.values(meal.gramsByMember).reduce((s, g) => s + g, 0);
+  const side = meal.side ? Object.values(meal.side.gramsByMember).reduce((s, g) => s + g, 0) : 0;
+  return main + side;
 }
 
-/** Калории порции конкретного человека в слоте (по ЕГО блюду). */
+/** Калории дополнения человека в слоте. */
+export function mealSideKcalForMember(meal: PlannedMeal, memberId: string): number {
+  const r = mealSideForMember(meal, memberId);
+  if (!r || !meal.side) return 0;
+  return Math.round(((meal.side.gramsByMember[memberId] ?? 0) * r.kcal100) / 100);
+}
+
+/** Калории порции конкретного человека в слоте (основное + дополнение). */
 export function mealKcalForMember(meal: PlannedMeal, memberId: string): number {
   const r = mealForMember(meal, memberId);
   if (!r) return 0;
-  return Math.round(((meal.gramsByMember[memberId] ?? 0) * r.kcal100) / 100);
+  return Math.round(((meal.gramsByMember[memberId] ?? 0) * r.kcal100) / 100) + mealSideKcalForMember(meal, memberId);
+}
+
+/** Суммарные граммы приёма человека (основное + дополнение). */
+export function mealTotalGramsForMember(meal: PlannedMeal, memberId: string): number {
+  return (meal.gramsByMember[memberId] ?? 0) + (meal.side?.gramsByMember[memberId] ?? 0);
 }
 
 /** Легаси-хелпер: безопасно получить рецепт по id. */
 export function recipeByIdSafe(id: string | null): Recipe | null {
-  if (!id) return null;
-  return RECIPES.find((x) => x.id === id) ?? null;
+  return allRecipeById(id);
 }
 
 /* ==================== Фактически съеденное ==================== */
@@ -668,13 +876,19 @@ export function eatenGrams(meal: PlannedMeal, memberId: string, rec?: { status: 
   return Math.max(0, Math.min(planned, rec.grams ?? planned)); // partial
 }
 
-/** Ккал фактически съеденного в слоте. */
+/** Ккал фактически съеденного в слоте (основное + дополнение пропорционально). */
 export function eatenKcalForMember(meal: PlannedMeal, memberId: string, rec?: { status: string; grams?: number }): number {
   const g = eatenGrams(meal, memberId, rec);
   if (g === undefined) return 0;
   const r = mealForMember(meal, memberId);
   if (!r) return 0;
-  return Math.round((g * r.kcal100) / 100);
+  const mainK = (g * r.kcal100) / 100;
+  const planned = meal.gramsByMember[memberId] ?? 0;
+  const side = mealSideForMember(meal, memberId);
+  const sideK = side && meal.side && planned > 0
+    ? ((meal.side.gramsByMember[memberId] ?? 0) * side.kcal100 / 100) * (g / planned)
+    : 0;
+  return Math.round(mainK + sideK);
 }
 
 export function eatenMacrosForMember(meal: PlannedMeal, memberId: string, rec?: { status: string; grams?: number }) {
@@ -682,12 +896,17 @@ export function eatenMacrosForMember(meal: PlannedMeal, memberId: string, rec?: 
   const r = mealForMember(meal, memberId);
   if (g === undefined || !r) return { kcal: 0, p: 0, f: 0, c: 0 };
   const k = g / 100;
-  return {
-    kcal: Math.round(r.kcal100 * k),
-    p: Math.round(r.p100 * k),
-    f: Math.round(r.f100 * k),
-    c: Math.round(r.c100 * k),
-  };
+  const res = { kcal: Math.round(r.kcal100 * k), p: Math.round(r.p100 * k), f: Math.round(r.f100 * k), c: Math.round(r.c100 * k) };
+  const side = mealSideForMember(meal, memberId);
+  const planned = meal.gramsByMember[memberId] ?? 0;
+  if (side && meal.side && planned > 0) {
+    const sk = ((meal.side.gramsByMember[memberId] ?? 0) / 100) * (g / planned);
+    res.kcal += Math.round(side.kcal100 * sk);
+    res.p += Math.round(side.p100 * sk);
+    res.f += Math.round(side.f100 * sk);
+    res.c += Math.round(side.c100 * sk);
+  }
+  return res;
 }
 
 /** Ккал дополнительных продуктов человека за день. */
@@ -732,23 +951,40 @@ export function dayIntakeForMember(
  * НО при рендере корзины выполняется повторный аудит (cartSafetyAudit — ТЗ п.18):
  * профиль или состав могли измениться после добавления.
  */
-export function aggregateCart(week: PlannedMeal[][]): CartItem[] {
-  const acc: Record<string, number> = {};
+/** Обходит все порции недели (основные и дополнения) — единая точка для корзины. */
+function forEachPortion(
+  week: PlannedMeal[][],
+  cb: (memberId: string, recipe: Recipe, grams: number) => void,
+): void {
   for (const day of week) {
     for (const meal of day) {
       for (const [memberId, recipeId] of Object.entries(meal.byMember)) {
         if (!recipeId) continue;
-        const r = RECIPES.find((x) => x.id === recipeId);
+        const r = allRecipeById(recipeId);
         if (!r) continue;
-        const grams = meal.gramsByMember[memberId] ?? 0;
-        if (grams <= 0 || !r.baseGrams) continue;
-        const scale = grams / r.baseGrams;
-        for (const ing of r.ingredients) {
-          acc[ing.productId] = (acc[ing.productId] ?? 0) + ing.grams * scale;
+        cb(memberId, r, meal.gramsByMember[memberId] ?? 0);
+      }
+      if (meal.side) {
+        for (const [memberId, recipeId] of Object.entries(meal.side.byMember)) {
+          if (!recipeId) continue;
+          const r = allRecipeById(recipeId);
+          if (!r) continue;
+          cb(memberId, r, meal.side.gramsByMember[memberId] ?? 0);
         }
       }
     }
   }
+}
+
+export function aggregateCart(week: PlannedMeal[][]): CartItem[] {
+  const acc: Record<string, number> = {};
+  forEachPortion(week, (_memberId, r, grams) => {
+    if (grams <= 0 || !r.baseGrams) return;
+    const scale = grams / r.baseGrams;
+    for (const ing of r.ingredients) {
+      acc[ing.productId] = (acc[ing.productId] ?? 0) + ing.grams * scale;
+    }
+  });
   return Object.entries(acc)
     .map(([productId, grams]) => ({ productId, grams: Math.ceil(grams / 50) * 50 }))
     .sort((a, b) => b.grams - a.grams);
@@ -762,22 +998,14 @@ export function aggregateCart(week: PlannedMeal[][]): CartItem[] {
  */
 export function cartPerMember(week: PlannedMeal[][]): Record<string, Record<string, number>> {
   const acc: Record<string, Record<string, number>> = {};
-  for (const day of week) {
-    for (const meal of day) {
-      for (const [memberId, recipeId] of Object.entries(meal.byMember)) {
-        if (!recipeId) continue;
-        const r = RECIPES.find((x) => x.id === recipeId);
-        if (!r) continue;
-        const grams = meal.gramsByMember[memberId] ?? 0;
-        if (grams <= 0 || !r.baseGrams) continue;
-        const scale = grams / r.baseGrams;
-        for (const ing of r.ingredients) {
-          (acc[ing.productId] ??= {});
-          acc[ing.productId][memberId] = (acc[ing.productId][memberId] ?? 0) + ing.grams * scale;
-        }
-      }
+  forEachPortion(week, (memberId, r, grams) => {
+    if (grams <= 0 || !r.baseGrams) return;
+    const scale = grams / r.baseGrams;
+    for (const ing of r.ingredients) {
+      (acc[ing.productId] ??= {});
+      acc[ing.productId][memberId] = (acc[ing.productId][memberId] ?? 0) + ing.grams * scale;
     }
-  }
+  });
   // округление вверх до 50 г на человека (как упаковка), чтобы сумма была честной
   for (const byM of Object.values(acc)) {
     for (const [mid, g] of Object.entries(byM)) {
@@ -955,8 +1183,15 @@ export function cookDeduction(
     if (id !== recipeId) continue;
     totalGrams += meal.gramsByMember[memberId] ?? 0;
   }
+  // Блюдо может быть дополнением (гарниром) к основному — списываем и его порции
+  if (meal.side) {
+    for (const [memberId, id] of Object.entries(meal.side.byMember)) {
+      if (id !== recipeId) continue;
+      totalGrams += meal.side.gramsByMember[memberId] ?? 0;
+    }
+  }
   if (totalGrams <= 0) return [];
-  const r = RECIPES.find((x) => x.id === recipeId);
+  const r = allRecipeById(recipeId);
   if (!r || !r.baseGrams) return [];
   const scale = totalGrams / r.baseGrams;
   return r.ingredients.map((i) => ({

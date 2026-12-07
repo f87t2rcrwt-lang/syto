@@ -1,6 +1,6 @@
 import type { Member, MealSlot, PlannedMeal } from './types';
 import { mealForMember, SLOTS } from './nutrition';
-import { DISH_PHOTOS } from '../data/dishPhotos';
+import { DISH_PHOTOS, photoForRecipe } from '../data/dishPhotos';
 
 /* ============================================================
    Карусель блюд на экране «Сегодня» — чистая логика (без React).
@@ -47,7 +47,7 @@ export function buildTodaySlides(today: PlannedMeal[], members: Member[]): Showc
       slot: meal.slot,
       dishes,
       shared: meal.shared,
-      photo: DISH_PHOTOS[dishes[0].recipeId] ?? fallbackDishPhoto(),
+      photo: photoForRecipe(dishes[0].recipeId, 640, mealForMember(meal, members[0]?.id ?? dishes[0].memberId)?.photoCat, meal.slot),
     });
   }
   return out;

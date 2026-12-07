@@ -96,3 +96,63 @@ export function dishPhotoFor(id: string, sizePx: number): string | undefined {
   if (sizePx <= 140) return thumb ?? med;
   return med ?? thumb;
 }
+
+/*
+ * КАТЕГОРНЫЕ ФОТО (public/dishes/cats): 24 красивых снимка, к которым привязаны
+ * все 1000 блюд каталога по типу (каша, сырники, суп, борщ, котлеты, рыба…).
+ * Один файл на категорию → браузер грузит 20–60 КБ один раз и кэширует,
+ * а не сотни уникальных фото. Ленивая загрузка — в компоненте DishPhoto.
+ */
+export const CAT_PHOTOS: Record<string, { med: string; thumb: string }> = {
+  porridge: { med: '/dishes/cats/porridge.jpg', thumb: '/dishes/cats/thumbs/porridge.jpg' },
+  pancakes: { med: '/dishes/cats/pancakes.jpg', thumb: '/dishes/cats/thumbs/pancakes.jpg' },
+  omelet: { med: '/dishes/cats/omelet.jpg', thumb: '/dishes/cats/thumbs/omelet.jpg' },
+  toast: { med: '/dishes/cats/toast.jpg', thumb: '/dishes/cats/thumbs/toast.jpg' },
+  soup: { med: '/dishes/cats/soup.jpg', thumb: '/dishes/cats/thumbs/soup.jpg' },
+  borscht: { med: '/dishes/cats/borscht.jpg', thumb: '/dishes/cats/thumbs/borscht.jpg' },
+  creamsoup: { med: '/dishes/cats/creamsoup.jpg', thumb: '/dishes/cats/thumbs/creamsoup.jpg' },
+  salad: { med: '/dishes/cats/salad.jpg', thumb: '/dishes/cats/thumbs/salad.jpg' },
+  chicken: { med: '/dishes/cats/chicken.jpg', thumb: '/dishes/cats/thumbs/chicken.jpg' },
+  beef: { med: '/dishes/cats/beef.jpg', thumb: '/dishes/cats/thumbs/beef.jpg' },
+  fish: { med: '/dishes/cats/fish.jpg', thumb: '/dishes/cats/thumbs/fish.jpg' },
+  cutlets: { med: '/dishes/cats/cutlets.jpg', thumb: '/dishes/cats/thumbs/cutlets.jpg' },
+  pasta: { med: '/dishes/cats/pasta.jpg', thumb: '/dishes/cats/thumbs/pasta.jpg' },
+  plov: { med: '/dishes/cats/plov.jpg', thumb: '/dishes/cats/thumbs/plov.jpg' },
+  stew: { med: '/dishes/cats/stew.jpg', thumb: '/dishes/cats/thumbs/stew.jpg' },
+  potatoes: { med: '/dishes/cats/potatoes.jpg', thumb: '/dishes/cats/thumbs/potatoes.jpg' },
+  groats: { med: '/dishes/cats/groats.jpg', thumb: '/dishes/cats/thumbs/groats.jpg' },
+  veg: { med: '/dishes/cats/veg.jpg', thumb: '/dishes/cats/thumbs/veg.jpg' },
+  casserole: { med: '/dishes/cats/casserole.jpg', thumb: '/dishes/cats/thumbs/casserole.jpg' },
+  dessert: { med: '/dishes/cats/dessert.jpg', thumb: '/dishes/cats/thumbs/dessert.jpg' },
+  fruit: { med: '/dishes/cats/fruit.jpg', thumb: '/dishes/cats/thumbs/fruit.jpg' },
+  dairy: { med: '/dishes/cats/dairy.jpg', thumb: '/dishes/cats/thumbs/dairy.jpg' },
+  snack: { med: '/dishes/cats/snack.jpg', thumb: '/dishes/cats/thumbs/snack.jpg' },
+  drink: { med: '/dishes/cats/drink.jpg', thumb: '/dishes/cats/thumbs/drink.jpg' },
+};
+
+/** Категория по типу блюда — для старых рецептов без photoCat (запасной путь). */
+const SLOT_CAT: Record<string, string> = { breakfast: 'porridge', lunch: 'stew', dinner: 'chicken', snack: 'fruit' };
+
+/**
+ * Фото блюда подходящего размера: сначала авторский снимок блюда (если есть),
+ * затем категорийный снимок из cats/. sizePx <= 140 — миниатюра 200×200 (~10 КБ),
+ * иначе средний кадр 640×640 (≤ 70 КБ). Возвращает undefined только если нет ничего.
+ */
+export function photoForRecipe(
+  id: string,
+  sizePx: number,
+  photoCat?: string,
+  slot?: string,
+): string | undefined {
+  const own = dishPhotoFor(id, sizePx);
+  if (own) return own;
+  const cat = CAT_PHOTOS[photoCat ?? SLOT_CAT[slot ?? ''] ?? 'stew'] ?? CAT_PHOTOS.stew;
+  return sizePx <= 140 ? cat.thumb : cat.med;
+}
+
+/** Доминирующий тёплый цвет-подложка под фото на время загрузки (чтобы не мигало белым). */
+export const PHOTO_PLACEHOLDER =
+  'data:image/svg+xml;utf8,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><rect width="1" height="1" fill="#efe6d6"/></svg>',
+  );

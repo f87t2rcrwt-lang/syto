@@ -2382,3 +2382,171 @@ h1, h2, h3 { font-weight: 900; }
   .day-card .day-chevron { opacity: 0.55; }
   .week-list { grid-template-columns: repeat(2, 1fr); align-items: start; }
 }
+
+/* ============================================================
+   КАТАЛОГ 1000 БЛЮД · фото как <img> · слайдер порции ·
+   Понятный активный раздел · карточка блюда «кликнул — понял всё»
+   ============================================================ */
+
+/* --- Фото блюда: обычный <img>, круглый по умолчанию, без блёклости --- */
+.dish-photo {
+  display: block; object-fit: cover; flex-shrink: 0;
+  background-size: cover; background-position: center;
+  box-shadow: 0 1px 3px rgba(36, 31, 32, 0.12);
+}
+.dish-photo-round { border-radius: 50%; }
+.meal-thumb .dish-photo, .day-meal-thumb .dish-photo, .swap-thumb .dish-photo { border-radius: 50%; }
+.meal-side {
+  display: block; font-size: 12px; color: var(--muted); font-weight: 700; margin-top: 1px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%;
+}
+.meal-thumb { overflow: hidden; border-radius: 50%; }
+
+/* Категорийные плитки: теперь это <img>, скрим легче — фото не выглядит блёклым */
+.cat-tile-img {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; z-index: 0; transition: transform 0.25s ease;
+}
+.cat-tile::after {
+  background: linear-gradient(180deg, rgba(36, 31, 32, 0) 52%, rgba(36, 31, 32, 0.62) 100%);
+}
+.cat-tile-on { outline: 3px solid var(--yellow); outline-offset: -3px; }
+.recipe-photo { filter: saturate(1.04) contrast(1.02); }
+
+/* --- Активный раздел: жёлтая пилюля в таббаре + имя раздела в шапке --- */
+.tab-on { color: var(--ink); background: var(--yellow); border-radius: 14px; }
+.tab-on .tab-icon { transform: scale(1.04); }
+.tab-on .tab-label::after { display: none; }
+.tab-on .tab-label { color: var(--ink); font-weight: 800; }
+.tab-label { white-space: nowrap; }
+.hd-section {
+  display: inline-flex; align-items: center; margin-left: 4px;
+  background: var(--ink); color: var(--yellow);
+  font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
+  border-radius: var(--r-pill); padding: 6px 11px; white-space: nowrap;
+}
+@media (min-width: 1024px) { .hd-section { display: none; } }
+.nav-link.nav-on { border-bottom-color: var(--yellow); }
+.nav-link.nav-on { position: relative; }
+.nav-link.nav-on::after {
+  content: ''; position: absolute; left: 13px; right: 13px; bottom: -2px; height: 4px;
+  background: var(--yellow); border-radius: 2px;
+}
+
+/* --- Карточка блюда: HERO-фото на всю ширину --- */
+.rd-hero { position: relative; border-radius: var(--r-lg); overflow: hidden; aspect-ratio: 16 / 10; background: var(--surface-alt); }
+.rd-photo { width: 100%; height: 100%; object-fit: cover; display: block; filter: saturate(1.04) contrast(1.02); }
+.rd-photo-art { display: grid; place-items: center; background: radial-gradient(120% 90% at 50% 0%, #fff 0%, #f2e6cf 100%); }
+.rd-chip {
+  position: absolute; top: 10px; font-style: normal; font-weight: 800; font-size: 12px;
+  border-radius: var(--r-pill); padding: 5px 10px;
+}
+.rd-chip-slot { left: 10px; background: #fff; color: var(--ink); }
+.rd-chip-time { right: 10px; background: rgba(36, 31, 32, 0.78); color: #fff; }
+.rd-family {
+  position: absolute; left: 10px; bottom: 10px; display: flex; align-items: center; gap: 6px;
+  background: #fff; border: 0; border-radius: var(--r-pill); padding: 3px 10px 3px 3px;
+  box-shadow: var(--shadow);
+}
+.rd-family img { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; display: block; }
+.rd-family i { font-style: normal; font-size: 11px; font-weight: 800; }
+.rd-head h3 { font-size: 21px; text-transform: none; letter-spacing: 0; line-height: 1.2; }
+.rd-parts { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 8px 0 0; font-size: 12.5px; color: var(--muted); }
+.rd-parts b { color: var(--ink); }
+
+/* --- Слайдер порции: граммы → ккал и БЖУ мгновенно --- */
+.rd-portion {
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg);
+  padding: 14px 14px 12px; display: flex; flex-direction: column; gap: 10px;
+  box-shadow: var(--shadow);
+}
+.rd-portion-head { display: flex; align-items: center; justify-content: space-between; }
+.rd-portion-head b { font-size: 16px; text-transform: uppercase; letter-spacing: 0.04em; }
+.rd-grams {
+  font-size: 22px; font-weight: 900; color: var(--ink);
+  background: var(--yellow); border-radius: var(--r-pill); padding: 2px 12px; min-width: 92px; text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.rd-range {
+  -webkit-appearance: none; appearance: none; width: 100%; height: 34px; background: transparent; margin: 0; cursor: pointer;
+}
+.rd-range::-webkit-slider-runnable-track {
+  height: 10px; border-radius: 5px;
+  background: linear-gradient(90deg, var(--green) 0%, var(--yellow) 55%, var(--orange) 100%);
+}
+.rd-range::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 28px; height: 28px; margin-top: -9px;
+  border-radius: 50%; background: var(--ink); border: 4px solid #fff;
+  box-shadow: 0 2px 6px rgba(36, 31, 32, 0.3); transition: transform 0.1s;
+}
+.rd-range:active::-webkit-slider-thumb { transform: scale(1.12); }
+.rd-range::-moz-range-track { height: 10px; border-radius: 5px; background: linear-gradient(90deg, var(--green), var(--yellow), var(--orange)); }
+.rd-range::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%; background: var(--ink); border: 4px solid #fff; box-shadow: 0 2px 6px rgba(36, 31, 32, 0.3); }
+.rd-range:focus-visible { outline: 3px solid var(--blue); outline-offset: 4px; border-radius: 8px; }
+.rd-presets { display: flex; gap: 6px; flex-wrap: wrap; }
+.rd-preset {
+  border: 1px solid var(--line); background: #fff; border-radius: var(--r-pill);
+  padding: 6px 12px; font-size: 12.5px; font-weight: 800; color: var(--muted); min-height: 34px;
+  transition: all 0.15s;
+}
+.rd-preset.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+.rd-kcal-row { display: flex; align-items: center; gap: 14px; }
+.rd-kcal { display: flex; align-items: baseline; gap: 5px; }
+.rd-kcal b { font-size: 34px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+.rd-kcal span { font-size: 13px; font-weight: 800; color: var(--muted); text-transform: uppercase; }
+.rd-macros { display: flex; gap: 10px; font-size: 13px; font-weight: 700; flex-wrap: wrap; }
+.rd-macros b { font-size: 15px; }
+.rd-members { display: flex; gap: 6px; flex-wrap: wrap; }
+.rd-member {
+  display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: #fff;
+  border-radius: var(--r-pill); padding: 4px 10px 4px 4px; font-size: 12px; font-weight: 700; min-height: 34px;
+}
+.rd-member i { font-style: normal; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rd-member.on { border-color: var(--ink); background: var(--surface-alt); }
+.portions-title { font-size: 14px; text-transform: uppercase; letter-spacing: 0.04em; }
+
+/* --- Ингредиенты: строка-кнопка, раскрывается с калориями, БЖУ и ценой --- */
+.rd-scale { display: inline-flex; background: var(--surface-alt); border-radius: var(--r-pill); padding: 2px; }
+.rd-scale-btn {
+  border: 0; background: transparent; border-radius: var(--r-pill); padding: 5px 11px;
+  font-size: 12px; font-weight: 800; color: var(--muted); min-height: 30px;
+}
+.rd-scale-btn.on { background: #fff; color: var(--ink); box-shadow: var(--shadow); }
+.ingredients li { flex-direction: column; align-items: stretch; padding: 0; border-bottom: 1px dashed var(--line-soft); }
+.ing-row {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%;
+  background: none; border: 0; padding: 11px 0; font-size: 13.5px; font-weight: 600; text-align: left;
+}
+.ing-row:active { background: var(--surface-alt); }
+.ing-name { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.ing-amount { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 12.5px; color: var(--muted); }
+.ing-amount b { color: var(--ink); font-size: 14px; }
+.ing-chev { font-style: normal; color: var(--faint); width: 14px; display: inline-block; }
+.ing-open .ing-row { padding-bottom: 6px; }
+.ing-info {
+  display: grid; grid-template-columns: 1fr; gap: 4px;
+  background: var(--surface-alt); border-radius: var(--r-sm); padding: 9px 12px; margin-bottom: 10px;
+  font-size: 12.5px; animation: fadeIn 0.2s ease both;
+}
+.ing-info > div { display: flex; justify-content: space-between; gap: 10px; }
+.ing-info span { color: var(--muted); font-weight: 600; }
+.ing-info b { text-align: right; }
+.recipe-count { margin-top: 6px; }
+.recipe-count h2 { font-size: 16px; }
+.recipe-more { margin: 14px auto 6px; max-width: 420px; }
+
+/* --- Замена блюда: поиск и постраничная выдача для 1000+ блюд --- */
+.swap-search { margin-bottom: 10px; }
+.swap-more { margin-top: 6px; }
+/* Строка «+ гарнир» не должна вылезать за карточку (flex-потомок без min-width) */
+.day-meal-main > div, .meal-card .meal-info { min-width: 0; flex: 1; }
+.day-meal-main b, .meal-info b { overflow-wrap: anywhere; }
+/* Профиль человека: блюдо — кнопка с фото, открывает карточку блюда */
+.plan-dish {
+  display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+  background: none; border: 0; padding: 6px 0; border-radius: var(--r-sm);
+}
+.plan-dish:active { background: var(--surface-alt); }
+.plan-dish-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.plan-dish-text b { font-size: 14px; line-height: 1.25; }
+.plan-dish-text .meal-side { white-space: normal; }

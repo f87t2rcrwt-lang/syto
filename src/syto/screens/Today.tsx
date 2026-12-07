@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import Shader from '../components/Shader';
 import Tilt from '../components/Tilt';
-import DishVisual from '../components/DishVisual';
+import DishPhoto from '../components/DishPhoto';
 import Avatar from '../components/Avatar';
 import TargetsSheet from '../components/TargetsSheet';
 import { Ring, useToast } from '../components/ui';
@@ -9,6 +9,7 @@ import { useStore } from '../state/store';
 import {
   buildWeek, memberMacros, mealKcalForMember, aggregateCart,
   SLOT_LABEL, DAYS, mealForMember, eatenKey, eatenKcalForMember, kcalRange,
+  mealSideForMember, mealTotalGramsForMember,
 } from '../lib/nutrition';
 import { kcalReliability } from '../lib/science';
 import {
@@ -379,14 +380,20 @@ export default function Today({ go }: { go: (tab: string) => void }) {
                 {sharedR ? (
                   <div className="meal-card-wrap">
                     <button className="meal-card" onClick={() => setRecipeId(sharedR.id)}>
-                      <div className="meal-thumb"><DishVisual recipe={sharedR} size={64} /></div>
+                      <div className="meal-thumb"><DishPhoto recipe={sharedR} size={64} /></div>
                       <div className="meal-info">
                         <span className="meal-slot">{SLOT_LABEL[meal.slot]} · на всех</span>
                         <b>{sharedR.title}</b>
+                        {(() => {
+                          const side = mealSideForMember(meal, state.members[0].id);
+                          return side ? <span className="meal-side">+ {side.title}</span> : null;
+                        })()}
                         <div className="meal-meta">
                           <span>⏱ {sharedR.time} мин</span>
                           {state.members.map((m) => (
-                            <span key={m.id} className="meal-kcal">{m.emoji} {mealKcalForMember(meal, m.id)}</span>
+                            <span key={m.id} className="meal-kcal" title={`${mealTotalGramsForMember(meal, m.id)} г`}>
+                              {m.emoji} {mealKcalForMember(meal, m.id)} ккал · {mealTotalGramsForMember(meal, m.id)} г
+                            </span>
                           ))}
                         </div>
                       </div>

@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useToast } from '../components/ui';
-import DishVisual from '../components/DishVisual';
+import DishPhoto from '../components/DishPhoto';
 import Avatar from '../components/Avatar';
 import { SwapSheet, type SwapTarget } from '../components/SwapSheet';
 import ArchiveSheet from '../components/ArchiveSheet';
 import { useStore } from '../state/store';
 import {
   buildWeek, memberKcal, mealKcalForMember, aggregateCart,
-  SLOT_LABEL, DAYS, mealForMember,
+  SLOT_LABEL, DAYS, mealForMember, mealSideForMember, mealTotalGramsForMember, mealSharedSide,
 } from '../lib/nutrition';
 import { shareWeekUrl, readWeekFromUrl, clearWeekFromUrl } from '../lib/weekShare';
 import { RecipeSheet } from './Recipes';
@@ -300,12 +300,13 @@ export default function Week({ go }: { go: (tab: string) => void }) {
                           {r ? (
                             <>
                               <button className="day-meal-main" onClick={() => setRecipeId(r.id)}>
-                                <span className="day-meal-thumb"><DishVisual recipe={r} size={44} /></span>
+                                <span className="day-meal-thumb"><DishPhoto recipe={r} size={44} /></span>
                                 <div>
                                   <span className="meal-slot">{SLOT_LABEL[meal.slot]}</span>
                                   <b>{r.title}</b>
+                                  {(() => { const sd = mealSideForMember(meal, viewMember.id); return sd ? <span className="meal-side">+ {sd.title}</span> : null; })()}
                                   <div className="day-meal-meta">
-                                    <span>{meal.gramsByMember[viewMember.id]} г</span>
+                                    <span>{mealTotalGramsForMember(meal, viewMember.id)} г</span>
                                     <span>{mealKcalForMember(meal, viewMember.id)} ккал</span>
                                   </div>
                                 </div>
@@ -331,13 +332,14 @@ export default function Week({ go }: { go: (tab: string) => void }) {
                         {sharedR ? (
                           <>
                             <button className="day-meal-main" onClick={() => setRecipeId(sharedR.id)}>
-                              <span className="day-meal-thumb"><DishVisual recipe={sharedR} size={44} /></span>
+                              <span className="day-meal-thumb"><DishPhoto recipe={sharedR} size={44} /></span>
                               <div>
                                 <span className="meal-slot">{SLOT_LABEL[meal.slot]} · на всех</span>
                                 <b>{sharedR.title}</b>
+                                {(() => { const sd = mealSharedSide(meal); return sd ? <span className="meal-side">+ {sd.title}</span> : null; })()}
                                 <div className="day-meal-meta">
                                   {state.members.map((m) => (
-                                    <span key={m.id}>{m.emoji} {meal.gramsByMember[m.id]} г</span>
+                                    <span key={m.id} title={`${mealKcalForMember(meal, m.id)} ккал`}>{m.emoji} {mealTotalGramsForMember(meal, m.id)} г · {mealKcalForMember(meal, m.id)} ккал</span>
                                   ))}
                                 </div>
                               </div>
@@ -373,7 +375,7 @@ export default function Week({ go }: { go: (tab: string) => void }) {
                                   <button className="individual-person" onClick={() => setViewMemberId(m.id)}>
                                     <Avatar member={m} size={22} />
                                     <b>{r ? r.title : '⚠️ нет безопасного блюда'}</b>
-                                    <span className="hint">{r ? `${meal.gramsByMember[m.id]} г` : ''}</span>
+                                    <span className="hint">{r ? `${mealTotalGramsForMember(meal, m.id)} г · ${mealKcalForMember(meal, m.id)} ккал` : ''}</span>
                                   </button>
                                   {r && (
                                     <button className="swap-btn" onClick={() => setSwap({ day, slot: meal.slot, scope: m.id })} title={`Заменить для ${m.name}`}>⇄</button>

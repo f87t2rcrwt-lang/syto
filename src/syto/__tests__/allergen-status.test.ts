@@ -8,7 +8,7 @@ import {
   allergenPresenceFor, EU14_ALLERGEN_TAGS, ALLERGEN_CATALOG, ALLERGEN_STATUS_LABELS,
   DEMO_ALLERGEN_SOURCE, DEMO_ALLERGEN_CHECKED_AT, crossContaminationInfo, PRODUCTS,
 } from '../data/products';
-import { RECIPES } from '../data/recipes';
+import { RECIPES, ALL_RECIPES } from '../data/recipes';
 
 const baseMember = (over: Partial<Member> = {}): Member => ({
   id: 't', name: 'T', emoji: '🧑', avatarMode: 'illustration', role: 'other',
@@ -99,7 +99,7 @@ describe('Источники сведений (ТЗ п.19)', () => {
 /* ==================== Статус рецепта по аллергену ==================== */
 
 describe('recipeAllergenStatus — единый механизм для рецептов', () => {
-  const oat = RECIPES.find((r) => r.id === 'oat-banana')!; // молоко + мёд + глютен(oats)
+  const oat = ALL_RECIPES.find((r) => r.id === 'oat-banana')!; // молоко + мёд + глютен(oats)
   test('oat-banana содержит молочное, глютен, мёд', () => {
     expect(recipeAllergenStatus(oat, 'молочное')).toBe('contains');
     expect(recipeAllergenStatus(oat, 'глютен')).toBe('contains');
@@ -137,7 +137,7 @@ describe('recipeAllergenStatus — единый механизм для реце
 describe('blockedFor — строгие правила для жёстких ограничений', () => {
   test('contains блокирует аллергия', () => {
     const m = baseMember({ restrictions: [{ tag: 'молочное', kind: 'allergy' }] });
-    const oat = RECIPES.find((r) => r.id === 'oat-banana')!;
+    const oat = ALL_RECIPES.find((r) => r.id === 'oat-banana')!;
     expect(blockedFor(oat, m)).toBeDefined();
     expect(blockReason(oat, m)).toContain('аллергия');
   });
@@ -183,7 +183,7 @@ describe('blockedFor — строгие правила для жёстких о�
       for (const day of week) for (const meal of day) {
         const rid = meal.byMember[m.id];
         if (rid) {
-          const r = RECIPES.find((x) => x.id === rid)!;
+          const r = ALL_RECIPES.find((x) => x.id === rid)!;
           expect(recipeAllergenStatus(r, tag)).toBe('verified-free');
         }
       }
@@ -215,7 +215,7 @@ describe('Изменение аллергии после создания мен
     const kidBreakfastId = wAfter[0].find((m) => m.slot === 'breakfast')!.byMember['kid'];
     // 3. Либо замена стала небезопасной и игнорирована (подобрано другое), либо она была безопасна — НО молоко исключено
     if (kidBreakfastId) {
-      const r = RECIPES.find((x) => x.id === kidBreakfastId)!;
+      const r = ALL_RECIPES.find((x) => x.id === kidBreakfastId)!;
       expect(recipeAllergenStatus(r, 'молочное')).not.toBe('contains');
       expect(recipeAllergenStatus(r, 'молочное')).not.toBe('may-contain');
       expect(recipeAllergenStatus(r, 'молочное')).not.toBe('unknown');
@@ -223,7 +223,7 @@ describe('Изменение аллергии после создания мен
     // 4. Блюда взрослого НЕ исчезли без необходимости
     const dadBreakfastId = wAfter[0].find((m) => m.slot === 'breakfast')!.byMember['dad'];
     expect(dadBreakfastId).toBeTruthy();
-    const dadRecipe = RECIPES.find((x) => x.id === dadBreakfastId)!;
+    const dadRecipe = ALL_RECIPES.find((x) => x.id === dadBreakfastId)!;
     expect(recipeSafeForMember(dadRecipe, adult)).toBe(true);
   });
   test('если у ребёнка нет безопасных завтраков — слот пуст, без fallback', () => {
@@ -247,7 +247,7 @@ describe('Индивидуальная безопасность внутри с�
   test('блюдо безопасное для папы может быть заблокировано ребёнку — и остаётся доступно папе', () => {
     const dad = baseMember({ id: 'dad', age: 35 });
     const kid = baseMember({ id: 'kid', age: 8, weight: 26, height: 130, restrictions: [{ tag: 'молочное', kind: 'allergy' }] });
-    const milkRecipe = RECIPES.find((r) => r.id === 'oat-banana')!; // молочное
+    const milkRecipe = ALL_RECIPES.find((r) => r.id === 'oat-banana')!; // молочное
     expect(recipeSafeForMember(milkRecipe, dad)).toBe(true);
     expect(recipeSafeForMember(milkRecipe, kid)).toBe(false);
     expect(recipeSafeForFamily(milkRecipe, [dad, kid])).toBe(false);

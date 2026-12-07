@@ -1,11 +1,17 @@
 import { useMemo, useState } from 'react';
 import { Sheet, useToast } from './ui';
-import DishVisual from './DishVisual';
+import DishPhoto from './DishPhoto';
 import Avatar from './Avatar';
 import { useStore } from '../state/store';
-import { memberSlotPool, familySlotPoolPreferSoft } from '../lib/nutrition';
-import { SLOT_LABEL } from '../lib/nutrition';
+import {
+  memberSlotPool, familySlotPoolPreferSoft, SLOT_LABEL,
+  hotPoolFor, hotPoolForFamily, soupPoolFor, soupPoolForFamily, blockedFor,
+} from '../lib/nutrition';
 import type { MealSlot } from '../lib/types';
+
+const PAGE = 40;
+const isHotSlot = (slot: MealSlot) => slot === 'lunch' || slot === 'dinner';
+
 
 /** Цель замены: день + слот + область (null = вся семья, иначе memberId). */
 export interface SwapTarget {
@@ -42,17 +48,33 @@ export function SwapSheet({ target, onClose }: { target: SwapTarget | null; onCl
 
   const pool = useMemo(() => {
     if (!target) return [];
-    if (member) return memberSlotPool(target.slot, member);
-    return familySlotPoolPreferSoft(target.slot, state.members);
+    if (member) {
+      if (!isHotSlot(target.slot)) return memberSlotPool(target.slot, member);
+      const hot = hotPoolFor(member, target.slot);
+      const soups = target.slot === 'lunch' ? soupPoolFor(member) : [];
+      return [...hot, ...soups];
+    }
+    if (!isHotSlot(target.slot)) return familySlotPoolPreferSoft(target.slot, state.members);
+    const hot = hotPoolForFamily(state.members, target.slot);
+    const softFree = hot.filter((r) => state.members.every((m) => !blockedFor(r, m)));
+    const soups = target.slot === 'lunch' ? soupPoolForFamily(state.members) : [];
+    return [...(softFree.length ? softFree : hot), ...soups];
   }, [target, member, state.members]);
-
+  // В каталоге 1000+ блюд: ищем по названию и показываем порциями, чтобы список не тормозил
+  const [query, setQuery] = useState('');
+  const [shown, setShown] = useState(PAGE);
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return q ? pool.filter((r) => r.title.toLowerCase().includes(q)) : pool;
+  }, [pool, query]);
   if (!target) return null;
   const { day, slot } = target;
+  const inPool = (id: string) => pool.some((r) => r.id === id);
 
   const choose = (recipeId: string) => {
     if (member) {
       // Повторная проверка на момент клика: пул мог измениться
-      const ok = memberSlotPool(slot, member).some((r) => r.id === recipeId);
+      const ok = isHotSlot(slot) ? inPool(recipeId) : memberSlotPool(slot, member).some((r) => r.id === recipeId);
       if (!ok) {
         toast('⚠️ Блюдо не подходит по ограничениям участника');
         return;
@@ -67,7 +89,10 @@ export function SwapSheet({ target, onClose }: { target: SwapTarget | null; onCl
       // безопасно; кому нельзя по ограничениям — у того остаётся своё блюдо.
       let applied = 0;
       for (const m of state.members) {
-        if (memberSlotPool(slot, m).some((r) => r.id === recipeId)) {
+        const okFor = isHotSlot(slot)
+          ? [...hotPoolFor(m, slot), ...(slot === 'lunch' ? soupPoolFor(m) : [])].some((r) => r.id === recipeId)
+          : memberSlotPool(slot, m).some((r) => r.id === recipeId);
+        if (okFor) {
           dispatch({ type: 'swap', day, slot, recipeId, memberId: m.id });
           applied++;
         }
@@ -80,7 +105,7 @@ export function SwapSheet({ target, onClose }: { target: SwapTarget | null; onCl
       onClose();
       return;
     }
-    const ok = familySlotPoolPreferSoft(slot, state.members).some((r) => r.id === recipeId);
+    const ok = isHotSlot(slot) ? inPool(recipeId) : familySlotPoolPreferSoft(slot, state.members).some((r) => r.id === recipeId);
     if (!ok) {
       toast('⚠️ Блюдо не подходит всей семье');
       return;
@@ -124,18 +149,27 @@ export function SwapSheet({ target, onClose }: { target: SwapTarget | null; onCl
         </p>
       </div>
 
+      <div className="search swap-search">
+        <span>🔎</span>
+        <input value={query} onChange={(e) => { setQuery(e.target.value); setShown(PAGE); }} placeholder="Найти блюдо среди ${pool.length}…" aria-label="Поиск блюда для замены" />
+      </div>
       <div className="swap-list">
-        {pool.map((r) => (
+        {visible.slice(0, shown).map((r) => (
           <button key={r.id} className="swap-item" onClick={() => choose(r.id)}>
-            <span className="swap-thumb"><DishVisual recipe={r} size={48} /></span>
+            <span className="swap-thumb"><DishPhoto recipe={r} size={48} /></span>
             <div>
               <b>{r.title}</b>
-              <span>⏱ {r.time} мин · {r.kcal100} ккал/100 г</span>
+              <span>⏱ {r.time} мин · {r.kcal100} ккал/100 г{r.parts?.side ? ` · с гарниром` : ''}</span>
             </div>
             <span className="swap-pick">Выбрать</span>
           </button>
         ))}
-        {pool.length === 0 && (
+        {visible.length > shown && (
+          <button className="btn btn-ghost btn-block swap-more" onClick={() => setShown((n) => n + PAGE)}>
+            Показать ещё {Math.min(PAGE, visible.length - shown)} · показано {shown} из {visible.length}
+          </button>
+        )}
+        {visible.length === 0 && (
           <div className="swap-empty">
             <b>Подходящих блюд нет 😔</b>
             <p className="hint">

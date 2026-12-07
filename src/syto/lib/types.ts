@@ -154,6 +154,10 @@ export interface Recipe {
   tags: string[];
   ingredients: RecipeIngredient[];
   steps: string[];
+  /** Категория иллюстративного фото (public/dishes/cats/<cat>.jpg), если нет авторского фото. */
+  photoCat?: string;
+  /** Составное блюдо «основное + гарнир (+ салат)» — названия частей для карточки меню. */
+  parts?: { main: string; side?: string; salad?: string };
 }
 
 export interface CartItem {
@@ -179,6 +183,12 @@ export interface PlannedMeal {
   /** полностью пустой слот (ни у кого нет блюда) */
   empty?: boolean;
   emptyReason?: string;
+  /**
+   * Второе блюдо / гарнир к основному (реалистичный рацион: «суп + второе», «котлеты + салат»).
+   * memberId -> recipeId (null, если к этому человеку гарнир не подходит или не нужен).
+   * В калории, корзину и списание включается автоматически.
+   */
+  side?: { byMember: Record<string, string | null>; gramsByMember: Record<string, number> };
 }
 
 /** Статус фактического приёма пищи конкретным человеком */

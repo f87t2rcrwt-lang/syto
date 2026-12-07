@@ -1,4 +1,6 @@
 import type { Recipe } from '../lib/types';
+import { nutritionFromIngredients } from '../lib/dishArt';
+import { CATALOG } from './dishCatalog';
 
 export const RECIPES: Recipe[] = [
   {
@@ -1125,4 +1127,29 @@ export const RECIPES: Recipe[] = [
   },
 ];
 
-export const recipeById = (id: string): Recipe => RECIPES.find((r) => r.id === id)!;
+/*
+ * ЕДИНАЯ КАЛОРИЙНОСТЬ. Ручные значения kcal100/БЖУ в карточках выше — только
+ * первоначальные наброски; здесь они пересчитываются из ингредиентов по
+ * справочнику БЖУ продуктов (4·Б + 9·Ж + 4·У). Так цифры на карточке, в шите
+ * блюда, в порциях и в корзине всегда совпадают между собой.
+ * Выход блюда (baseGrams) не может быть меньше суммы сырых ингредиентов —
+ * для супов сохраняем заявленный (больший) выход с учётом воды.
+ */
+const SOUP_RE = /суп|щи|борщ|уха|рассольник|солянка|окрошка|свекольник/i;
+const SALAD_RE = /салат|винегрет/i;
+for (const r of RECIPES) {
+  const raw = r.ingredients.reduce((a, i) => a + i.grams, 0);
+  const n = nutritionFromIngredients(r.ingredients, Math.max(r.baseGrams, raw));
+  r.kcal100 = n.kcal100; r.p100 = n.p100; r.f100 = n.f100; r.c100 = n.c100; r.baseGrams = n.totalGrams;
+  if (SOUP_RE.test(r.title)) r.tags.push('суп');
+  else if (SALAD_RE.test(r.title)) r.tags.push('салат');
+  else if (r.slot === 'lunch' || r.slot === 'dinner') r.tags.push('горячее');
+}
+
+/** Авторские рецепты (68) + сгенерированный каталог (1000) = полный каталог блюд. */
+export const ALL_RECIPES: Recipe[] = [...RECIPES, ...CATALOG];
+const RECIPE_INDEX = new Map(ALL_RECIPES.map((r) => [r.id, r]));
+
+export const recipeById = (id: string): Recipe | undefined => RECIPE_INDEX.get(id);
+export const allRecipeById = (id: string | null | undefined): Recipe | null =>
+  id ? RECIPE_INDEX.get(id) ?? null : null;

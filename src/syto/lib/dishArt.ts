@@ -19,21 +19,64 @@ export const COLORS: Record<string, string> = {
   sugar: '#ffffff', chocolate: '#6b4a3a', tpaste: '#c0392b', garlic: '#e8dcc8',
 };
 
-// ккал на 100 г продукта (в том виде, в котором он в ингредиентах)
-export const KCAL: Record<string, number> = {
-  oats: 370, milk: 52, eggs: 157, chicken: 165, turkey: 115, beef: 187,
-  salmon: 208, cod: 82, rice: 344, buckwheat: 310, pasta: 350, potato: 77,
-  broccoli: 34, carrot: 41, onion: 40, tomato: 18, cucumber: 15, pepper: 27,
-  zucchini: 24, mushrooms: 22, spinach: 23, apple: 52, banana: 89, berries: 57,
-  cottage: 121, yogurt: 60, cheese: 400, honey: 304, walnut: 654, oil: 884,
-  butter: 717, bread: 250, chocolate: 546, lentil: 352, chickpea: 364, cream: 118,
-  chili: 40, beet: 43, cabbage: 25, pumpkin: 26, garlic: 149, herbs: 36, lemon: 29,
-  sourcream: 162, kefir: 50, flour: 364, sugar: 387, semolina: 333, barley: 324,
-  peas: 341, pickles: 11, mackerel: 191, pollock: 72, corngrits: 328, bulgur: 342,
-  couscous: 376, lavash: 277, tpaste: 82,
+// БЖУ на 100 г продукта (в том виде, в котором он в ингредиентах): [белки, жиры, углеводы].
+// ЕДИНСТВЕННЫЙ источник правды о калориях: ккал = 4·Б + 9·Ж + 4·У (классический баланс энергий).
+// Благодаря этому калорийность любого блюда всегда сходится с его БЖУ до целой ккалории —
+// «калории забиваются неправильно» больше не случается: всё считается из одного справочника.
+export const PFC: Record<string, [number, number, number]> = {
+  oats: [13, 6.5, 62], milk: [2.8, 2.5, 4.7], eggs: [12.7, 11.5, 0.7],
+  chicken: [23, 8, 0], turkey: [23, 2.5, 0], beef: [19, 12, 0],
+  salmon: [20, 13, 0], cod: [17.5, 0.5, 0], pollock: [15.9, 0.9, 0], mackerel: [18, 13, 0],
+  rice: [6.7, 0.7, 78], buckwheat: [12, 2.5, 60], pasta: [12, 1.5, 70], potato: [2, 0.4, 16],
+  broccoli: [2.5, 0.3, 5], carrot: [1, 0.1, 9], onion: [1.4, 0.2, 8], tomato: [0.8, 0.1, 3.4],
+  cucumber: [0.7, 0.1, 2.8], pepper: [1.3, 0.1, 5.3], zucchini: [0.6, 0.3, 4.6], mushrooms: [2.5, 0.2, 2.6],
+  spinach: [2.2, 0.3, 2.9], apple: [0.3, 0.3, 11.8], banana: [1.5, 0.1, 21], berries: [0.7, 0.3, 13],
+  cottage: [17, 5, 1.8], yogurt: [10, 0.4, 3.6], cheese: [25, 33, 0], honey: [0.3, 0, 75], walnut: [15, 63.5, 7],
+  oil: [0, 98, 0], butter: [0.5, 79.5, 0.8], bread: [9, 3, 46], chocolate: [5, 35, 52],
+  lentil: [24, 1.2, 61], chickpea: [19, 5.5, 60], cream: [3, 10, 4], chili: [2, 0.2, 7.5],
+  beet: [1.5, 0.1, 8.8], cabbage: [1.8, 0.1, 4.3], pumpkin: [1, 0.1, 5], garlic: [6.5, 0.5, 30],
+  herbs: [2.5, 0.3, 5.7], lemon: [0.6, 0.2, 6.3], sourcream: [2.6, 15.2, 3.2], kefir: [2.8, 2.5, 4],
+  flour: [10, 1.2, 76], sugar: [0, 0, 99.8], semolina: [10, 1, 73], barley: [9, 1, 70],
+  peas: [20.5, 2, 62], pickles: [0.4, 0.1, 2], corngrits: [8.3, 1.2, 71], bulgur: [12.3, 1.3, 68.5],
+  couscous: [12.7, 0.6, 79.5], lavash: [9, 1, 56], tpaste: [4.5, 1.5, 13],
 };
+
+export const KCAL_ENERGY = { p: 4, f: 9, c: 4 } as const;
+
+/** ккал на 100 г продукта — всегда производная от БЖУ (4·Б + 9·Ж + 4·У). */
+export const KCAL: Record<string, number> = Object.fromEntries(
+  Object.entries(PFC).map(([id, [p, f, c]]) => [id, Math.round(p * 4 + f * 9 + c * 4)]),
+);
+export function pfcFor(id: string): [number, number, number] {
+  return PFC[id] ?? [0, 11, 0]; // неизвестный продукт: нейтральные 99 ккал из жиров
+}
 export function kcalFor(id: string): number {
-  return KCAL[id] ?? 100;
+  const [p, f, c] = pfcFor(id);
+  return Math.round(p * 4 + f * 9 + c * 4);
+}
+
+export interface DishNutrition { kcal100: number; p100: number; f100: number; c100: number; totalGrams: number }
+
+/**
+ * Пищевая ценность набора ингредиентов → на 100 г готового блюда.
+ * baseGrams — фактический выход блюда (для супов больше суммы ингредиентов за счёт воды);
+ * если не задан — считаем, что выход равен сумме сырых ингредиентов.
+ * Гарантия: kcal100 = 4·p100 + 9·f100 + 4·c100 (с точностью округления ±1).
+ */
+export function nutritionFromIngredients(
+  ingredients: { productId: string; grams: number }[],
+  baseGrams?: number,
+): DishNutrition {
+  let p = 0, f = 0, c = 0, raw = 0;
+  for (const ing of ingredients) {
+    const [pp, ff, cc] = pfcFor(ing.productId);
+    const k = ing.grams / 100;
+    p += pp * k; f += ff * k; c += cc * k; raw += ing.grams;
+  }
+  const out = Math.max(1, Math.round(baseGrams && baseGrams > 0 ? baseGrams : raw));
+  // БЖУ на 100 г — целые числа (как на этикетке), ккал — строго из округлённых БЖУ.
+  const p100 = Math.round((p / out) * 100), f100 = Math.round((f / out) * 100), c100 = Math.round((c / out) * 100);
+  return { kcal100: p100 * 4 + f100 * 9 + c100 * 4, p100, f100, c100, totalGrams: out };
 }
 
 export function colorFor(id: string): string {

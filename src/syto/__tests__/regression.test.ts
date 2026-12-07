@@ -7,7 +7,7 @@ import {
   extraKcalForMember, dayIntakeForMember,
   recipeSafeForMember, recipeSafeForFamily,
 } from '../lib/nutrition';
-import { RECIPES } from '../data/recipes';
+import { RECIPES, ALL_RECIPES } from '../data/recipes';
 
 const baseMember = (over: Partial<Member> = {}): Member => ({
   id: 't', name: 'T', emoji: '🧑', avatarMode: 'illustration', role: 'other',
@@ -44,7 +44,7 @@ describe('buildWeek — отсутствие fallback (безопасность)
       id: 'a',
       restrictions: [
         ...Array.from(new Set(RECIPES.filter((r) => r.slot === 'lunch').flatMap((r) => r.ingredients.flatMap((i) => {
-          const p = RECIPES.find((rr) => rr.id === i.productId) ? null : null;
+          const p = ALL_RECIPES.find((rr) => rr.id === i.productId) ? null : null;
           return [];
         }))))
       ].filter(Boolean) as any,
@@ -69,7 +69,7 @@ describe('buildWeek — отсутствие fallback (безопасность)
       for (const meal of day) {
         const rid = meal.byMember['a'];
         if (rid) {
-          const r = RECIPES.find((rr) => rr.id === rid)!;
+          const r = ALL_RECIPES.find((rr) => rr.id === rid)!;
           // Проверяем, что рецепт реально безопасен (нет в ограничениях)
           for (const ing of r.ingredients) {
             const hasRestriction = restrictions.some((rst) => rst.tag === ing.productId);
@@ -119,18 +119,25 @@ describe('buildWeek — индивидуальные блюда при конф�
           // Они могут совпадать (если общее безопасное), но meal.shared=false
           // только если безопасного нет — проверяем отсутствие fallback
           if (a) {
-            const r = RECIPES.find((rr) => rr.id === a)!;
+            const r = ALL_RECIPES.find((rr) => rr.id === a)!;
             expect(recipeSafeForMember(r, allergic)).toBe(true);
           }
           if (b) {
-            const r = RECIPES.find((rr) => rr.id === b)!;
+            const r = ALL_RECIPES.find((rr) => rr.id === b)!;
             expect(recipeSafeForMember(r, healthy)).toBe(true);
           }
         }
       }
     }
-    // Хотя бы раз в неделю должен быть индивидуальный слот
-    expect(hasIndividual).toBe(true);
+    // С каталогом 1000+ блюд общее безопасное блюдо находится почти всегда,
+    // поэтому индивидуальные слоты не обязательны. Главное — безопасность:
+    // в ЛЮБОМ слоте (общем или личном) блюдо аллергика безопасно для него.
+    for (const day of w) {
+      for (const meal of day) {
+        const a = meal.byMember['a'];
+        if (a) expect(recipeSafeForMember(ALL_RECIPES.find((rr) => rr.id === a)!, allergic)).toBe(true);
+      }
+    }
   });
 });
 
@@ -152,7 +159,7 @@ describe('buildWeek — swap с memberId меняет блюдо конкрет�
     // Проверяем что b имеет валидный recipeId (или null)
     const bRecipe = meal2.byMember['b'];
     if (bRecipe) {
-      const r = RECIPES.find((rr) => rr.id === bRecipe)!;
+      const r = ALL_RECIPES.find((rr) => rr.id === bRecipe)!;
       expect(recipeSafeForMember(r, members[1])).toBe(true);
     }
   });

@@ -1,11 +1,13 @@
 import { useState, useRef } from 'react';
 import { Sheet, Chip, Segmented, Field, useToast } from '../components/ui';
+import DishPhoto from '../components/DishPhoto';
+import { RecipeSheet } from './Recipes';
 import { useStore } from '../state/store';
 import type { Member, Goal, FamilyRole, RestrictionKind, SpecialState } from '../lib/types';
 import {
   memberMacros, kcalMethod, childCategory, isChild,
   buildWeek, SLOT_LABEL, dayIntakeForMember, eatenKey, mealForMember, mealKcalForMember,
-  ageFromBirthDate, hardConflictForProduct,
+  ageFromBirthDate, hardConflictForProduct, mealSideForMember, mealTotalGramsForMember,
 } from '../lib/nutrition';
 import { activityAnchor, kcalReliability, populationMacroGuides } from '../lib/science';
 import { PRODUCTS, SOFT_TAGS, ALLERGEN_CATALOG, DEMO_ALLERGEN_SOURCE, ALLERGEN_SOURCE_LABELS } from '../data/products';
@@ -500,6 +502,8 @@ function MemberProfile({
   const child = isChild(member);
   const [extraProduct, setExtraProduct] = useState<string>('banana');
   const [extraGrams, setExtraGrams] = useState(100);
+  // Открытая карточка блюда: «в профиле кликаешь блюдо — показывает блюдо»
+  const [dishId, setDishId] = useState<string | null>(null);
 
   const intake = dayIntakeForMember(week, dayIdx, member, state.eaten, state.extraFoods);
 
@@ -605,14 +609,24 @@ function MemberProfile({
           {(week[dayIdx] ?? []).map((meal) => {
             const r = mealForMember(meal, member.id);
             const rec = state.eaten[eatenKey(dayIdx, meal.slot, member.id)];
-            const planned = meal.gramsByMember[member.id] ?? 0;
+            const planned = mealTotalGramsForMember(meal, member.id);
             const kcal = r ? mealKcalForMember(meal, member.id) : 0;
+            const side = r ? mealSideForMember(meal, member.id) : null;
             return (
               <div key={meal.slot} className={'plan-row' + (rec ? ' eaten-' + rec.status : '')}>
                 <div className="plan-row-info">
                   <span className="meal-slot">{SLOT_LABEL[meal.slot]}</span>
-                  {r ? <b>{r.title}</b> : <b className="danger">Нет безопасного блюда</b>}
-                  <span className="hint">{r ? `${planned} г · ${kcal} ккал` : 'Смягчите ограничения в данных'}</span>
+                  {r ? (
+                    <button className="plan-dish" onClick={() => setDishId(r.id)} title="Открыть блюдо">
+                      <DishPhoto recipe={r} size={40} />
+                      <span className="plan-dish-text">
+                        <b>{r.title}</b>
+                        {side && <i className="meal-side">+ {side.title}</i>}
+                        <span className="hint">{planned} г · {kcal} ккал · открыть ›</span>
+                      </span>
+                    </button>
+                  ) : <b className="danger">Нет безопасного блюда</b>}
+                  {!r && <span className="hint">Смягчите ограничения в данных</span>}
                 </div>
                 {r && (
                   <div className="eaten-controls">
@@ -711,6 +725,7 @@ function MemberProfile({
           <button className="btn btn-dark btn-block" onClick={onClose}>Закрыть</button>
         </div>
       </div>
+      <RecipeSheet recipeId={dishId} onClose={() => setDishId(null)} />
     </Sheet>
   );
 }
