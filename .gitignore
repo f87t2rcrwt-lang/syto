@@ -64,3 +64,4 @@ tool-results
 dev.log
 server.log
 demo-shell
+.netlify

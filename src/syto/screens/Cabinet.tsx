@@ -324,7 +324,7 @@ function ClientCabinet({ go }: { go?: (tab: string) => void }) {
       </section>
 
       {/* 12. ВЕРСИЯ СБОРКИ — чтобы всегда видеть, какая версия открыта */}
-      <p className="app-version">СЫТО · версия 4 · сборка от 07.12.2026</p>
+      <p className="app-version">СЫТО · версия 5 · сборка от 08.12.2026</p>
 
       <Sheet open={topupOpen} onClose={() => setTopupOpen(false)} title="Пополнить баланс">
         <div className="chips">
