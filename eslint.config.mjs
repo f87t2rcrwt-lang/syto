@@ -46,7 +46,7 @@ const eslintConfig = [...nextCoreWebVitals, ...nextTypescript, {
 }, {
   ignores: ["node_modules/**", ".next/**", "out/**", "build/**", "next-env.d.ts", "examples/**", "skills",
     ".zcode-site/**", ".next-prod/**", ".next-deploycheck/**", ".data/**", ".photo-work/**",
-    "tool-results/**", "upload/**", "agent-ctx/**", "mini-services/**", "db/**", "*.log"]
+    "tool-results/**", "upload/**", "agent-ctx/**", "mini-services/**", "db/**", "*.log", ".netlify/**", "demo-shell/**"]
 }];
 
 export default eslintConfig;

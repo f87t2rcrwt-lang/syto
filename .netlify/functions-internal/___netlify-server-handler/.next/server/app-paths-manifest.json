@@ -1,8 +1,0 @@
-{
-  "/_global-error/page": "app/_global-error/page.js",
-  "/_not-found/page": "app/_not-found/page.js",
-  "/api/market/offers/route": "app/api/market/offers/route.js",
-  "/api/route": "app/api/route.js",
-  "/api/syto/sync/route": "app/api/syto/sync/route.js",
-  "/page": "app/page.js"
-}

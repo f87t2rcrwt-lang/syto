@@ -62,6 +62,7 @@ function Welcome() {
   const [dir, setDir] = useState<1 | -1>(1); // направление перехода: 1 — вперёд, -1 — назад
   const [code, setCode] = useState('');
   const drag = useRef<{ x: number; y: number } | null>(null);
+  const slideRef = useRef(0); // актуальный слайд даже между рендерами — быстрые жесты не теряются
   const start = async () => {
     const trimmed = code.trim();
     const valid = /^SYTO-\d{4,6}$/.test(trimmed);
@@ -96,12 +97,13 @@ function Welcome() {
   /* --- Слайдер: свайп пальцем, драг мышью и стрелки клавиатуры --- */
   const goSlide = (i: number) => {
     const n = Math.max(0, Math.min(slides.length - 1, i));
-    if (n === slide) return;
-    setDir(n > slide ? 1 : -1);
+    if (n === slideRef.current) return;
+    setDir(n > slideRef.current ? 1 : -1);
+    slideRef.current = n;
     setSlide(n);
   };
-  const next = () => goSlide(slide + 1);
-  const prev = () => goSlide(slide - 1);
+  const next = () => goSlide(slideRef.current + 1);
+  const prev = () => goSlide(slideRef.current - 1);
   const swipeStart = (x: number, y: number) => { drag.current = { x, y }; };
   const swipeEnd = (x: number, y: number) => {
     const d = drag.current;
