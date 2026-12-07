@@ -1,5 +1,5 @@
 "use client";
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { StoreProvider, useStore } from './state/store';
 import { ToastProvider, useToast } from './components/ui';
 import Shader from './components/Shader';
@@ -59,7 +59,9 @@ function Welcome() {
   const { dispatch } = useStore();
   const toast = useToast();
   const [slide, setSlide] = useState(0);
+  const [dir, setDir] = useState<1 | -1>(1); // направление перехода: 1 — вперёд, -1 — назад
   const [code, setCode] = useState('');
+  const drag = useRef<{ x: number; y: number } | null>(null);
   const start = async () => {
     const trimmed = code.trim();
     const valid = /^SYTO-\d{4,6}$/.test(trimmed);
@@ -90,20 +92,47 @@ function Welcome() {
     { emoji: '💚', title: 'Для семьи —\nбесплатно. Навсегда.', text: 'Платят магазины и блогеры за продажи и аудиторию. Вы просто готовите вкусно.' },
   ];
   const s = slides[slide];
+
+  /* --- Слайдер: свайп пальцем, драг мышью и стрелки клавиатуры --- */
+  const goSlide = (i: number) => {
+    const n = Math.max(0, Math.min(slides.length - 1, i));
+    if (n === slide) return;
+    setDir(n > slide ? 1 : -1);
+    setSlide(n);
+  };
+  const next = () => goSlide(slide + 1);
+  const prev = () => goSlide(slide - 1);
+  const swipeStart = (x: number, y: number) => { drag.current = { x, y }; };
+  const swipeEnd = (x: number, y: number) => {
+    const d = drag.current;
+    drag.current = null;
+    if (!d) return;
+    const dx = x - d.x;
+    const dy = y - d.y;
+    // Горизонтальный жест длиннее 55px и явно шире вертикального — листаем
+    if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.3) (dx < 0 ? next : prev)();
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+      if (e.key === 'ArrowRight') next();
+      if (e.key === 'ArrowLeft') prev();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [slide]);
+
   return (
-    <div className="welcome">
+    <div
+      className="welcome"
+      onTouchStart={(e) => { const t = e.touches[0]; swipeStart(t.clientX, t.clientY); }}
+      onTouchEnd={(e) => { const t = e.changedTouches[0]; swipeEnd(t.clientX, t.clientY); }}
+      onTouchCancel={() => { drag.current = null; }}
+      onMouseDown={(e) => { if ((e.target as HTMLElement).closest('button, input, a, select')) return; swipeStart(e.clientX, e.clientY); }}
+      onMouseUp={(e) => { if (drag.current) swipeEnd(e.clientX, e.clientY); }}
+    >
       <Shader seed={11} />
-      {/* Фото-круг — только на обычных слайдах (на слайде-инструкции он мешает тексту) */}
-      {!s.howto && (
-        <div className="welcome-photo">
-          <img
-            key={slide}
-            src={[DISH_PHOTOS['borscht'], DISH_PHOTOS['plov-chicken'], DISH_PHOTOS['shchi'], DISH_PHOTOS['syrniki']][slide] ?? Object.values(DISH_PHOTOS)[0]}
-            alt=""
-            decoding="async"
-          />
-        </div>
-      )}
       <div className="welcome-inner">
         {/* Логотип скрываем на слайде-инструкции: он накладывается на заголовок */}
         {!s.howto && (
@@ -112,23 +141,35 @@ function Welcome() {
             <span className="welcome-logo-word">СЫТО</span>
           </div>
         )}
-        <div className={'welcome-slide' + (s.howto ? ' howto-slide' : '')} key={slide}>
-          {s.howto ? (
-            <>
-              <h1>{s.title.split('\n').map((l, i) => <span key={i}>{l}<br /></span>)}</h1>
-              <HowToSteps compact />
-            </>
-          ) : (
-            <>
-              <div className="welcome-emoji">{s.emoji}</div>
-              <h1>{s.title.split('\n').map((l, i) => <span key={i}>{l}<br /></span>)}</h1>
-              <p>{s.text}</p>
-            </>
-          )}
+        {/* Фото внутри слайда: слайдер — единый блок по центру, без пустоты между фото и текстом */}
+        <div className={'welcome-main' + (s.howto ? ' howto-main' : '')}>
+          <div className={'welcome-slide' + (s.howto ? ' howto-slide' : '')} key={slide} data-dir={dir} aria-live="polite">
+            {!s.howto && (
+              <div className="welcome-photo">
+                <img
+                  key={slide}
+                  src={[DISH_PHOTOS['borscht'], DISH_PHOTOS['plov-chicken'], DISH_PHOTOS['shchi'], DISH_PHOTOS['syrniki']][slide] ?? Object.values(DISH_PHOTOS)[0]}
+                  alt=""
+                  decoding="async"
+                />
+              </div>
+            )}
+            {s.howto ? (
+              <>
+                <h1>{s.title.split('\n').map((l, i) => <span key={i}>{l}<br /></span>)}</h1>
+                <HowToSteps compact />
+              </>
+            ) : (
+              <>
+                <h1>{s.title.split('\n').map((l, i) => <span key={i}>{l}<br /></span>)}</h1>
+                <p>{s.text}</p>
+              </>
+            )}
+          </div>
         </div>
         <div className="welcome-dots">
           {slides.map((_, i) => (
-            <button key={i} className={i === slide ? 'on' : ''} onClick={() => setSlide(i)} aria-label={`Слайд ${i + 1}`} />
+            <button key={i} className={i === slide ? 'on' : ''} onClick={() => goSlide(i)} aria-label={`Слайд ${i + 1}`} />
           ))}
         </div>
         {slide === slides.length - 1 && (
@@ -140,7 +181,7 @@ function Welcome() {
           />
         )}
         {slide < slides.length - 1 ? (
-          <button className="btn btn-dark btn-block" onClick={() => setSlide(slide + 1)}>Дальше</button>
+          <button className="btn btn-dark btn-block" onClick={next}>Дальше</button>
         ) : (
           <button className="btn btn-green btn-block" onClick={start}>
             Начать · демо-семья уже внутри

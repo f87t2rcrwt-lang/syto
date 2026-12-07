@@ -143,7 +143,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .welcome { position: fixed; inset: 0; z-index: 60; max-width: 480px; margin: 0 auto; overflow: hidden; }
 .welcome-inner {
   position: relative; height: 100%;
-  display: flex; flex-direction: column; justify-content: flex-end;
+  display: flex; flex-direction: column;
   padding: 28px 24px calc(30px + env(safe-area-inset-bottom)); gap: 18px;
   overflow-y: auto;
 }
@@ -160,7 +160,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 }
 .welcome-logo .logo-mark { width: 36px; height: 36px; font-size: 16px; box-shadow: 0 2px 8px rgba(255, 222, 0, 0.35); }
 .welcome-logo-word { font-family: var(--font-display); font-weight: 800; font-size: 22px; text-transform: uppercase; letter-spacing: 0.02em; }
-.welcome-slide { animation: fadeIn 0.4s ease both; }
+/* Анимация слайда — направленная (welcomeInR/L в конце файла), обычный fadeIn больше не нужен */
 .welcome-emoji { font-size: 54px; margin-bottom: 14px; }
 .welcome-slide h1 { font-size: 30px; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.02em; font-weight: 700; }
 .welcome-slide p { font-size: 15.5px; color: rgba(33, 27, 21, 0.75); max-width: 34ch; font-weight: 500; }
@@ -484,18 +484,18 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   to { transform: scale(1.14) translate(-2%, 2%); }
 }
 .welcome-photo {
-  position: absolute; top: 22px; left: 0; right: 0;
   display: flex; justify-content: center; pointer-events: none;
+  margin: 0 0 26px;
 }
 .welcome-photo img {
-  width: 232px; height: 232px; border-radius: 50%; object-fit: cover;
+  width: min(250px, 62vw); height: min(250px, 62vw); border-radius: 50%; object-fit: cover;
   border: 6px solid #fff;
   box-shadow: var(--shadow-float), 0 4px 14px rgba(33, 27, 21, 0.12);
-  animation: floaty 6s ease-in-out infinite;
+  animation: photoIn 0.55s cubic-bezier(0.22, 0.8, 0.36, 1) both, floaty 6s ease-in-out 0.55s infinite;
 }
 @keyframes floaty {
-  0%, 100% { transform: translateY(0) rotate(-2deg); }
-  50% { transform: translateY(-10px) rotate(2deg); }
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
 }
 .tilt { perspective: 900px; height: 100%; }
 .tilt-inner { transition: transform 0.16s ease-out; transform-style: preserve-3d; will-change: transform; height: 100%; }
@@ -2703,3 +2703,19 @@ body { background: var(--bg); }
   color: var(--muted);
   opacity: 0.75;
 }
+
+/* ---------- welcome-слайдер: свайпы, направленная анимация, крупные точки-цели ---------- */
+.welcome { touch-action: pan-y; }
+.welcome-main { margin: auto 0; padding-top: 84px; }
+.welcome-main.howto-main { padding-top: 4px; }
+.welcome-slide[data-dir='1'] { animation: welcomeInR 0.42s cubic-bezier(0.22, 0.8, 0.36, 1) both; }
+.welcome-slide[data-dir='-1'] { animation: welcomeInL 0.42s cubic-bezier(0.22, 0.8, 0.36, 1) both; }
+@keyframes welcomeInR { from { opacity: 0; transform: translateX(64px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes welcomeInL { from { opacity: 0; transform: translateX(-64px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes photoIn { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: scale(1); } }
+/* Точки: визуально те же, но зона касания 20-32px — удобно пальцем */
+.welcome-dots { gap: 4px; }
+.welcome-dots button { position: relative; width: 20px; height: 20px; border-radius: 10px; background: transparent; padding: 0; }
+.welcome-dots button::before { content: ''; position: absolute; inset: 0; margin: auto; width: 8px; height: 8px; border-radius: 4px; background: rgba(33, 27, 21, 0.2); transition: all 0.25s; }
+.welcome-dots button.on { width: 32px; }
+.welcome-dots button.on::before { width: 24px; background: var(--ink); }
