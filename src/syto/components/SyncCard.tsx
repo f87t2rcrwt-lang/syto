@@ -24,14 +24,15 @@ export default function SyncCard() {
   // «Последнее устройство побеждает»: сверяем cloudSyncedAt — если сервер новее, тянем.
   const firstRenderRef = useRef(true);
   useEffect(() => {
-    if (!state.familyCode || !state.autoSync) return;
+    const familyCode = state.familyCode;
+    if (!familyCode || !state.autoSync) return;
     if (firstRenderRef.current) { firstRenderRef.current = false; return; }
     setAutoState('saving');
     const id = window.setTimeout(async () => {
       try {
         // «Честный merge»: тянем сервер, сравниваем по cloudSyncedAt.
         let snapshotToPush = state;
-        const server = await pullFamily(state.familyCode);
+        const server = await pullFamily(familyCode);
         if (server.exists && server.snapshot && server.updatedAt) {
           const serverAt = new Date(server.updatedAt).getTime();
           const localAt = state.cloudSyncedAt ? new Date(state.cloudSyncedAt).getTime() : 0;
@@ -46,7 +47,7 @@ export default function SyncCard() {
             snapshotToPush = state;
           }
         }
-        const r = await pushFamily(state.familyCode, snapshotToPush);
+        const r = await pushFamily(familyCode, snapshotToPush);
         if (r.ok) {
           dispatch({ type: 'cloud-synced', at: new Date().toISOString() });
           setAutoState('saved');

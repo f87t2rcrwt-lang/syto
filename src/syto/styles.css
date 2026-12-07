@@ -1,23 +1,27 @@
 :root {
-  --bg: #F8F8F8;
+  /* ====== «САМАЯ ПРОДАВАЕМАЯ» ТЁПЛАЯ ПАЛИТРА ======
+     Тёплый кремовый фон (еда выглядит аппетитнее на тёплом, чем на сером),
+     эспрессо-чернила для текста, фирменный солнечный жёлтый, сочный зелёный CTA,
+     «аппетитный» оранжевый акцент. Всё согласовано между собой. */
+  --bg: #FAF6EE;
   --card: #FFFFFF;
-  --ink: #241F20;
-  --muted: #666263;
-  --faint: #918F8F;
-  --line: #D6D6D6;
-  --line-soft: #E2E2E2;
-  --surface-alt: #EDEDED;
-  --yellow: #FFDE00;
-  --yellow-500: #FFEF80;
-  --yellow-900: #FFCF24;
+  --ink: #211B15;
+  --muted: #6E645A;
+  --faint: #9C9184;
+  --line: #EAE2D3;
+  --line-soft: #F1EADD;
+  --surface-alt: #F4EFE4;
+  --yellow: #FFD400;
+  --yellow-500: #FFE95C;
+  --yellow-900: #FFC912;
   --orange: #FF961B;
   --orange-deep: #F4841E;
   --red: #FF5252;
   --red-900: #EE4444;
-  --green: #24BD3C;
-  --green-deep: #1E8737;
-  --green-light: #E9F8EB;
-  --blue: #4098FF;
+  --green: #1EBE5D;
+  --green-deep: #12A04B;
+  --green-light: #E7F8EE;
+  --blue: #211B15; /* бывший синий заменён чернильным: синие акценты не в бренде */
   --peach: #FF961B;
   --gold: #FFDE00;
   --danger: #FF5252;
@@ -26,8 +30,8 @@
   --r-sm: 10px;
   --r-pill: 28px;
   --r-btn: 4px;
-  --shadow: 0 2px 8px rgba(36, 31, 32, 0.06);
-  --shadow-float: 0 6px 20px rgba(36, 31, 32, 0.12);
+  --shadow: 0 2px 10px rgba(33, 27, 21, 0.07);
+  --shadow-float: 0 8px 24px rgba(33, 27, 21, 0.12);
   /* Mulish Variable — ближайший открытый аналог Museo Sans Cyrl (шрифт Food.ru) */
   --font-display: 'Mulish Variable', 'Mulish', system-ui, "Apple Color Emoji", "Noto Color Emoji", sans-serif;
   --font-body: 'Mulish Variable', 'Mulish', system-ui, "Apple Color Emoji", "Noto Color Emoji", sans-serif;
@@ -74,7 +78,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   overflow-x: clip;
   background: var(--bg);
   padding-bottom: 110px;
-  box-shadow: 0 0 80px rgba(36, 31, 32, 0.10);
+  box-shadow: 0 0 80px rgba(33, 27, 21, 0.10);
 }
 @media (min-width: 520px) {
   .app { border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
@@ -89,7 +93,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   display: flex; align-items: center; gap: 10px;
   height: 56px; padding: 0 16px;
   background: #fff;
-  box-shadow: 0 2px 4px rgba(36, 31, 32, 0.1);
+  box-shadow: 0 2px 4px rgba(33, 27, 21, 0.1);
 }
 .logo-mark {
   width: 40px; height: 40px; flex-shrink: 0;
@@ -112,7 +116,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   border-top: 0.5px solid var(--line);
   padding: 6px 4px calc(8px + env(safe-area-inset-bottom));
   z-index: 40;
-  box-shadow: 0 -1px 4px rgba(36, 31, 32, 0.05);
+  box-shadow: 0 -1px 4px rgba(33, 27, 21, 0.05);
 }
 .tab {
   flex: 1; background: none; border: 0;
@@ -150,9 +154,9 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .welcome-slide { animation: fadeIn 0.4s ease both; }
 .welcome-emoji { font-size: 54px; margin-bottom: 14px; }
 .welcome-slide h1 { font-size: 30px; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.02em; font-weight: 700; }
-.welcome-slide p { font-size: 15.5px; color: rgba(36, 31, 32, 0.75); max-width: 34ch; font-weight: 500; }
+.welcome-slide p { font-size: 15.5px; color: rgba(33, 27, 21, 0.75); max-width: 34ch; font-weight: 500; }
 .welcome-dots { display: flex; gap: 7px; }
-.welcome-dots button { width: 8px; height: 8px; border-radius: 4px; border: 0; background: rgba(36, 31, 32, 0.2); padding: 0; transition: all 0.25s; }
+.welcome-dots button { width: 8px; height: 8px; border-radius: 4px; border: 0; background: rgba(33, 27, 21, 0.2); padding: 0; transition: all 0.25s; }
 .welcome-dots button.on { width: 24px; background: var(--ink); }
 .welcome-skip { background: none; border: 0; color: var(--muted); font-weight: 700; font-size: 13px; padding: 6px; text-transform: uppercase; letter-spacing: 0.02em; }
 .welcome-code {
@@ -173,7 +177,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .hero { position: relative; margin: 6px 14px 0; border-radius: var(--r-lg); overflow: hidden; box-shadow: var(--shadow-float); }
 .hero-inner { position: relative; padding: 20px 20px 22px; display: flex; flex-direction: column; gap: 12px; }
 .hero-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-.hero-greet { font-size: 12px; font-weight: 700; color: rgba(36, 31, 32, 0.65); text-transform: capitalize; letter-spacing: 0.04em; }
+.hero-greet { font-size: 12px; font-weight: 700; color: rgba(33, 27, 21, 0.65); text-transform: capitalize; letter-spacing: 0.04em; }
 .hero-family {
   display: flex; align-items: center; gap: 2px;
   background: rgba(255, 255, 255, 0.85); border: 0.5px solid rgba(255, 255, 255, 0.95);
@@ -183,7 +187,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .hero-family i { font-style: normal; font-size: 12px; font-weight: 700; color: var(--green-deep); margin-left: 4px; }
 .hero-title { font-size: 27px; text-transform: uppercase; letter-spacing: 0.02em; font-weight: 700; }
 .hero-title em { font-style: normal; color: var(--orange); }
-.hero-sub { font-size: 13.5px; font-weight: 600; color: rgba(36, 31, 32, 0.7); }
+.hero-sub { font-size: 13.5px; font-weight: 600; color: rgba(33, 27, 21, 0.7); }
 .hero-cta { align-self: flex-start; margin-top: 4px; }
 
 /* ---------- sections ---------- */
@@ -295,7 +299,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   padding: 9px 8px; font-size: 12.5px; font-weight: 700; color: var(--muted);
   transition: all 0.18s; white-space: nowrap;
 }
-.segmented .seg-on { background: var(--card); color: var(--ink); box-shadow: 0 2px 6px rgba(36, 31, 32, 0.08); }
+.segmented .seg-on { background: var(--card); color: var(--ink); box-shadow: 0 2px 6px rgba(33, 27, 21, 0.08); }
 
 /* ---------- recipes ---------- */
 .recipe-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 4px 20px 0; }
@@ -404,7 +408,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 }
 .showcase::after {
   content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 150px;
-  background: linear-gradient(180deg, rgba(36, 31, 32, 0) 0%, rgba(36, 31, 32, 0.32) 34%, rgba(36, 31, 32, 0.8) 72%, rgba(36, 31, 32, 0.88) 100%);
+  background: linear-gradient(180deg, rgba(33, 27, 21, 0) 0%, rgba(33, 27, 21, 0.32) 34%, rgba(33, 27, 21, 0.8) 72%, rgba(33, 27, 21, 0.88) 100%);
   pointer-events: none;
 }
 .showcase-cap {
@@ -413,19 +417,19 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 }
 /* Подпись приёма пищи — белая на тёмной полупрозрачной плашке (было: бледный персиковый на фото) */
 .showcase .meal-slot {
-  color: #fff; background: rgba(36, 31, 32, 0.55);
+  color: #fff; background: rgba(33, 27, 21, 0.55);
   padding: 5px 12px; border-radius: var(--r-pill); backdrop-filter: blur(4px);
   font-size: 11px; letter-spacing: 0.08em;
 }
 .showcase-cap-row { display: flex; align-items: center; gap: 10px; width: 100%; }
 .showcase-cap b {
   flex: 1; font-size: 17px; line-height: 1.22; color: #fff; font-weight: 800;
-  text-shadow: 0 1px 12px rgba(36, 31, 32, 0.55);
+  text-shadow: 0 1px 12px rgba(33, 27, 21, 0.55);
 }
 .showcase-cap .hint { color: rgba(255, 255, 255, 0.92); margin-top: 0; }
 /* Строки «у каждого своё» поверх фото — тёмная подложка для контраста */
 .showcase .dinner-person {
-  background: rgba(36, 31, 32, 0.48); border-radius: var(--r-sm); padding: 6px 10px;
+  background: rgba(33, 27, 21, 0.48); border-radius: var(--r-sm); padding: 6px 10px;
   backdrop-filter: blur(4px);
 }
 .showcase .dinner-person span { color: #fff; font-weight: 700; }
@@ -459,7 +463,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 }
 .showcase-dots button {
   width: 8px; height: 8px; border-radius: 4px; border: 0; padding: 0;
-  background: rgba(36, 31, 32, 0.25); transition: all 0.25s;
+  background: rgba(33, 27, 21, 0.25); transition: all 0.25s;
 }
 .showcase-dots button.on { background: var(--ink); width: 18px; }
 .showcase-photo {
@@ -477,7 +481,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .welcome-photo img {
   width: 232px; height: 232px; border-radius: 50%; object-fit: cover;
   border: 6px solid #fff;
-  box-shadow: var(--shadow-float), 0 4px 14px rgba(36, 31, 32, 0.12);
+  box-shadow: var(--shadow-float), 0 4px 14px rgba(33, 27, 21, 0.12);
   animation: floaty 6s ease-in-out infinite;
 }
 @keyframes floaty {
@@ -623,7 +627,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   flex: 1; display: flex; align-items: center; gap: 12px; text-align: left;
   background: none; border: 0; padding: 8px; border-radius: var(--r-sm); min-width: 0;
 }
-.day-meal-main:active { background: rgba(36, 31, 32, 0.04); }
+.day-meal-main:active { background: rgba(33, 27, 21, 0.04); }
 .day-meal-emoji { font-size: 22px; }
 .day-meal-thumb { width: 44px; height: 44px; flex-shrink: 0; display: grid; place-items: center; }
 .swap-thumb { width: 48px; height: 48px; flex-shrink: 0; display: grid; place-items: center; }
@@ -716,10 +720,10 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .wallet { position: relative; margin: 0 14px; border-radius: var(--r-lg); overflow: hidden; box-shadow: var(--shadow-float); }
 .wallet-inner { position: relative; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
 .wallet-row { display: flex; justify-content: space-between; gap: 12px; }
-.wallet-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: rgba(36, 31, 32, 0.6); display: block; }
+.wallet-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: rgba(33, 27, 21, 0.6); display: block; }
 .wallet-value { font-family: var(--font-display); font-size: 22px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.02em; }
 .wallet-actions { display: flex; gap: 10px; }
-.wallet-hint { font-size: 11px; font-weight: 700; color: rgba(36, 31, 32, 0.6); }
+.wallet-hint { font-size: 11px; font-weight: 700; color: rgba(33, 27, 21, 0.6); }
 .order-list { display: flex; flex-direction: column; gap: 10px; }
 .order-card { background: var(--card); border: 0.5px solid var(--line); border-radius: var(--r-md); padding: 14px; box-shadow: none; }
 .order-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
@@ -766,7 +770,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 }
 .accordion > button b { font-size: 13px; }
 .accordion > button span { color: var(--muted); font-size: 17px; }
-.accordion p { padding: 0 14px 14px; font-size: 12.5px; font-weight: 600; color: rgba(36, 31, 32, 0.75); line-height: 1.55; }
+.accordion p { padding: 0 14px 14px; font-size: 12.5px; font-weight: 600; color: rgba(33, 27, 21, 0.75); line-height: 1.55; }
 
 /* ---------- role cabinets ---------- */
 .role-head { display: flex; align-items: center; gap: 14px; padding: 8px 20px 4px; }
@@ -801,7 +805,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .plan-features li::before { content: '✓'; position: absolute; left: 0; color: var(--green); font-weight: 800; }
 .entry-card {
   width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  text-align: left; background: var(--card); border: 1px dashed rgba(36, 31, 32, 0.25);
+  text-align: left; background: var(--card); border: 1px dashed rgba(33, 27, 21, 0.25);
   border-radius: var(--r-md); padding: 15px 16px; transition: border-color 0.2s;
 }
 .entry-card:hover { border-color: var(--green); }
@@ -853,7 +857,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 /* ---------- sheet ---------- */
 .sheet-backdrop {
   position: fixed; inset: 0; z-index: 50;
-  background: rgba(36, 31, 32, 0.45);
+  background: rgba(33, 27, 21, 0.45);
   backdrop-filter: blur(3px);
   display: flex; align-items: flex-end; justify-content: center;
   animation: fadeIn 0.2s ease both;
@@ -867,7 +871,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 }
 .sheet-tall { max-height: 92dvh; }
 @keyframes slideUp { from { transform: translateY(60px); opacity: 0.4; } to { transform: none; opacity: 1; } }
-.sheet-grip { width: 40px; height: 4px; border-radius: 2px; background: rgba(36, 31, 32, 0.15); margin: 2px auto 12px; }
+.sheet-grip { width: 40px; height: 4px; border-radius: 2px; background: rgba(33, 27, 21, 0.15); margin: 2px auto 12px; }
 .sheet-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
 .sheet-head h3 { font-size: 17px; text-transform: none; letter-spacing: 0; font-weight: 700; }
 .sheet-body { display: flex; flex-direction: column; }
@@ -999,7 +1003,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .city-search input::-webkit-search-cancel-button { display: none; }
 .city-search-clear {
   width: 28px; height: 28px; border-radius: var(--r-pill); border: none;
-  background: rgba(36, 31, 32, 0.08); font-size: 13px; font-weight: 700;
+  background: rgba(33, 27, 21, 0.08); font-size: 13px; font-weight: 700;
   display: flex; align-items: center; justify-content: center; flex-shrink: 0;
 }
 .city-list {
@@ -1189,7 +1193,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .method-details { margin-top: 8px; }
 .method-details summary { cursor: pointer; font-size: 12.5px; font-weight: 700; color: var(--ink); opacity: .75; }
 .method-details ul { margin: 8px 0 0 0; padding-left: 18px; }
-.method-details li { font-size: 12.5px; line-height: 1.5; color: rgba(36, 31, 32, .75); margin-bottom: 4px; }
+.method-details li { font-size: 12.5px; line-height: 1.5; color: rgba(33, 27, 21, .75); margin-bottom: 4px; }
 
 /* Динамика измерений (без интерпретации) */
 .measure-card { border: 0.5px solid var(--line); border-radius: var(--r-md); padding: 12px 14px; margin: 10px 0; background: #fff; }
@@ -1258,7 +1262,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .recipe-thumb { position: relative; }
 .recipe-slot-chip {
   position: absolute; top: 8px; left: 8px; font-style: normal;
-  background: rgba(36, 31, 32, 0.75); color: #fff; border-radius: var(--r-pill);
+  background: rgba(33, 27, 21, 0.75); color: #fff; border-radius: var(--r-pill);
   font-size: 10px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
   padding: 4px 9px; backdrop-filter: blur(3px);
 }
@@ -1360,7 +1364,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 }
 .family-photo-tag {
   position: absolute; top: 10px; left: 10px;
-  background: rgba(36, 31, 32, 0.78); color: #fff; border-radius: var(--r-pill);
+  background: rgba(33, 27, 21, 0.78); color: #fff; border-radius: var(--r-pill);
   font-size: 11px; font-weight: 700; padding: 5px 10px;
 }
 .family-photo-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 2px; }
@@ -1373,7 +1377,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 }
 .pantry-toggle.on { filter: none; opacity: 1; background: var(--green-light); border-color: rgba(36, 189, 60, 0.5); }
 .cart-item-home { opacity: .68; }
-.cart-item-home .cart-info b { text-decoration: line-through; text-decoration-color: rgba(36, 31, 32, .4); }
+.cart-item-home .cart-info b { text-decoration: line-through; text-decoration-color: rgba(33, 27, 21, .4); }
 
 /* ==================== ЭКСПОРТ СПИСКА ПОКУПОК ==================== */
 .export-textarea {
@@ -1775,7 +1779,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   width: 100%; background: none; border: 0; border-top: 1px solid var(--line);
   font: inherit; cursor: pointer; text-align: left;
 }
-.info-row-link:active { background: rgba(36, 31, 32, 0.03); }
+.info-row-link:active { background: rgba(33, 27, 21, 0.03); }
 .info-row-link b { color: var(--green-deep); display: inline-flex; align-items: center; gap: 6px; }
 .link-arrow {
   font-style: normal; font-size: 11px; font-weight: 700;
@@ -1907,16 +1911,16 @@ h1, h2, h3 { font-weight: 800; }
 .cat-tile:active { transform: scale(0.97); }
 .cat-tile::after {
   content: ''; position: absolute; inset: 0;
-  background: linear-gradient(180deg, rgba(36, 31, 32, 0) 34%, rgba(36, 31, 32, 0.58) 100%);
+  background: linear-gradient(180deg, rgba(33, 27, 21, 0) 34%, rgba(33, 27, 21, 0.58) 100%);
 }
 .cat-tile-emoji { position: absolute; top: 10px; left: 12px; font-size: 30px; z-index: 1; }
 .cat-tile-label {
   position: absolute; left: 12px; bottom: 10px; z-index: 1;
   color: #fff; font-style: normal; font-weight: 800; font-size: 14.5px;
-  text-shadow: 0 1px 6px rgba(36, 31, 32, 0.45);
+  text-shadow: 0 1px 6px rgba(33, 27, 21, 0.45);
 }
 .cat-tile-on { box-shadow: inset 0 0 0 3px var(--ink); }
-.cat-tile-on::after { background: linear-gradient(180deg, rgba(36, 31, 32, 0.08) 20%, rgba(36, 31, 32, 0.62) 100%); }
+.cat-tile-on::after { background: linear-gradient(180deg, rgba(33, 27, 21, 0.08) 20%, rgba(33, 27, 21, 0.62) 100%); }
 
 /* ---------- плашки на фото рецепта: белая слева снизу, тёмное время справа снизу ---------- */
 .recipe-thumb { margin: -14px -14px 6px; }
@@ -1925,11 +1929,11 @@ h1, h2, h3 { font-weight: 800; }
   background: #fff; color: var(--ink);
   border-radius: 999px; padding: 5px 11px;
   font-size: 11px; letter-spacing: 0; text-transform: none;
-  box-shadow: 0 1px 6px rgba(36, 31, 32, 0.18); backdrop-filter: none;
+  box-shadow: 0 1px 6px rgba(33, 27, 21, 0.18); backdrop-filter: none;
 }
 .recipe-time-chip {
   position: absolute; right: 10px; bottom: 10px; font-style: normal;
-  background: rgba(36, 31, 32, 0.72); color: #fff; border-radius: 999px;
+  background: rgba(33, 27, 21, 0.72); color: #fff; border-radius: 999px;
   font-size: 11px; font-weight: 700; padding: 5px 11px;
   backdrop-filter: blur(4px);
 }
@@ -1956,8 +1960,8 @@ h1, h2, h3 { font-weight: 800; }
 }
 .hero .shader { display: none; }
 .hero-inner { padding: 22px 20px 24px; }
-.hero-greet { color: rgba(36, 31, 32, 0.62); }
-.hero-sub { color: rgba(36, 31, 32, 0.7); }
+.hero-greet { color: rgba(33, 27, 21, 0.62); }
+.hero-sub { color: rgba(33, 27, 21, 0.7); }
 .hero-family { background: rgba(255, 255, 255, 0.9); border: 1px solid #fff; }
 .hero-cta { align-self: flex-start; }
 
@@ -1969,15 +1973,15 @@ h1, h2, h3 { font-weight: 800; }
 
 /* ---------- промо-блок: жёлтый с чёрной кнопкой (жёлтые блоки Food.ru) ---------- */
 .viral-card { background: var(--yellow); color: var(--ink); border-radius: 16px; }
-.viral-card p { color: rgba(36, 31, 32, 0.72); }
+.viral-card p { color: rgba(33, 27, 21, 0.72); }
 .viral-card .btn { background: var(--ink); color: #fff; }
 
 /* ---------- кошелёк: жёлтый блок, как фирменные жёлтые плашки Food.ru ---------- */
 .wallet { background: var(--yellow); box-shadow: none; border-radius: 16px; }
 .wallet .shader { display: none; }
-.wallet-label { color: rgba(36, 31, 32, 0.6); }
+.wallet-label { color: rgba(33, 27, 21, 0.6); }
 .wallet-value { text-transform: none; letter-spacing: 0; font-size: 24px; font-weight: 800; }
-.wallet-hint { color: rgba(36, 31, 32, 0.62); }
+.wallet-hint { color: rgba(33, 27, 21, 0.62); }
 
 /* ---------- welcome: крупный заголовок обычным регистром, зелёная кнопка ---------- */
 .welcome-slide h1 { text-transform: none; letter-spacing: -0.01em; font-weight: 800; font-size: clamp(28px, 7.6vw, 34px); }
@@ -2321,7 +2325,7 @@ h1, h2, h3 { font-weight: 900; }
   font-size: 11.5px; font-weight: 700; color: var(--ink);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.hero-meal.on { border-color: var(--green); background: #fff; box-shadow: 0 2px 8px rgba(36, 31, 32, 0.1); }
+.hero-meal.on { border-color: var(--green); background: #fff; box-shadow: 0 2px 8px rgba(33, 27, 21, 0.1); }
 
 /* Прогресс дня: отмечено съеденным */
 .hero-progress { display: flex; flex-direction: column; gap: 5px; }
@@ -2333,7 +2337,7 @@ h1, h2, h3 { font-weight: 900; }
   background: linear-gradient(90deg, var(--green), var(--green-deep));
   transition: width 0.4s;
 }
-.hero-progress span { font-size: 11.5px; font-weight: 700; color: rgba(36, 31, 32, 0.65); }
+.hero-progress span { font-size: 11.5px; font-weight: 700; color: rgba(33, 27, 21, 0.65); }
 
 /* ==================== Лист «Неделя в архив» с фото ==================== */
 .archive-sheet { display: flex; flex-direction: column; gap: 12px; }
@@ -2347,7 +2351,7 @@ h1, h2, h3 { font-weight: 900; }
 .archive-photo-del {
   position: absolute; top: 4px; right: 4px;
   width: 22px; height: 22px; border-radius: 50%;
-  background: rgba(36, 31, 32, 0.75); color: #fff; font-size: 11px;
+  background: rgba(33, 27, 21, 0.75); color: #fff; font-size: 11px;
   border: 0; display: grid; place-items: center;
 }
 .archive-photo-add {
@@ -2392,7 +2396,7 @@ h1, h2, h3 { font-weight: 900; }
 .dish-photo {
   display: block; object-fit: cover; flex-shrink: 0;
   background-size: cover; background-position: center;
-  box-shadow: 0 1px 3px rgba(36, 31, 32, 0.12);
+  box-shadow: 0 1px 3px rgba(33, 27, 21, 0.12);
 }
 .dish-photo-round { border-radius: 50%; }
 .meal-thumb .dish-photo, .day-meal-thumb .dish-photo, .swap-thumb .dish-photo { border-radius: 50%; }
@@ -2408,7 +2412,7 @@ h1, h2, h3 { font-weight: 900; }
   object-fit: cover; z-index: 0; transition: transform 0.25s ease;
 }
 .cat-tile::after {
-  background: linear-gradient(180deg, rgba(36, 31, 32, 0) 52%, rgba(36, 31, 32, 0.62) 100%);
+  background: linear-gradient(180deg, rgba(33, 27, 21, 0) 52%, rgba(33, 27, 21, 0.62) 100%);
 }
 .cat-tile-on { outline: 3px solid var(--yellow); outline-offset: -3px; }
 .recipe-photo { filter: saturate(1.04) contrast(1.02); }
@@ -2442,7 +2446,7 @@ h1, h2, h3 { font-weight: 900; }
   border-radius: var(--r-pill); padding: 5px 10px;
 }
 .rd-chip-slot { left: 10px; background: #fff; color: var(--ink); }
-.rd-chip-time { right: 10px; background: rgba(36, 31, 32, 0.78); color: #fff; }
+.rd-chip-time { right: 10px; background: rgba(33, 27, 21, 0.78); color: #fff; }
 .rd-family {
   position: absolute; left: 10px; bottom: 10px; display: flex; align-items: center; gap: 6px;
   background: #fff; border: 0; border-radius: var(--r-pill); padding: 3px 10px 3px 3px;
@@ -2477,11 +2481,11 @@ h1, h2, h3 { font-weight: 900; }
 .rd-range::-webkit-slider-thumb {
   -webkit-appearance: none; appearance: none; width: 28px; height: 28px; margin-top: -9px;
   border-radius: 50%; background: var(--ink); border: 4px solid #fff;
-  box-shadow: 0 2px 6px rgba(36, 31, 32, 0.3); transition: transform 0.1s;
+  box-shadow: 0 2px 6px rgba(33, 27, 21, 0.3); transition: transform 0.1s;
 }
 .rd-range:active::-webkit-slider-thumb { transform: scale(1.12); }
 .rd-range::-moz-range-track { height: 10px; border-radius: 5px; background: linear-gradient(90deg, var(--green), var(--yellow), var(--orange)); }
-.rd-range::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%; background: var(--ink); border: 4px solid #fff; box-shadow: 0 2px 6px rgba(36, 31, 32, 0.3); }
+.rd-range::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%; background: var(--ink); border: 4px solid #fff; box-shadow: 0 2px 6px rgba(33, 27, 21, 0.3); }
 .rd-range:focus-visible { outline: 3px solid var(--blue); outline-offset: 4px; border-radius: 8px; }
 .rd-presets { display: flex; gap: 6px; flex-wrap: wrap; }
 .rd-preset {
@@ -2550,3 +2554,65 @@ h1, h2, h3 { font-weight: 900; }
 .plan-dish-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .plan-dish-text b { font-size: 14px; line-height: 1.25; }
 .plan-dish-text .meal-side { white-space: normal; }
+
+/* ============================================================
+   ПАЛИТРА «САМАЯ ПРОДАВАЕМАЯ»: тёплый крем + эспрессо + жёлтый
+   + сочный зелёный CTA. Финальные переопределения (низ файла).
+   ============================================================ */
+
+body { background: var(--bg); }
+
+/* Шапка и таббар — тёплый белый, тонкие волосяные линии */
+.site-header { background: #FFFDF8; box-shadow: 0 0.5px 0 var(--line); }
+.tabbar { background: #FFFDF8; border-top: 0.5px solid var(--line); box-shadow: 0 -2px 14px rgba(33, 27, 21, 0.06); }
+.brand-tile { box-shadow: 0 3px 10px rgba(255, 212, 0, 0.35); }
+.hd-section { background: var(--ink); color: var(--yellow); }
+
+/* Hero — тёплый «рассвет»: крем → солнечный жёлтый */
+.hero {
+  background: linear-gradient(135deg, #FFFBEA 0%, #FFF4CB 52%, #FFEAB4 100%);
+  border: 1px solid #F6E9C4;
+  box-shadow: 0 10px 30px rgba(33, 27, 21, 0.08);
+}
+.hero-title em { color: var(--orange-deep); }
+.hero-meal.on { border-color: var(--ink); background: #fff; box-shadow: 0 4px 12px rgba(33, 27, 21, 0.1); }
+
+/* Кнопки: сочный зелёный CTA с мягкой тенью, эспрессо вторичный */
+.btn-green {
+  background: linear-gradient(180deg, #24C765 0%, #16A94F 100%);
+  box-shadow: 0 8px 18px rgba(22, 169, 79, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+.btn-green:hover { background: linear-gradient(180deg, #1FB95B 0%, #12A04B 100%); }
+.btn-green:active { transform: scale(0.97); box-shadow: 0 4px 10px rgba(22, 169, 79, 0.24); }
+.btn-dark { background: linear-gradient(180deg, #2B241D 0%, #211B15 100%); box-shadow: 0 6px 16px rgba(33, 27, 21, 0.18); }
+.btn-dark:hover { background: #3A3129; }
+.btn-ghost { background: var(--surface-alt); border: 1px solid var(--line); }
+.btn-ghost:hover { background: #EDE6D7; }
+
+/* Чипсы: активный — солнечный жёлтый с чернильным текстом */
+.chip-on { background: var(--yellow); border-color: var(--yellow); color: var(--ink); font-weight: 800; }
+.chip:hover { border-color: var(--yellow-900); }
+
+/* Карточки — тёплые тени, единый радиус */
+.meal-card, .day-card, .recipe-card, .target-card, .mode-card, .sync-card, .viral-card, .share-card {
+  box-shadow: 0 2px 10px rgba(33, 27, 21, 0.05);
+}
+.meal-card:active, .recipe-card:active { transform: scale(0.985); }
+
+/* Таббар: активный раздел — жёлтая пилюля (видно с любого расстояния) */
+.tab-on { background: var(--yellow); border-radius: 14px; color: var(--ink); box-shadow: 0 3px 10px rgba(255, 212, 0, 0.4); }
+
+/* Ориентиры: кольца прогресса и цифры — чернильные, не серые */
+.target-range { color: var(--ink); font-weight: 800; }
+.target-fact { color: var(--muted); }
+
+/* Слайдер порции: фокус — чернильный (синие акценты не в бренде) */
+.rd-range:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; }
+
+/* Плашка «на всех» и мета — тёплые тона */
+.meal-kcal { background: var(--green-light); color: var(--green-deep); }
+
+/* Мобильная шапка: без дублирования корзины/кабинета — они есть в таббаре */
+@media (max-width: 1023.98px) {
+  .hd-actions { display: none; }
+}
