@@ -52,3 +52,14 @@ prompt
 server.log
 # Skills directory
 /skills/.photo-work/
+
+# deploy/build work dirs
+.photo-work
+.next-prod
+.next-deploycheck
+.zcode-site
+.zcode-site.json
+.data
+tool-results
+dev.log
+server.log
