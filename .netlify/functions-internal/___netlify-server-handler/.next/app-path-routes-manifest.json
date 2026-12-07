@@ -1,0 +1,8 @@
+{
+  "/_global-error/page": "/_global-error",
+  "/_not-found/page": "/_not-found",
+  "/api/market/offers/route": "/api/market/offers",
+  "/api/route": "/api",
+  "/api/syto/sync/route": "/api/syto/sync",
+  "/page": "/"
+}
