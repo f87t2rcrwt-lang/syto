@@ -2692,3 +2692,14 @@ body { background: var(--bg); }
 @media (max-width: 1023.98px) {
   .hd-actions { display: none; }
 }
+
+/* Версия сборки: маленькая подпись в конце Кабинета — видно, какая версия открыта */
+.app-version {
+  margin: 22px 0 6px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+  opacity: 0.75;
+}

@@ -6,8 +6,8 @@
  * В продакшн добавится Web Push API (VAPID-ключи, push-подписка, сервер).
  */
 
-/* v2 — полный редизайн интерфейса под Food.ru: сбрасываем старый кеш оболочки */
-const CACHE_NAME = 'syto-v2';
+/* v4 — фиксы кэша: HTML всегда по сети с no-store, старые кеши сбрасываются */
+const CACHE_NAME = 'syto-v4';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -31,10 +31,10 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  // Network-first для HTML, cache-first для статики
+  // Network-first для HTML (мимо HTTP-кэша!), cache-first для статики
   if (req.mode === 'navigate' || req.headers.get('accept')?.includes('text/html')) {
     event.respondWith(
-      fetch(req).then((res) => {
+      fetch(req, { cache: 'no-store' }).then((res) => {
         const copy = res.clone();
         caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => null);
         return res;
