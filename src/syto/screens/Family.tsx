@@ -617,14 +617,22 @@ function MemberProfile({
                 <div className="plan-row-info">
                   <span className="meal-slot">{SLOT_LABEL[meal.slot]}</span>
                   {r ? (
-                    <button className="plan-dish" onClick={() => setDishId(r.id)} title="Открыть блюдо">
-                      <DishPhoto recipe={r} size={40} />
-                      <span className="plan-dish-text">
-                        <b>{r.title}</b>
-                        {side && <i className="meal-side">+ {side.title}</i>}
-                        <span className="hint">{planned} г · {kcal} ккал · открыть ›</span>
-                      </span>
-                    </button>
+                    <div className="plan-dish">
+                      <button className="plan-dish-main" onClick={() => setDishId(r.id)} title="Открыть блюдо">
+                        <DishPhoto recipe={r} size={40} />
+                        <span className="plan-dish-text">
+                          <b>{r.title}</b>
+                          <span className="hint">{planned} г · {kcal} ккал · открыть ›</span>
+                        </span>
+                      </button>
+                      {/* Дополнение («+ блюдо») — тоже полноценный рецепт: открывается тем же тапом */}
+                      {side && (
+                        <button className="plan-dish-side" onClick={() => setDishId(side.id)} title={`Рецепт дополнения: ${side.title}`}>
+                          <span className="meal-side">+ {side.title}</span>
+                          <i className="plan-side-go">рецепт ›</i>
+                        </button>
+                      )}
+                    </div>
                   ) : <b className="danger">Нет безопасного блюда</b>}
                   {!r && <span className="hint">Смягчите ограничения в данных</span>}
                 </div>
@@ -725,7 +733,7 @@ function MemberProfile({
           <button className="btn btn-dark btn-block" onClick={onClose}>Закрыть</button>
         </div>
       </div>
-      <RecipeSheet recipeId={dishId} onClose={() => setDishId(null)} />
+      <RecipeSheet recipeId={dishId} onClose={() => setDishId(null)} onNavigate={setDishId} />
     </Sheet>
   );
 }

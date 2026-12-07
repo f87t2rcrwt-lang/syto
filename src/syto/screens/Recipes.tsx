@@ -18,7 +18,8 @@ import {
 } from '../data/products';
 import {
   memberKcal, recipeToCart, recipeSafeForFamily, recipeAllergenStatus, SLOT_LABEL, SLOT_SHARE,
-  blockedFor, softHitFor, buildWeek, cookDeduction, portionGrams, mealForMember, eatenKey,
+  blockedFor, softHitFor, buildWeek, cookDeduction, portionGrams, mealForMember, mealSideForMember,
+  eatenKey,
 } from '../lib/nutrition';
 import { resizeImageFile } from '../lib/photoResize';
 import type { MealSlot, Member, Recipe } from '../lib/types';
@@ -154,7 +155,7 @@ export default function Recipes({ query, onQuery }: { query: string; onQuery: (v
           Показать ещё {Math.min(PAGE, list.length - shown)} · показано {shown} из {list.length.toLocaleString('ru-RU')}
         </button>
       )}
-      <RecipeSheet recipeId={openId} onClose={() => setOpenId(null)} />
+      <RecipeSheet recipeId={openId} onClose={() => setOpenId(null)} onNavigate={setOpenId} />
     </div>
   );
 }
@@ -196,11 +197,16 @@ export function AllergenSummary({ recipe }: { recipe: Recipe }) {
   );
 }
 
-export function RecipeSheet({ recipeId, onClose }: { recipeId: string | null; onClose: () => void }) {
+export function RecipeSheet({ recipeId, onClose, onNavigate }: {
+  recipeId: string | null;
+  onClose: () => void;
+  /** Открыть другое блюдо из шита (например, «+ дополнение» из пары меню) */
+  onNavigate?: (id: string) => void;
+}) {
   const r = recipeId ? recipeById(recipeId) : undefined;
   if (!recipeId || !r) return null;
   // key по id сбрасывает слайдер порции и раскрытые ингредиенты при открытии другого блюда
-  return <RecipeDetail key={r.id} recipe={r} onClose={onClose} />;
+  return <RecipeDetail key={r.id} recipe={r} onClose={onClose} onNavigate={onNavigate} />;
 }
 
 /**
@@ -208,7 +214,11 @@ export function RecipeSheet({ recipeId, onClose }: { recipeId: string | null; on
  * ПОЛЗУНОК ПОРЦИИ (граммы → ккал и БЖУ пересчитываются сразу), порции под каждого
  * члена семьи, ингредиенты с подробностями по нажатию, шаги и режим готовки.
  */
-function RecipeDetail({ recipe: r, onClose }: { recipe: Recipe; onClose: () => void }) {
+function RecipeDetail({ recipe: r, onClose, onNavigate }: {
+  recipe: Recipe;
+  onClose: () => void;
+  onNavigate?: (id: string) => void;
+}) {
   const { state, dispatch } = useStore();
   const toast = useToast();
   const [cookOpen, setCookOpen] = useState(false);
@@ -224,6 +234,23 @@ function RecipeDetail({ recipe: r, onClose }: { recipe: Recipe; onClose: () => v
   // Для кого считаем порцию по умолчанию: первый член семьи
   const [forMemberId, setForMemberId] = useState<string | null>(state.members[0]?.id ?? null);
   const member: Member | undefined = state.members.find((m) => m.id === forMemberId) ?? state.members[0];
+
+  /** Пара из меню: с чем это блюдо подаётся на неделе (основное ↔ дополнение).
+   *  Расчёт дешёвый (7 дней × 4 слота × семья), поэтому без useMemo —
+   *  React Compiler требует сохранять мемоизацию консистентно. */
+  const pairing = (() => {
+    for (const meals of week) {
+      for (const meal of meals) {
+        for (const m of state.members) {
+          const main = mealForMember(meal, m.id);
+          const side = mealSideForMember(meal, m.id);
+          if (main?.id === r.id && side) return { other: side, asMain: true };
+          if (side?.id === r.id && main) return { other: main, asMain: false };
+        }
+      }
+    }
+    return null;
+  })();
 
   /** Порция человека по плану: если блюдо стоит у него в сегодняшнем меню — берём оттуда, иначе считаем по норме слота. */
   const plannedPortion = (m: Member): number => {
@@ -345,6 +372,17 @@ function RecipeDetail({ recipe: r, onClose }: { recipe: Recipe; onClose: () => v
               <span>Гарнир: <b>{r.parts.side}</b></span>
               {r.parts.salad && <span>Салат: <b>{r.parts.salad}</b></span>}
             </p>
+          )}
+          {/* Пара из меню: рецепт дополнения/основного открывается тем же тапом */}
+          {pairing && (
+            <button
+              className="rd-pair"
+              onClick={() => onNavigate?.(pairing.other.id)}
+              title={`Открыть рецепт: ${pairing.other.title}`}
+            >
+              <span>{pairing.asMain ? 'Подаём с' : 'Подаём к'}: <b>{pairing.other.title}</b></span>
+              <i>рецепт ›</i>
+            </button>
           )}
           <p className="hint">На 100 г: {r.kcal100} ккал · Б {r.p100} · Ж {r.f100} · У {r.c100} · 👣 {r.steps.length} шагов</p>
         </div>

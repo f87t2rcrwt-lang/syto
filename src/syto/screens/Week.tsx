@@ -304,13 +304,22 @@ export default function Week({ go }: { go: (tab: string) => void }) {
                                 <div>
                                   <span className="meal-slot">{SLOT_LABEL[meal.slot]}</span>
                                   <b>{r.title}</b>
-                                  {(() => { const sd = mealSideForMember(meal, viewMember.id); return sd ? <span className="meal-side">+ {sd.title}</span> : null; })()}
                                   <div className="day-meal-meta">
                                     <span>{mealTotalGramsForMember(meal, viewMember.id)} г</span>
                                     <span>{mealKcalForMember(meal, viewMember.id)} ккал</span>
                                   </div>
                                 </div>
                               </button>
+                              {/* «+ блюдо» — тоже полноценный рецепт: открывается тем же тапом */}
+                              {(() => {
+                                const sd = mealSideForMember(meal, viewMember.id);
+                                return sd ? (
+                                  <button className="day-meal-side" onClick={() => setRecipeId(sd.id)} title={`Рецепт дополнения: ${sd.title}`}>
+                                    <span className="meal-side">+ {sd.title}</span>
+                                    <i className="plan-side-go">рецепт ›</i>
+                                  </button>
+                                ) : null;
+                              })()}
                               <button className="swap-btn" onClick={() => setSwap({ day, slot: meal.slot, scope: viewMember.id })} title="Заменить блюдо себе">⇄</button>
                             </>
                           ) : (
@@ -336,7 +345,6 @@ export default function Week({ go }: { go: (tab: string) => void }) {
                               <div>
                                 <span className="meal-slot">{SLOT_LABEL[meal.slot]} · на всех</span>
                                 <b>{sharedR.title}</b>
-                                {(() => { const sd = mealSharedSide(meal); return sd ? <span className="meal-side">+ {sd.title}</span> : null; })()}
                                 <div className="day-meal-meta">
                                   {state.members.map((m) => (
                                     <span key={m.id} title={`${mealKcalForMember(meal, m.id)} ккал`}>{m.emoji} {mealTotalGramsForMember(meal, m.id)} г · {mealKcalForMember(meal, m.id)} ккал</span>
@@ -344,6 +352,16 @@ export default function Week({ go }: { go: (tab: string) => void }) {
                                 </div>
                               </div>
                             </button>
+                            {/* «+ блюдо» на всех — тоже полноценный рецепт */}
+                            {(() => {
+                              const sd = mealSharedSide(meal);
+                              return sd ? (
+                                <button className="day-meal-side" onClick={() => setRecipeId(sd.id)} title={`Рецепт дополнения: ${sd.title}`}>
+                                  <span className="meal-side">+ {sd.title}</span>
+                                  <i className="plan-side-go">рецепт ›</i>
+                                </button>
+                              ) : null;
+                            })()}
                             <button className="swap-btn" onClick={() => setSwap({ day, slot: meal.slot, scope: null })} title="Заменить блюдо на всех">⇄</button>
                             {/* Личное блюдо поверх общего: по кнопке на человеке */}
                             <div className="day-meal-personal">
@@ -396,7 +414,7 @@ export default function Week({ go }: { go: (tab: string) => void }) {
       </div>
 
       <SwapSheet target={swap} onClose={() => setSwap(null)} />
-      <RecipeSheet recipeId={recipeId} onClose={() => setRecipeId(null)} />
+      <RecipeSheet recipeId={recipeId} onClose={() => setRecipeId(null)} onNavigate={setRecipeId} />
       <ArchiveSheet open={archiveOpen} onClose={() => setArchiveOpen(false)} />
     </div>
   );

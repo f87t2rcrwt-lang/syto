@@ -384,10 +384,6 @@ export default function Today({ go }: { go: (tab: string) => void }) {
                       <div className="meal-info">
                         <span className="meal-slot">{SLOT_LABEL[meal.slot]} · на всех</span>
                         <b>{sharedR.title}</b>
-                        {(() => {
-                          const side = mealSideForMember(meal, state.members[0].id);
-                          return side ? <span className="meal-side">+ {side.title}</span> : null;
-                        })()}
                         <div className="meal-meta">
                           <span>⏱ {sharedR.time} мин</span>
                           {state.members.map((m) => (
@@ -399,6 +395,16 @@ export default function Today({ go }: { go: (tab: string) => void }) {
                       </div>
                       <span className="meal-arrow">→</span>
                     </button>
+                    {/* «+ блюдо» — тоже полноценный рецепт: открывается тем же тапом */}
+                    {(() => {
+                      const side = mealSideForMember(meal, state.members[0].id);
+                      return side ? (
+                        <button className="meal-side-btn" onClick={() => setRecipeId(side.id)} title={`Рецепт дополнения: ${side.title}`}>
+                          <span className="meal-side">+ {side.title}</span>
+                          <i className="plan-side-go">рецепт ›</i>
+                        </button>
+                      ) : null;
+                    })()}
                     <button
                       className="meal-swap-mini"
                       onClick={() => setSwap({ day: dayIndex, slot: meal.slot, scope: null })}
@@ -478,7 +484,7 @@ export default function Today({ go }: { go: (tab: string) => void }) {
         </div>
       </section>
 
-      <RecipeSheet recipeId={recipeId} onClose={() => setRecipeId(null)} />
+      <RecipeSheet recipeId={recipeId} onClose={() => setRecipeId(null)} onNavigate={setRecipeId} />
       <SwapSheet target={swap} onClose={() => setSwap(null)} />
       <FamilySheet open={familyOpen || !!profileId} onClose={() => { setFamilyOpen(false); setProfileId(null); }} initialMemberId={profileId} />
       <TargetsSheet member={targetsMember} onClose={() => setTargetsForId(null)} />

@@ -631,7 +631,16 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .day-kcal { font-size: 11.5px; color: var(--muted); font-weight: 700; white-space: nowrap; }
 .day-chevron { color: var(--muted); font-size: 18px; width: 20px; text-align: center; }
 .day-meals { border-top: 1px solid var(--line-soft); padding: 8px; display: flex; flex-direction: column; gap: 4px; }
-.day-meal { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.day-meal {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center; gap: 2px 8px;
+}
+/* блюдо | ⇄ в первой строке; чип «+ дополнение» и личные чипы — на всю ширину */
+.day-meal > .day-meal-main { grid-column: 1; grid-row: 1; }
+.day-meal > .swap-btn { grid-column: 2; grid-row: 1; }
+.day-meal > .day-meal-side,
+.day-meal > .day-meal-personal,
+.day-meal > .day-meal-empty-card { grid-column: 1 / -1; }
 .day-meal-main {
   flex: 1; display: flex; align-items: center; gap: 12px; text-align: left;
   background: none; border: 0; padding: 8px; border-radius: var(--r-sm); min-width: 0;
@@ -1266,6 +1275,13 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   display: grid; place-items: center;
 }
 .meal-swap-mini:active { transform: scale(0.94); }
+/* «+ блюдо» под карточкой приёма — тап открывает рецепт дополнения */
+.meal-side-btn {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  width: 100%; text-align: left; border: 0; cursor: pointer;
+  background: var(--surface-alt); border-radius: var(--r-sm);
+  padding: 7px 12px; margin: 4px 0 0;
+}
 
 /* ==================== Карточка рецепта: больше полезного ==================== */
 .recipe-thumb { position: relative; }
@@ -2556,13 +2572,64 @@ h1, h2, h3 { font-weight: 900; }
 .day-meal-main b, .meal-info b { overflow-wrap: anywhere; }
 /* Профиль человека: блюдо — кнопка с фото, открывает карточку блюда */
 .plan-dish {
+  display: flex; flex-direction: column; gap: 2px; width: 100%;
+}
+.plan-dish-main {
   display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
   background: none; border: 0; padding: 6px 0; border-radius: var(--r-sm);
 }
-.plan-dish:active { background: var(--surface-alt); }
+.plan-dish-main:active { background: var(--surface-alt); }
 .plan-dish-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .plan-dish-text b { font-size: 14px; line-height: 1.25; }
 .plan-dish-text .meal-side { white-space: normal; }
+
+/* ============================================================
+   «+ ДОПОЛНЕНИЕ» — тоже полноценный рецепт: тап по чипу открывает
+   его рецепт так же, как тап по основному блюду. Единый вид чипа
+   на Сегодня / Неделе / в профиле + кросс-ссылка в шите рецепта.
+   ============================================================ */
+.plan-dish-side,
+.day-meal-side,
+.meal-side-btn {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  text-align: left; border: 0; cursor: pointer;
+  background: var(--surface-alt); border-radius: var(--r-sm);
+  padding: 6px 12px;
+}
+.plan-dish-side:active,
+.day-meal-side:active,
+.meal-side-btn:active { background: var(--line-soft); }
+/* в профиле чип сидит под текстом основного (фото 40 + gap 10) */
+.plan-dish-side { margin-left: 50px; width: calc(100% - 50px); }
+/* на Неделе — второй строкой grid-строки приёма */
+.day-meal-side { margin: 0 0 2px 0; }
+/* чип внутри карточек рендерит .meal-side как название пары */
+.plan-dish-side .meal-side,
+.day-meal-side .meal-side,
+.meal-side-btn .meal-side {
+  margin-top: 0; flex: 1; min-width: 0;
+  color: var(--orange-deep); font-weight: 800;
+  /* название дополнения видно целиком — перенос вместо обрезки */
+  white-space: normal;
+}
+/* аффорданс «открыть рецепт» */
+.plan-side-go {
+  font-style: normal; font-size: 11px; font-weight: 800;
+  color: var(--orange-deep); white-space: nowrap; letter-spacing: 0.02em;
+}
+/* кросс-ссылка в шите рецепта: «Подаём с …» ↔ «Подаём к …» */
+.rd-pair {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  width: 100%; margin-top: 8px; padding: 9px 12px; border: 0; border-radius: var(--r-md);
+  background: var(--green-light); text-align: left; cursor: pointer;
+  font-size: 13px; font-weight: 700; color: var(--green-deep);
+}
+.rd-pair b { font-weight: 800; overflow-wrap: anywhere; }
+.rd-pair i {
+  font-style: normal; font-size: 11.5px; font-weight: 800;
+  white-space: nowrap; letter-spacing: 0.02em;
+}
+.rd-pair:active { transform: scale(0.99); }
 
 /* ============================================================
    ПАЛИТРА «САМАЯ ПРОДАВАЕМАЯ»: тёплый крем + эспрессо + жёлтый
