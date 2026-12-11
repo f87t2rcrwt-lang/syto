@@ -116,7 +116,7 @@ function rebuildPartPhotosMap(haveIds) {
   const endIdx = src.indexOf(endMarker, startIdx);
   if (endIdx < 0) throw new Error('PART_PHOTOS end marker not found');
   const before = src.slice(0, startIdx + startMarker.length);
-  const after = src.slice(endIdx + 3); // skip "};\n" — actually we want to keep "\n};\n"
+  const after = src.slice(endIdx); // keep "\n};\n\n/**...ЗАПАСНЫЕ МАППИНГИ..." (closing brace of the map)
   // Build new entries
   const entries = [];
   for (const id of haveIds.sort()) {
