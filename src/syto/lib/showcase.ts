@@ -47,7 +47,7 @@ export function buildTodaySlides(today: PlannedMeal[], members: Member[]): Showc
       slot: meal.slot,
       dishes,
       shared: meal.shared,
-      photo: photoForRecipe(dishes[0].recipeId, 640, mealForMember(meal, members[0]?.id ?? dishes[0].memberId)?.photoCat, meal.slot),
+      photo: photoForRecipe(dishes[0].recipeId, 640, mealForMember(meal, members[0]?.id ?? dishes[0].memberId)?.photoCat, meal.slot, mealForMember(meal, members[0]?.id ?? dishes[0].memberId)?.photoId),
     });
   }
   return out;

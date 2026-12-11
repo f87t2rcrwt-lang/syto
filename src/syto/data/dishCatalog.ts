@@ -44,6 +44,7 @@ function fromPart(p: Part, slot: MealSlot, tags: string[], extraYield = 0): Reci
     id: p.id, title: p.name, emoji: p.emoji, slot, time: p.time,
     tags: [...tags, ...(p.tags ?? [])], ingredients: mkIng(p.ing), steps: p.steps,
     photoCat: p.photo,
+    photoId: p.id,
   }, (p.yieldGrams ?? raw) + extraYield);
 }
 
@@ -915,6 +916,7 @@ for (const b of PORRIDGE_BASES) {
       ingredients: mkIng(ing),
       steps: [...b.steps, t.step],
       photoCat: 'porridge',
+      photoId: b.id,
     }, b.yieldGrams));
   }
 }
@@ -971,6 +973,7 @@ const pushComposed = (main: Part, side: Part | null, salad: Part | null) => {
       'Подавайте блюдо горячим — гарнир и салат рядом с основным.',
     ],
     photoCat: main.photo,
+    photoId: main.id,
     parts: { main: main.name, side: side?.name, salad: salad?.name },
   }, main.ing.reduce((a, [, g]) => a + g, 0) + Math.max(0, yieldSide)));
 };

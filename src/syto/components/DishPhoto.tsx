@@ -22,7 +22,7 @@ export default function DishPhoto({
   className?: string;
   round?: boolean;
 }) {
-  const src = photoForRecipe(recipe.id, size, recipe.photoCat, recipe.slot);
+  const src = photoForRecipe(recipe.id, size, recipe.photoCat, recipe.slot, recipe.photoId);
   const [failed, setFailed] = useState(false);
   if (!src || failed) return <DishVisual recipe={recipe} size={size} />;
   return (

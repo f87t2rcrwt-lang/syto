@@ -112,7 +112,7 @@ export default function Recipes({ query, onQuery }: { query: string; onQuery: (v
           // Живое фото блюда — крупный прямоугольник, как в ленте Food.ru; у КАЖДОГО блюда
           // каталога есть снимок (авторский или категорийный). Настоящий <img>: лениво,
           // с размерами — браузер не прыгает, а в DevTools видно, откуда картинка.
-          const photo = photoForRecipe(r.id, 400, r.photoCat, r.slot);
+          const photo = photoForRecipe(r.id, 400, r.photoCat, r.slot, r.photoId);
           return (
             <Tilt key={r.id}>
               <button className="recipe-card" onClick={() => setOpenId(r.id)}>
@@ -271,7 +271,7 @@ function RecipeDetail({ recipe: r, onClose, onNavigate }: {
   const done = state.doneSteps[r.id] ?? [];
   const progress = done.length / r.steps.length;
   const familyPhoto = state.familyDishPhotos[r.id];
-  const photo = photoForRecipe(r.id, 640, r.photoCat, r.slot);
+  const photo = photoForRecipe(r.id, 640, r.photoCat, r.slot, r.photoId);
 
   const onFamilyPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
