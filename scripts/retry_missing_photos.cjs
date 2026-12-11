@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* eslint-disable @typescript-eslint/no-require-imports */
 /**
  * Retry-скрипт: добирает недостающие индивидуальные фото для каталога СЫТО.
  * Запускается cron'ом через ~60 мин после первичной загрузки, когда
