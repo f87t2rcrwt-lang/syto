@@ -7,6 +7,10 @@ import { isHardRestriction } from './types';
 import { isKnownRestrictionTag, canonicalRestrictionTag } from './tagMatch';
 import { ALL_RECIPES, allRecipeById } from '../data/recipes';
 import {
+  pickVariety, recordPlacement,
+  type VarietyHistoryEntry,
+} from './recipeVariety';
+import {
   PRODUCTS, DERIVED_ALLERGENS, allergenPresenceFor,
 } from '../data/products';
 import { activityAnchor } from './science';
@@ -503,6 +507,12 @@ function mulberry(seed: number) {
  * Генерация недельного меню — ДВУХФАЗНАЯ СХЕМА (исправление жалобы пользователя
  * «меняешь блюдо одному — меняется меню у всех»).
  *
+ * P1.1: выбор блюд — через pickVariety (recipeVariety.ts): прежнее окно трёх ID
+ *   дополнено взвешенной оценкой пяти уровней разнообразия (основное блюдо →
+ *   белок → гарнир → овощи → тип блюда). Признаки рецептов кэшируются, история
+ *   ведётся раздельно для семьи и каждого человека. Детерминизм сохранён:
+ *   один вызов rand() на выбор, целочисленные веса.
+ *
  * Фаза A (buildBaseWeek): строится базовая неделя БЕЗ замен. Все потоки ГПСЧ
  *   потребляются детерминированно и всегда одинаково. Ранее замена коротко
  *   замыкала выбор (pickWithVariety пропускался), из-за чего последовательность
@@ -563,32 +573,54 @@ function buildBaseWeek(members: Member[], seed: number, mode: PlanMode): Planned
     usedSideByMember[m.id] = { breakfast: [], lunch: [], dinner: [], snack: [] };
   }
 
+  // P1.1: история недели раздельно для «столовых» — семьи и каждого человека.
+  // Одни и те же признаки основного/белка/гарнира не должны повторяться ни у семьи
+  // (общий режим), ни у отдельного человека (личный режим и личные замены).
+  const sharedHist: VarietyHistoryEntry[] = [];
+  const memberHist = new Map<string, VarietyHistoryEntry[]>();
+  for (const m of members) memberHist.set(m.id, []);
+
   const hotSlot = (slot: MealSlot) => slot === 'lunch' || slot === 'dinner';
+
+  // P1.1: конкатенации пулов вынесены из циклов (содержимое постоянное в течение недели)
+  const sideHotFamily = [...hotPoolForFamily(members, 'lunch'), ...hotPoolForFamily(members, 'dinner')];
+  const sideSaladsFamily = saladSidePoolForFamily(members);
+  const memberSideHot = new Map<string, Recipe[]>();
+  const sideHotFor = (m: Member): Recipe[] => {
+    let arr = memberSideHot.get(m.id);
+    if (!arr) {
+      arr = [...hotPoolFor(m, 'lunch'), ...hotPoolFor(m, 'dinner')];
+      memberSideHot.set(m.id, arr);
+    }
+    return arr;
+  };
 
   /**
    * Основное блюдо для обеда/ужина: «горячее» из каталога, а на обед иногда суп.
    * Возвращаем (main, isSoup): к супу обязателен гарнир-«второе», к остальному — по вкусу.
    */
-  const pickHot = (slot: MealSlot, pool: Recipe[], soups: Recipe[], recent: string[], rnd: () => number): Recipe | undefined => {
-    if (slot === 'lunch' && soups.length && rnd() < 0.3) return pickWithVariety(soups, recent, rnd);
-    if (!pool.length) return pickWithVariety(soups, recent, rnd);
-    return pickWithVariety(pool, recent, rnd);
+  const pickHot = (slot: MealSlot, pool: Recipe[], soups: Recipe[], history: VarietyHistoryEntry[], recent: string[], rnd: () => number, day: number): Recipe | undefined => {
+    if (slot === 'lunch' && soups.length && rnd() < 0.3) return pickVariety(soups, { history, day, slot, recentIds: recent, kind: 'main' }, rnd);
+    if (!pool.length) return pickVariety(soups, { history, day, slot, recentIds: recent, kind: 'main' }, rnd);
+    return pickVariety(pool, { history, day, slot, recentIds: recent, kind: 'main' }, rnd);
   };
   /**
    * Дополнение к основному: к супу — «второе» (горячее блюдо), к ужину иногда лёгкий салат.
    * Именно так едят в реальной семье: «суп + котлеты с пюре», «рыба с рисом + салат».
    */
-  const pickSide = (slot: MealSlot, main: Recipe, hot: Recipe[], salads: Recipe[], recent: string[], rnd: () => number): Recipe | undefined => {
-    if (isSoupRecipe(main)) return pickWithVariety(hot.filter((r) => r.id !== main.id && r.kcal100 >= 80 && r.kcal100 <= 190), recent, rnd);
-    if (slot === 'dinner' && salads.length && rnd() < 0.35) return pickWithVariety(salads, recent, rnd);
+  const pickSide = (slot: MealSlot, main: Recipe, hot: Recipe[], salads: Recipe[], history: VarietyHistoryEntry[], recent: string[], rnd: () => number, day: number): Recipe | undefined => {
+    if (isSoupRecipe(main)) return pickVariety(hot.filter((r) => r.id !== main.id && r.kcal100 >= 80 && r.kcal100 <= 190), { history, day, slot, recentIds: recent, kind: 'side' }, rnd);
+    if (slot === 'dinner' && salads.length && rnd() < 0.35) return pickVariety(salads, { history, day, slot, recentIds: recent, kind: 'side' }, rnd);
     return undefined;
   };
 
   /** Личное блюдо участника в слоте: разнообразный выбор из его пула → undefined. */
-  const personalFor = (m: Member, slot: MealSlot): Recipe | undefined => {
+  const personalFor = (m: Member, slot: MealSlot, day: number): Recipe | undefined => {
     const pool = hotSlot(slot) ? hotPoolFor(m, slot) : memberSlotPool(slot, m);
     const recent = usedByMember[m.id][slot];
-    return pickHot(slot, pool, hotSlot(slot) ? soupPoolFor(m) : [], recent, memberRand(m));
+    const picked = pickHot(slot, pool, hotSlot(slot) ? soupPoolFor(m) : [], memberHist.get(m.id)!, recent, memberRand(m), day);
+    if (picked) recordPlacement(memberHist.get(m.id)!, day, slot, 'main', picked);
+    return picked;
   };
 
   const week: PlannedMeal[][] = [];
@@ -603,7 +635,7 @@ function buildBaseWeek(members: Member[], seed: number, mode: PlanMode): Planned
       const sharedPool = sharedPoolSoft.length ? sharedPoolSoft : sharedPoolBase;
       const sharedSoups = mode === 'shared' && slot === 'lunch' ? soupPoolForFamily(members) : [];
 
-      const sharedRecipe = pickHot(slot, sharedPool, sharedSoups, usedShared[slot], rand);
+      const sharedRecipe = pickHot(slot, sharedPool, sharedSoups, sharedHist, usedShared[slot], rand, day);
 
       if (sharedRecipe) {
         const byMember: Record<string, string | null> = {};
@@ -613,9 +645,7 @@ function buildBaseWeek(members: Member[], seed: number, mode: PlanMode): Planned
         const kcalDelta: Record<string, number> = {};
         // Общий гарнир: подбираем из семейно-безопасных, если он вообще нужен
         // «Второе» к супу может быть и обедом, и ужином — это самостоятельное горячее блюдо
-        const sideHot = [...hotPoolForFamily(members, 'lunch'), ...hotPoolForFamily(members, 'dinner')];
-        const sideSalads = saladSidePoolForFamily(members);
-        const sharedSide = pickSide(slot, sharedRecipe, sideHot, sideSalads, usedSharedSide[slot], rand);
+        const sharedSide = pickSide(slot, sharedRecipe, sideHotFamily, sideSaladsFamily, sharedHist, usedSharedSide[slot], rand, day);
         const side = sharedSide
           ? { byMember: {} as Record<string, string | null>, gramsByMember: {} as Record<string, number> }
           : undefined;
@@ -636,6 +666,9 @@ function buildBaseWeek(members: Member[], seed: number, mode: PlanMode): Planned
           usedSharedSide[slot].push(sharedSide.id);
           if (usedSharedSide[slot].length > 3) usedSharedSide[slot].shift();
         }
+        // P1.1: основное и «второе» к супу идут в историю семьи как полноценные основные
+        recordPlacement(sharedHist, day, slot, 'main', sharedRecipe);
+        if (sharedSide) recordPlacement(sharedHist, day, slot, isSoupRecipe(sharedRecipe) ? 'main' : 'side', sharedSide);
         meals.push({ slot, byMember, gramsByMember, shared: true, kcalTargetByMember: kcalTarget, kcalDeltaByMember: kcalDelta, ...(side ? { side } : {}) });
         continue;
       }
@@ -648,11 +681,11 @@ function buildBaseWeek(members: Member[], seed: number, mode: PlanMode): Planned
       let side: PlannedMeal['side'] | undefined;
       let anyDish = false;
       for (const m of members) {
-        const personal = personalFor(m, slot);
+        const personal = personalFor(m, slot, day);
         if (personal) {
           byMember[m.id] = personal.id;
           const personalSide = hotSlot(slot)
-            ? pickSide(slot, personal, [...hotPoolFor(m, 'lunch'), ...hotPoolFor(m, 'dinner')], saladSidePoolFor(m), usedSideByMember[m.id][slot], memberRand(m))
+            ? pickSide(slot, personal, sideHotFor(m), saladSidePoolFor(m), memberHist.get(m.id)!, usedSideByMember[m.id][slot], memberRand(m), day)
             : undefined;
           const solved = solvePortions(m, slot, personal, personalSide ?? null);
           gramsByMember[m.id] = solved.mainG;
@@ -664,6 +697,7 @@ function buildBaseWeek(members: Member[], seed: number, mode: PlanMode): Planned
             side.gramsByMember[m.id] = solved.sideG;
             usedSideByMember[m.id][slot].push(personalSide.id);
             if (usedSideByMember[m.id][slot].length > 3) usedSideByMember[m.id][slot].shift();
+            recordPlacement(memberHist.get(m.id)!, day, slot, isSoupRecipe(personal) ? 'main' : 'side', personalSide);
           }
           usedByMember[m.id][slot].push(personal.id);
           if (usedByMember[m.id][slot].length > 3) usedByMember[m.id][slot].shift();
@@ -886,13 +920,6 @@ export function fridgeAvailableForCart(cart: CartItem[], fridge: FridgeItem[]): 
   return cart
     .map((i) => ({ productId: i.productId, available: Math.min(i.grams, map.get(i.productId) ?? 0) }))
     .filter((x) => x.available > 0);
-}
-
-function pickWithVariety(pool: Recipe[], recent: string[], rand: () => number): Recipe | undefined {
-  if (!pool.length) return undefined;
-  const fresh = pool.filter((r) => !recent.includes(r.id));
-  const from = fresh.length ? fresh : pool;
-  return from[Math.floor(rand() * from.length)];
 }
 
 /** Рецепт участника в слоте (или null). */
