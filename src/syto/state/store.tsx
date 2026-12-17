@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useReducer, type ReactNode, type Dispatch } from 'react';
-import type { AppState, Member, CartItem, Order, Tx, PartnerApp, EatenRecord, ExtraFood, Restriction, SpecialState, Measurement, PlanMode, FavWeek, FridgeItem, WeekHistoryItem, WeekHistorySummary, NotificationSettings } from '../lib/types';
+import type { AppState, Member, CartItem, Order, Tx, PartnerApp, EatenRecord, ExtraFood, Restriction, RestrictionKind, SpecialState, Measurement, PlanMode, FavWeek, FridgeItem, WeekHistoryItem, WeekHistorySummary, NotificationSettings } from '../lib/types';
 import { isHardRestriction } from '../lib/types';
+import { resolveRestrictionTag } from '../lib/tagMatch';
 import { STORES, cartTotal, deliveryFor, POINTS_RATE, REGIONS, regionById, storesInRegion } from '../data/products';
 import { buildWeek, eatenKcalForMember, mealKcalForMember } from '../lib/nutrition';
 
@@ -106,6 +107,35 @@ export function migrate(raw: any): AppState {
   const seeded = seedState();
   const p = (raw && typeof raw === 'object') ? raw as Partial<AppState> & { members?: any[]; orders?: any[]; txs?: any[]; swaps?: Record<string, string> } : {};
 
+  // Допустимые виды ограничений (легаси-данные могли содержать мусор в kind):
+  // неизвестный вид безопаснее считать мягким 'hate', чем жёстким блоком.
+  const RESTRICTION_KINDS: RestrictionKind[] = ['allergy', 'intolerance', 'never', 'religious', 'hate', 'lifestyle', 'temporary'];
+
+  /**
+   * P0.1 — нормализация легаси-тегов ограничений.
+   * Старые версии сохраняли свободный текст («фундук», «  ОРЕХИ  ») как есть.
+   * Совпадение со справочником/синонимами → канонический тег («фундук» → «орехи»):
+   * ограничение начинает честно работать по тегам продуктов.
+   * Нераспознанный текст остаётся как есть: статус блюд по нему — 'unknown'
+   * (защита P0 не ослабляется), а Family.tsx помечает его «не в справочнике».
+   * Точные дубли (тег+вид) схлопываем; операция идемпотентна.
+   */
+  const normalizeRestrictions = (list: Restriction[]): Restriction[] => {
+    const seen = new Set<string>();
+    const out: Restriction[] = [];
+    for (const res of Array.isArray(list) ? list : []) {
+      if (!res || typeof res.tag !== 'string' || !res.tag.trim()) continue;
+      const kind: RestrictionKind = RESTRICTION_KINDS.includes(res.kind) ? res.kind : 'hate';
+      const { tag, matched } = resolveRestrictionTag(res.tag);
+      const finalTag = matched ? tag : res.tag.trim();
+      const key = `${finalTag}|${kind}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({ tag: finalTag, kind });
+    }
+    return out;
+  };
+
   const members: Member[] = (Array.isArray(p.members) ? p.members : []).map((m: any) => {
     let restrictions: Restriction[] = Array.isArray(m.restrictions) ? m.restrictions : [];
     if (!restrictions.length) {
@@ -115,6 +145,7 @@ export function migrate(raw: any): AppState {
         ...(Array.isArray(m.dislikes) ? m.dislikes : []).map((t: string) => ({ tag: t, kind: 'hate' as const })),
       ];
     }
+    restrictions = normalizeRestrictions(restrictions);
     const derived = deriveLists(restrictions);
     const specialStates: SpecialState[] = ['none', 'pregnancy', 'lactation', 'chronic-disease'];
     const measurements: Measurement[] | undefined = Array.isArray(m.measurements)

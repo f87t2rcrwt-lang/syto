@@ -4,7 +4,7 @@ import type {
   FridgeItem,
 } from './types';
 import { isHardRestriction } from './types';
-import { isKnownRestrictionTag } from './tagMatch';
+import { isKnownRestrictionTag, canonicalRestrictionTag } from './tagMatch';
 import { ALL_RECIPES, allRecipeById } from '../data/recipes';
 import {
   PRODUCTS, DERIVED_ALLERGENS, allergenPresenceFor,
@@ -107,22 +107,26 @@ function recipeTagSetFor(r: Recipe): Set<string> {
  * честный 'unknown', который жёсткие ограничения НЕ пропускают.
  */
 export function recipeAllergenStatus(r: Recipe, tag: string): AllergenStatus {
+  // P0.1: синонимы канонизируются («фундук» → «орехи») — сохранённый старый
+  // тег обязан давать тот же статус, что и его канонический справочник.
+  // Нераспознанный текст остаётся как есть и по-прежнему даёт 'unknown'.
+  const t = canonicalRestrictionTag(tag);
   const tagSet = recipeTagSetFor(r);
-  if (tagSet.has(tag)) return 'contains';
-  const derived = DERIVED_ALLERGENS[tag] ?? [];
+  if (tagSet.has(t)) return 'contains';
+  const derived = DERIVED_ALLERGENS[t] ?? [];
   if (derived.some((pid) => tagSet.has(pid))) return 'contains';
   let anyUnknown = false;
   let anyMay = false;
   for (const ing of r.ingredients) {
     const p = PRODUCTS.find((x) => x.id === ing.productId);
     if (!p) { anyUnknown = true; continue; }
-    const st = allergenPresenceFor(p, tag);
+    const st = allergenPresenceFor(p, t);
     if (st === 'contains') return 'contains';
     if (st === 'may-contain') anyMay = true;
     if (st === 'unknown') anyUnknown = true;
   }
   if (anyMay) return 'may-contain';
-  return anyUnknown || !isKnownRestrictionTag(tag) ? 'unknown' : 'verified-free';
+  return anyUnknown || !isKnownRestrictionTag(t) ? 'unknown' : 'verified-free';
 }
 
 /** Причина блокировки: restriction, бьющий в рецепт (жёсткие/все виды — см. параметр). */
@@ -317,16 +321,19 @@ export function hardConflictForProduct(p: Product | undefined, m: Member): strin
   };
   for (const res of m.restrictions ?? []) {
     if (!isHardRestriction(res.kind)) continue;
+    // P0.1: синоним канонизируется («фундук» → «орехи») — проверка по канону,
+    // в причине показываем то, что сохранил пользователь.
+    const cTag = canonicalRestrictionTag(res.tag);
     let st: AllergenStatus;
     let extra = '';
     if (!p) {
       st = 'unknown';
       extra = ' (состав не подтверждён)';
-    } else if (!isKnownRestrictionTag(res.tag)) {
+    } else if (!isKnownRestrictionTag(cTag)) {
       st = 'unknown';
       extra = ' (нет в справочнике — состав не проверен)';
     } else {
-      st = allergenPresenceFor(p, res.tag);
+      st = allergenPresenceFor(p, cTag);
       extra =
         st === 'may-contain' ? ' (возможные следы)' :
         st === 'unknown' ? ' (состав не подтверждён)' : '';
@@ -601,6 +608,9 @@ function buildBaseWeek(members: Member[], seed: number, mode: PlanMode): Planned
       if (sharedRecipe) {
         const byMember: Record<string, string | null> = {};
         const gramsByMember: Record<string, number> = {};
+        // P0.1: факт и отклонение калорийности не теряются — попадают в PlannedMeal для UI
+        const kcalTarget: Record<string, number> = {};
+        const kcalDelta: Record<string, number> = {};
         // Общий гарнир: подбираем из семейно-безопасных, если он вообще нужен
         // «Второе» к супу может быть и обедом, и ужином — это самостоятельное горячее блюдо
         const sideHot = [...hotPoolForFamily(members, 'lunch'), ...hotPoolForFamily(members, 'dinner')];
@@ -613,6 +623,8 @@ function buildBaseWeek(members: Member[], seed: number, mode: PlanMode): Planned
           byMember[m.id] = sharedRecipe.id;
           const solved = solvePortions(m, slot, sharedRecipe, sharedSide ?? null);
           gramsByMember[m.id] = solved.mainG;
+          kcalTarget[m.id] = solved.targetKcal;
+          kcalDelta[m.id] = solved.deltaKcal;
           if (side) {
             side.byMember[m.id] = sharedSide!.id;
             side.gramsByMember[m.id] = solved.sideG;
@@ -624,13 +636,15 @@ function buildBaseWeek(members: Member[], seed: number, mode: PlanMode): Planned
           usedSharedSide[slot].push(sharedSide.id);
           if (usedSharedSide[slot].length > 3) usedSharedSide[slot].shift();
         }
-        meals.push({ slot, byMember, gramsByMember, shared: true, ...(side ? { side } : {}) });
+        meals.push({ slot, byMember, gramsByMember, shared: true, kcalTargetByMember: kcalTarget, kcalDeltaByMember: kcalDelta, ...(side ? { side } : {}) });
         continue;
       }
 
       // --- Общего безопасного нет (или режим 'personal'): индивидуальные блюда ---
       const byMember: Record<string, string | null> = {};
       const gramsByMember: Record<string, number> = {};
+      const kcalTarget: Record<string, number> = {}; // P0.1: отклонение калорийности не теряется
+      const kcalDelta: Record<string, number> = {};
       let side: PlannedMeal['side'] | undefined;
       let anyDish = false;
       for (const m of members) {
@@ -642,6 +656,8 @@ function buildBaseWeek(members: Member[], seed: number, mode: PlanMode): Planned
             : undefined;
           const solved = solvePortions(m, slot, personal, personalSide ?? null);
           gramsByMember[m.id] = solved.mainG;
+          kcalTarget[m.id] = solved.targetKcal;
+          kcalDelta[m.id] = solved.deltaKcal;
           if (personalSide) {
             side ??= { byMember: {}, gramsByMember: {} };
             side.byMember[m.id] = personalSide.id;
@@ -662,6 +678,8 @@ function buildBaseWeek(members: Member[], seed: number, mode: PlanMode): Planned
         byMember,
         gramsByMember,
         shared: false,
+        kcalTargetByMember: kcalTarget,
+        kcalDeltaByMember: kcalDelta,
         ...(side ? { side } : {}),
         empty: !anyDish,
         emptyReason: anyDish
@@ -718,6 +736,8 @@ function applySwapsToWeek(
       const sideR = meal.side ? allRecipeById(meal.side.byMember[m.id]) : null;
       const solved = solvePortions(m, meal.slot, r, sideR);
       meal.gramsByMember[m.id] = solved.mainG;
+      meal.kcalTargetByMember = { ...meal.kcalTargetByMember, [m.id]: solved.targetKcal }; // P0.1
+      meal.kcalDeltaByMember = { ...meal.kcalDeltaByMember, [m.id]: solved.deltaKcal }; // P0.1
       if (meal.side && sideR) meal.side.gramsByMember[m.id] = solved.sideG;
     }
     recomputeMealFlags(meal, members);
@@ -737,6 +757,8 @@ function applySwapsToWeek(
     const sideR = meal.side ? allRecipeById(meal.side.byMember[m.id]) : null;
     const solved = solvePortions(m, meal.slot, r, sideR);
     meal.gramsByMember[m.id] = solved.mainG;
+    meal.kcalTargetByMember = { ...meal.kcalTargetByMember, [m.id]: solved.targetKcal }; // P0.1
+    meal.kcalDeltaByMember = { ...meal.kcalDeltaByMember, [m.id]: solved.deltaKcal }; // P0.1
     if (meal.side && sideR) meal.side.gramsByMember[m.id] = solved.sideG;
     recomputeMealFlags(meal, members);
   }
@@ -931,6 +953,31 @@ export function mealKcalForMember(meal: PlannedMeal, memberId: string): number {
   const r = mealForMember(meal, memberId);
   if (!r) return 0;
   return Math.round(((meal.gramsByMember[memberId] ?? 0) * r.kcal100) / 100) + mealSideKcalForMember(meal, memberId);
+}
+
+/**
+ * P0.1: целевая калорийность слота для человека (ккал) — если известна.
+ * Для недель, сгенерированных до P0.1, поля отсутствуют → undefined.
+ */
+export function mealKcalTargetForMember(meal: PlannedMeal, memberId: string): number | undefined {
+  return meal.kcalTargetByMember?.[memberId];
+}
+
+/**
+ * P0.1: отклонение фактической калорийности слота от цели (ккал, факт − цель).
+ * Отрицательное — недобор (реалистичный диапазон порций не позволяет достичь
+ * цели: UI обязан показывать это, а не делать вид, что цель достигнута).
+ */
+export function mealKcalDeltaForMember(meal: PlannedMeal, memberId: string): number | undefined {
+  return meal.kcalDeltaByMember?.[memberId];
+}
+
+/** Показывать ли отклонение: заметное (≥ 50 ккал и ≥ 10% цели) — чтобы не шуметь мелочью. */
+export function kcalDeltaVisible(meal: PlannedMeal, memberId: string): boolean {
+  const delta = mealKcalDeltaForMember(meal, memberId);
+  if (delta === undefined) return false;
+  const target = mealKcalTargetForMember(meal, memberId) ?? 0;
+  return Math.abs(delta) >= 50 && Math.abs(delta) >= target * 0.1;
 }
 
 /** Суммарные граммы приёма человека (основное + дополнение). */

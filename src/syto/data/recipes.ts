@@ -1146,7 +1146,7 @@ for (const r of RECIPES) {
   else if (r.slot === 'lunch' || r.slot === 'dinner') r.tags.push('горячее');
 }
 
-/** Авторские рецепты (68) + сгенерированный каталог (1000) = полный каталог блюд. */
+/** Авторские рецепты (68) + сгенерированный каталог (1820, все составные комбинации — P0.1) = полный каталог блюд. */
 export const ALL_RECIPES: Recipe[] = [...RECIPES, ...CATALOG];
 const RECIPE_INDEX = new Map(ALL_RECIPES.map((r) => [r.id, r]));
 

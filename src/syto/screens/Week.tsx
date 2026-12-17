@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useToast } from '../components/ui';
 import DishPhoto from '../components/DishPhoto';
 import Avatar from '../components/Avatar';
+import KcalDelta from '../components/KcalDelta';
 import { SwapSheet, type SwapTarget } from '../components/SwapSheet';
 import ArchiveSheet from '../components/ArchiveSheet';
 import { useStore } from '../state/store';
@@ -307,6 +308,7 @@ export default function Week({ go }: { go: (tab: string) => void }) {
                                   <div className="day-meal-meta">
                                     <span>{mealTotalGramsForMember(meal, viewMember.id)} г</span>
                                     <span>{mealKcalForMember(meal, viewMember.id)} ккал</span>
+                                    <KcalDelta meal={meal} memberId={viewMember.id} />
                                   </div>
                                 </div>
                               </button>
@@ -347,7 +349,7 @@ export default function Week({ go }: { go: (tab: string) => void }) {
                                 <b>{sharedR.title}</b>
                                 <div className="day-meal-meta">
                                   {state.members.map((m) => (
-                                    <span key={m.id} title={`${mealKcalForMember(meal, m.id)} ккал`}>{m.emoji} {mealTotalGramsForMember(meal, m.id)} г · {mealKcalForMember(meal, m.id)} ккал</span>
+                                    <span key={m.id} title={`${mealKcalForMember(meal, m.id)} ккал`}>{m.emoji} {mealTotalGramsForMember(meal, m.id)} г · {mealKcalForMember(meal, m.id)} ккал <KcalDelta meal={meal} memberId={m.id} /></span>
                                   ))}
                                 </div>
                               </div>
@@ -394,6 +396,7 @@ export default function Week({ go }: { go: (tab: string) => void }) {
                                     <Avatar member={m} size={22} />
                                     <b>{r ? r.title : '⚠️ нет безопасного блюда'}</b>
                                     <span className="hint">{r ? `${mealTotalGramsForMember(meal, m.id)} г · ${mealKcalForMember(meal, m.id)} ккал` : ''}</span>
+                                    {r && <KcalDelta meal={meal} memberId={m.id} />}
                                   </button>
                                   {r && (
                                     <button className="swap-btn" onClick={() => setSwap({ day, slot: meal.slot, scope: m.id })} title={`Заменить для ${m.name}`}>⇄</button>

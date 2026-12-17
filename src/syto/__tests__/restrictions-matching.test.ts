@@ -109,7 +109,17 @@ describe('resolveRestrictionTag — неизвестный продукт', () =
   });
   test('нераспознанный тег не считается известным справочнику', () => {
     expect(isKnownRestrictionTag('манго')).toBe(false);
-    expect(isKnownRestrictionTag('фундук')).toBe(false);
+    expect(isKnownRestrictionTag('личчи')).toBe(false);
+  });
+  test('P0.1: «фундук» — точный синоним «орехи» (легаси-совместимость, бывший unknown)', () => {
+    // В P0 «фундук» был вне справочника и давал 'unknown' (выметал меню жёстким
+    // ограничением). В P0.1 он подтверждён точным синонимом канона «орехи»:
+    // название прямо присутствует в подсказке каталога аллергенов.
+    expect(resolveRestrictionTag('фундук')).toEqual({ tag: 'орехи', matched: true });
+    expect(isKnownRestrictionTag('фундук')).toBe(true);
+    // неизвестные произвольные теги по-прежнему unknown — защита не ослаблена
+    expect(isKnownRestrictionTag('манго')).toBe(false);
+    expect(isKnownRestrictionTag('личчи')).toBe(false);
   });
 });
 
@@ -119,7 +129,10 @@ describe('P0: строгое ограничение с неизвестным п
   test('статус любого рецепта по неизвестному тегу — unknown (НЕ verified-free)', () => {
     const clean = RECIPES[0];
     expect(recipeAllergenStatus(clean, 'манго')).toBe('unknown');
-    expect(recipeAllergenStatus(clean, 'фундук')).toBe('unknown');
+    expect(recipeAllergenStatus(clean, 'личчи')).toBe('unknown');
+    // P0.1: «фундук» больше не unknown — он канонизируется в «орехи» и даёт
+    // честный статус по проверенному составу (см. legacy-restrictions-compat.test.ts)
+    expect(recipeAllergenStatus(clean, 'фундук')).not.toBe('unknown');
   });
   test('жёсткое ограничение с неизвестным тегом блокирует ВСЕ рецепты (состав не проверен)', () => {
     const m = baseMember({ restrictions: [{ tag: 'манго', kind: 'allergy' }] });

@@ -3,6 +3,7 @@ import Shader from '../components/Shader';
 import Tilt from '../components/Tilt';
 import DishPhoto from '../components/DishPhoto';
 import Avatar from '../components/Avatar';
+import KcalDelta from '../components/KcalDelta';
 import TargetsSheet from '../components/TargetsSheet';
 import { Ring, useToast } from '../components/ui';
 import { useStore } from '../state/store';
@@ -388,7 +389,7 @@ export default function Today({ go }: { go: (tab: string) => void }) {
                           <span>⏱ {sharedR.time} мин</span>
                           {state.members.map((m) => (
                             <span key={m.id} className="meal-kcal" title={`${mealTotalGramsForMember(meal, m.id)} г`}>
-                              {m.emoji} {mealKcalForMember(meal, m.id)} ккал · {mealTotalGramsForMember(meal, m.id)} г
+                              {m.emoji} {mealKcalForMember(meal, m.id)} ккал · {mealTotalGramsForMember(meal, m.id)} г <KcalDelta meal={meal} memberId={m.id} />
                             </span>
                           ))}
                         </div>

@@ -30,9 +30,9 @@ describe('целостность каталога — идентификатор
     const ids = ALL_RECIPES.map((r) => r.id);
     expect(new Set(ids).size).toBe(ids.length);
   });
-  test('каталог содержит ровно 1000 сгенерированных блюд + 68 авторских', () => {
-    expect(CATALOG.length).toBe(1000);
-    expect(ALL_RECIPES.length).toBe(1068);
+  test('каталог содержит 1820 сгенерированных блюд (все составные комбинации, P0.1) + 68 авторских', () => {
+    expect(CATALOG.length).toBe(1820);
+    expect(ALL_RECIPES.length).toBe(1888);
   });
   test('каждый ingredient.productId существует в справочнике продуктов', () => {
     const productIds = new Set(PRODUCTS.map((p) => p.id));
@@ -76,18 +76,20 @@ describe('распределение составных тарелок равн�
     }
     expect(fullByMain.size).toBe(22); // все основные блюда представлены
     const counts = [...fullByMain.values()];
-    // Раньше: первые 5 основных — 48 полных тарелок, остальные — 0. Теперь — всем по чуть-чуть.
-    expect(Math.min(...counts)).toBeGreaterThanOrEqual(10);
-    expect(Math.max(...counts)).toBeLessThanOrEqual(11);
+    // P0.1: генерируются ВСЕ 22×16×3 комбинации — распределение идеально (48 у каждого).
+    // Стабильность ID прежних рецептов важнее компактности каталога (обрезка slice в 1569794
+    // удаляла 181 ID и ломала сохранённые замены — см. id-stability.test.ts).
+    expect(Math.min(...counts)).toBe(48);
+    expect(Math.max(...counts)).toBe(48);
   });
-  test('вариации на основное блюдо распределены без перекоса (35–36 у каждого)', () => {
+  test('вариации на основное блюдо распределены без перекоса (по 73 у каждого)', () => {
     const byMain = new Map<string, number>();
     for (const r of CATALOG.filter((x) => x.parts)) {
       byMain.set(r.parts!.main, (byMain.get(r.parts!.main) ?? 0) + 1);
     }
     const counts = [...byMain.values()];
-    expect(Math.min(...counts)).toBeGreaterThanOrEqual(35);
-    expect(Math.max(...counts)).toBeLessThanOrEqual(36);
+    expect(Math.min(...counts)).toBe(73); // 16 гарниров + 9 салатов + 48 полных тарелок
+    expect(Math.max(...counts)).toBe(73);
   });
 });
 
