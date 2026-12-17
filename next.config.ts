@@ -5,9 +5,8 @@ const nextConfig: NextConfig = {
   // NEXT_DIST_DIR позволяет проверить прод-сборку в изолированной папке,
   // не затирая .next работающего dev-сервера (проверка деплоя).
   distDir: process.env.NEXT_DIST_DIR || ".next",
-  typescript: {
-    ignoreBuildErrors: true,
-  },
+  // typescript.ignoreBuildErrors удалён (P0): проверка типов снова обязательна
+  // при сборке — проект проходит `tsc --noEmit` без ошибок, скрывать нечего.
   reactStrictMode: false,
   async headers() {
     return [

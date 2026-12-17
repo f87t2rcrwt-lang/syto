@@ -11,11 +11,24 @@ import {
 } from '../lib/nutrition';
 import { activityAnchor, kcalReliability, populationMacroGuides } from '../lib/science';
 import { PRODUCTS, SOFT_TAGS, ALLERGEN_CATALOG, DEMO_ALLERGEN_SOURCE, ALLERGEN_SOURCE_LABELS } from '../data/products';
+import { resolveRestrictionTag, isKnownRestrictionTag } from '../lib/tagMatch';
 import { KCAL } from '../lib/dishArt';
 import { MacroBar } from '../components/ui';
 import Avatar, { roleLabel } from '../components/Avatar';
 
 const EMOJIS = ['👩', '👨', '👧', '👦', '👵', '👴', '🧑', '👶'];
+
+/** Человекочитаемая метка тега ограничения: каталог аллергенов → название продукта → исходный текст. */
+function labelForTag(tag: string): string {
+  return ALLERGEN_CATALOG.find((a) => a.tag === tag)?.label
+    ?? PRODUCTS.find((p) => p.id === tag)?.name
+    ?? tag;
+}
+
+/** Явное состояние нераспознанного ограничения (P0): пользователь должен видеть, что состав по этому тегу не проверяется. */
+function unresolvedNote(tag: string): string | null {
+  return isKnownRestrictionTag(tag) ? null : 'нет в справочнике — состав по этому тегу не проверяется';
+}
 // PAL-якоря EFSA 2013 (см. lib/science.ts, реестр 'efsa-2013-pal'). Старые значения 1.2/1.375/1.55/1.725
 // из сохранённых данных при расчёте автоматически приводятся к ближайшему якорю.
 const ACTIVITIES = [
@@ -117,6 +130,18 @@ export function FamilySheet({
     });
   };
 
+  /** Ввод своего жёсткого ограничения: нормализация + сопоставление со справочником (P0). */
+  const [hardTagHint, setHardTagHint] = useState<string | null>(null);
+  const addHardFromInput = (raw: string) => {
+    const { tag, matched } = resolveRestrictionTag(raw);
+    toggleHard(tag);
+    setHardTagHint(
+      matched
+        ? null
+        : `«${tag}» нет в справочнике продуктов — состав блюд по этому ограничению проверить нельзя, поэтому блюда будут помечаться непроверенными и не попадут в строгий рацион. Используйте чипы из списка выше, чтобы выбрать подтверждённый вариант.`,
+    );
+  };
+
   const toggleSoft = (tag: string) => {
     if (!editing) return;
     const list = editing.restrictions ?? [];
@@ -125,6 +150,18 @@ export function FamilySheet({
       ...editing,
       restrictions: has ? list.filter((r) => r !== has) : [...list, { tag, kind: 'hate' }],
     });
+  };
+
+  /** Ввод своего мягкого ограничения: та же нормализация (P0). */
+  const [softTagHint, setSoftTagHint] = useState<string | null>(null);
+  const addSoftFromInput = (raw: string) => {
+    const { tag, matched } = resolveRestrictionTag(raw);
+    toggleSoft(tag);
+    setSoftTagHint(
+      matched
+        ? null
+        : `«${tag}» нет в справочнике продуктов — автоподбор пока не распознаёт этот продукт в составе блюд, ограничение заработает, когда в каталоге появится продукт с этим тегом.`,
+    );
   };
 
   const setKind = (tag: string, kind: RestrictionKind) => {
@@ -365,7 +402,7 @@ export function FamilySheet({
               <div className="restriction-list">
                 {hardList.map((r) => (
                   <div key={r.tag} className="restriction-row">
-                    <b>{ALLERGEN_CATALOG.find((a) => a.tag === r.tag)?.label ?? r.tag}</b>
+                    <b>{labelForTag(r.tag)}{unresolvedNote(r.tag) ? <span className="tag tag-warn" style={{ marginLeft: 6 }}>не в справочнике</span> : null}</b>
                     <div className="restriction-kinds">
                       {HARD_KINDS.map((k) => (
                         <button
@@ -381,17 +418,18 @@ export function FamilySheet({
               </div>
             )}
           </Field>
-          <Field label="Свой вариант" hint="Чего нет в списке: впишите и нажмите Enter — добавится в «строго исключить»">
+          <Field label="Свой вариант" hint="Чего нет в списке: впишите и нажмите Enter — добавится в «строго исключить». Названия сопоставляются со справочником продуктов.">
             <input
-              placeholder="Например: кинза"
+              placeholder="Например: креветки"
               onKeyDown={(e) => {
                 const el = e.currentTarget;
                 if (e.key === 'Enter' && el.value.trim()) {
-                  toggleHard(el.value.trim());
+                  addHardFromInput(el.value);
                   el.value = '';
                 }
               }}
             />
+            {hardTagHint && <p className="hint" style={{ color: '#b45309' }}>{hardTagHint}</p>}
           </Field>
 
           {/* ===== Мягкие ограничения ===== */}
@@ -411,12 +449,13 @@ export function FamilySheet({
               onKeyDown={(e) => {
                 const el = e.currentTarget;
                 if (e.key === 'Enter' && el.value.trim()) {
-                  toggleSoft(el.value.trim());
+                  addSoftFromInput(el.value);
                   el.value = '';
                 }
               }}
               style={{ marginTop: 8 }}
             />
+            {softTagHint && <p className="hint" style={{ color: '#b45309' }}>{softTagHint}</p>}
           </Field>
 
           <div className="btn-row">

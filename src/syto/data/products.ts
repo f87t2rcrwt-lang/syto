@@ -401,7 +401,9 @@ export const ALLERGEN_STATUS_LABELS: Record<AllergenStatus, string> = {
  */
 export function allergenPresenceFor(p: Product, tag: string): AllergenStatus {
   const derived = DERIVED_ALLERGENS[tag] ?? [];
-  if (p.tags.includes(tag) || derived.includes(p.id)) return 'contains';
+  // Тег-идентификатор продукта: ограничение конкретным продуктом (P0) —
+  // сам продукт всегда «содержит» сам себя.
+  if (p.tags.includes(tag) || p.id === tag || derived.includes(p.id)) return 'contains';
   if (p.mayContain?.includes(tag)) return 'may-contain';
   if (!p.compositionKnown) return 'unknown';
   return 'verified-free';

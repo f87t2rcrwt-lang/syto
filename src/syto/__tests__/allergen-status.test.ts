@@ -289,18 +289,22 @@ describe('Индивидуальные аллергены и конкретны�
     expect(allergenPresenceFor(fake, 'кинза')).toBe('contains');
     expect(hardConflictForProduct(fake, m)).toBeDefined();
   });
-  test('конкретный орех: пользователь может ограничить отдельный продукт, а не всю категорию', () => {
-    // ТЗ п.11: не объединять орехи в одну категорию без возможности уточнения.
-    // Пользователь добавляет «фундук» как свой тег: пока продукты не помечены этим тегом,
-    // блокировка не сработает (честно), и это расширяемо без изменения бизнес-логики.
+  test('конкретный орех вне справочника: жёсткое ограничение НЕ считается проверенно-свободным (P0)', () => {
+    // ТЗ п.11: пользователь может ограничить отдельный продукт, а не всю категорию.
+    // P0-мандат: «фундук» не совпадает ни с одним тегом/продуктом справочника —
+    // отсутствие совпадения НЕ доказывает отсутствие аллергена, поэтому статус
+    // 'unknown', а не 'verified-free': конфликт корзины показывается честно.
     const m = baseMember({ restrictions: [{ tag: 'фундук', kind: 'allergy' }] });
     const walnut = PRODUCTS.find((p) => p.id === 'walnut')!;
-    // грецкий орех не помечен «фундук» — честный verified-free
-    expect(hardConflictForProduct(walnut, m)).toBeUndefined();
-    // но если пометить — заблокируется:
+    // грецкий орех не помечен «фундук» — но и не «проверенно свободен»: unknown
+    const reason = hardConflictForProduct(walnut, m);
+    expect(reason).toBeDefined();
+    expect(reason).toContain('фундук');
+    expect(reason).toContain('нет в справочнике');
+    // но если продукт пометить этим тегом — становится прямым contains:
     const original = walnut.tags;
     walnut.tags = [...original, 'фундук'];
-    expect(hardConflictForProduct(walnut, m)).toBeDefined();
+    expect(hardConflictForProduct(walnut, m)).toContain('фундук');
     walnut.tags = original;
   });
 });

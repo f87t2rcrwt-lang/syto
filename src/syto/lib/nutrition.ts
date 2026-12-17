@@ -4,6 +4,7 @@ import type {
   FridgeItem,
 } from './types';
 import { isHardRestriction } from './types';
+import { isKnownRestrictionTag } from './tagMatch';
 import { ALL_RECIPES, allRecipeById } from '../data/recipes';
 import {
   PRODUCTS, DERIVED_ALLERGENS, allergenPresenceFor,
@@ -99,6 +100,11 @@ function recipeTagSetFor(r: Recipe): Set<string> {
  * Приоритет: содержит (прямой/производный) → может содержать (mayContain ингредиента)
  * → состав неизвестен (неизвестный ингредиент) → не обнаружен в проверенном составе.
  * 'verified-free' НЕ означает абсолютную безопасность.
+ *
+ * P0: тег вне справочника (пользователь ввёл произвольное название, не совпавшее
+ * ни с одним продуктом/категорией) НЕ даёт 'verified-free' — отсутствие совпадения
+ * не доказывает отсутствие аллергена (справочник тегов неполон). Такой тег даёт
+ * честный 'unknown', который жёсткие ограничения НЕ пропускают.
  */
 export function recipeAllergenStatus(r: Recipe, tag: string): AllergenStatus {
   const tagSet = recipeTagSetFor(r);
@@ -116,7 +122,7 @@ export function recipeAllergenStatus(r: Recipe, tag: string): AllergenStatus {
     if (st === 'unknown') anyUnknown = true;
   }
   if (anyMay) return 'may-contain';
-  return anyUnknown ? 'unknown' : 'verified-free';
+  return anyUnknown || !isKnownRestrictionTag(tag) ? 'unknown' : 'verified-free';
 }
 
 /** Причина блокировки: restriction, бьющий в рецепт (жёсткие/все виды — см. параметр). */
@@ -197,26 +203,43 @@ export function hotPoolFor(member: Member, slot: MealSlot = 'dinner'): Recipe[] 
     return softFree.length ? softFree : pool;
   });
 }
+/**
+ * Семейный пул горячих блюд: жёстко-безопасный для ВСЕХ, с приоритетом блюд,
+ * которые не бьют мягкие ограничения никого. Если мягко-свободных нет —
+ * fallback на весь жёстко-безопасный пул (P0: мягкие ограничения
+ * учитывались только в личных пулах — супы/второе/салаты семьи их теряли).
+ */
 export function hotPoolForFamily(members: Member[], slot: MealSlot = 'dinner'): Recipe[] {
-  return cachedPool(`hotF:${slot}:${familySig(members)}`, () =>
-    ALL_RECIPES.filter((r) => r.slot === slot && r.tags.includes('горячее') && members.every((m) => !blockedFor(r, m))));
+  return cachedPool(`hotF:${slot}:${familySig(members)}`, () => {
+    const pool = ALL_RECIPES.filter((r) => r.slot === slot && r.tags.includes('горячее') && members.every((m) => !blockedFor(r, m)));
+    const softFree = pool.filter((r) => members.every((m) => !softBlockedFor(r, m)));
+    return softFree.length ? softFree : pool;
+  });
 }
 export function soupPoolFor(member: Member): Recipe[] {
   return cachedPool(`soup:${memberSig(member)}`, () =>
     ALL_RECIPES.filter((r) => isSoupRecipe(r) && !blockedFor(r, member) && !softBlockedFor(r, member)));
 }
+/** Семейный пул супов: жёстко-безопасный для всех + приоритет мягко-свободных (см. hotPoolForFamily). */
 export function soupPoolForFamily(members: Member[]): Recipe[] {
-  return cachedPool(`soupF:${familySig(members)}`, () =>
-    ALL_RECIPES.filter((r) => isSoupRecipe(r) && members.every((m) => !blockedFor(r, m))));
+  return cachedPool(`soupF:${familySig(members)}`, () => {
+    const pool = ALL_RECIPES.filter((r) => isSoupRecipe(r) && members.every((m) => !blockedFor(r, m)));
+    const softFree = pool.filter((r) => members.every((m) => !softBlockedFor(r, m)));
+    return softFree.length ? softFree : pool;
+  });
 }
 /** Лёгкие салаты-дополнения к ужину (салат или гарнир-салат). */
 export function saladSidePoolFor(member: Member): Recipe[] {
   return cachedPool(`salad:${memberSig(member)}`, () =>
     ALL_RECIPES.filter((r) => isSaladRecipe(r) && r.kcal100 <= 160 && !blockedFor(r, member) && !softBlockedFor(r, member)));
 }
+/** Семейный пул салатов: жёстко-безопасный для всех + приоритет мягко-свободных (см. hotPoolForFamily). */
 export function saladSidePoolForFamily(members: Member[]): Recipe[] {
-  return cachedPool(`saladF:${familySig(members)}`, () =>
-    ALL_RECIPES.filter((r) => isSaladRecipe(r) && r.kcal100 <= 160 && members.every((m) => !blockedFor(r, m))));
+  return cachedPool(`saladF:${familySig(members)}`, () => {
+    const pool = ALL_RECIPES.filter((r) => isSaladRecipe(r) && r.kcal100 <= 160 && members.every((m) => !blockedFor(r, m)));
+    const softFree = pool.filter((r) => members.every((m) => !softBlockedFor(r, m)));
+    return softFree.length ? softFree : pool;
+  });
 }
 
 /**
@@ -285,6 +308,7 @@ export function blockReason(r: Recipe, member: Member): string | undefined {
 /**
  * Конфликт отдельного ПРОДУКТА с жёсткими ограничениями человека (для корзины/дневника).
  * Возвращает человекочитаемую строку причины или undefined.
+ * P0: тег ограничения вне справочника → 'unknown' (состав по нему не проверен).
  */
 export function hardConflictForProduct(p: Product | undefined, m: Member): string | undefined {
   const kindLabel: Record<string, string> = {
@@ -293,11 +317,21 @@ export function hardConflictForProduct(p: Product | undefined, m: Member): strin
   };
   for (const res of m.restrictions ?? []) {
     if (!isHardRestriction(res.kind)) continue;
-    const st = p ? allergenPresenceFor(p, res.tag) : 'unknown';
-    if (st !== 'verified-free') {
-      const extra =
+    let st: AllergenStatus;
+    let extra = '';
+    if (!p) {
+      st = 'unknown';
+      extra = ' (состав не подтверждён)';
+    } else if (!isKnownRestrictionTag(res.tag)) {
+      st = 'unknown';
+      extra = ' (нет в справочнике — состав не проверен)';
+    } else {
+      st = allergenPresenceFor(p, res.tag);
+      extra =
         st === 'may-contain' ? ' (возможные следы)' :
         st === 'unknown' ? ' (состав не подтверждён)' : '';
+    }
+    if (st !== 'verified-free') {
       return `${kindLabel[res.kind] ?? 'ограничение'}: ${res.tag}${extra}`;
     }
   }
@@ -744,12 +778,44 @@ export function portionGrams(m: Member, slot: MealSlot, recipe: Recipe): number 
  * Порции «основное + дополнение» под норму слота: делим энергию слота между блюдами
  * (суп 38% / второе 62%; основное 62% / гарнир 38%; основное 80% / салат 20%),
  * затем ограничиваем каждое реалистичным диапазоном граммов.
+ *
+ * P0-исправления:
+ *  1. Дополнение больше НЕ «добирается» вверх до минимальной порции, когда после
+ *     основного в бюджете слота не хватает калорий даже на него — раньше sideG
+ *     клампился вверх до sLo и калорийность дополнения выходила ЗА расчётный бюджет.
+ *     Теперь: если остаток бюджета < минимума дополнения, дополнение не подаётся
+ *     (sideG = 0; mealSideForMember трактует 0 г как отсутствие дополнения).
+ *  2. Возвращается фактическая калорийность (mainKcal/sideKcal) и отклонение от
+ *     цели (deltaKcal = факт − цель). Если максимальная граммовка не позволяет
+ *     достичь цели, deltaKcal отрицательный — вызывающий код НЕ должен обещать
+ *     достижение калорийной цели, когда диапазон порций его не допускает.
  */
+export interface PortionSolution {
+  mainG: number;
+  sideG: number;
+  /** Фактическая калорийность основного/дополнения (ккал). */
+  mainKcal: number;
+  sideKcal: number;
+  /** Целевая калорийность слота с учётом аппетита (ккал). */
+  targetKcal: number;
+  /** Отклонение: факт − цель (положительное — перебор, отрицательное — недобор). */
+  deltaKcal: number;
+}
+
 export function solvePortions(
   m: Member, slot: MealSlot, main: Recipe, side: Recipe | null,
-): { mainG: number; sideG: number } {
-  if (!side) return { mainG: portionGrams(m, slot, main), sideG: 0 };
+): PortionSolution {
   const target = memberKcal(m) * SLOT_SHARE[slot] * appetiteOf(m);
+  const targetRounded = Math.round(target);
+  if (!side) {
+    const mainG = portionGrams(m, slot, main);
+    const mainKcal = (mainG * main.kcal100) / 100;
+    return {
+      mainG, sideG: 0,
+      mainKcal: Math.round(mainKcal), sideKcal: 0,
+      targetKcal: targetRounded, deltaKcal: Math.round(mainKcal - target),
+    };
+  }
   const soup = isSoupRecipe(main);
   const salad = isSaladRecipe(side);
   const mainShare = soup ? 0.38 : salad ? 0.8 : 0.62;
@@ -757,8 +823,22 @@ export function solvePortions(
   const mainG = Math.round(Math.min(mHi, Math.max(mLo, ((target * mainShare) / Math.max(1, main.kcal100)) * 100)));
   const mainKcal = (mainG * main.kcal100) / 100;
   const [sLo, sHi] = salad ? [60, 200] : soup ? [150, 450] : [80, 350];
-  const sideG = Math.round(Math.min(sHi, Math.max(sLo, ((target - mainKcal) / Math.max(1, side.kcal100)) * 100)));
-  return { mainG, sideG };
+  const remaining = target - mainKcal;
+  const sideMinKcal = (sLo * side.kcal100) / 100;
+  let sideG = 0;
+  if (remaining >= sideMinKcal) {
+    // Бюджета хватает минимум на реалистичную порцию: подбираем её. Floor (не round):
+    // калорийность дополнения гарантированно НЕ выходит за остаток бюджета.
+    sideG = Math.min(sHi, Math.max(sLo, Math.floor((remaining / Math.max(1, side.kcal100)) * 100)));
+  }
+  // remaining < sideMinKcal (в т.ч. отрицательный): дополнение не подаём —
+  // раньше sideG клампился вверх до sLo и добавлял калории сверх бюджета.
+  const sideKcal = (sideG * side.kcal100) / 100;
+  return {
+    mainG, sideG,
+    mainKcal: Math.round(mainKcal), sideKcal: Math.round(sideKcal),
+    targetKcal: targetRounded, deltaKcal: Math.round(mainKcal + sideKcal - target),
+  };
 }
 
 /**

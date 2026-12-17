@@ -982,9 +982,19 @@ const pushComposed = (main: Part, side: Part | null, salad: Part | null) => {
 for (const m of MAINS) for (const s of SIDES) pushComposed(m, s, null);
 // 2) основное × салат — лёгкий вариант
 for (const m of MAINS) for (const s of SALADS) pushComposed(m, null, s);
-// 3) основное × гарнир × салат — полный обед в тарелке
+// 3) основное × гарнир × салат — полный обед в тарелке.
 const FULL_SALADS = SALADS.filter((s) => ['salat-svezhie-ovoshchi', 'salat-kapusta-morkov', 'salat-morkov-yabloko'].includes(s.id));
-for (const m of MAINS) for (const s of SIDES) for (const sl of FULL_SALADS) pushComposed(m, s, sl);
+// P0-исправление распределения: раньше обход шёл «основное → гарнир → салат», и
+// последовательный slice(0, need) оставлял полные тарелки только первым ~5 основным
+// блюдам (73 вариации против 25 у остальных). Чередуем основные блюда по кругу:
+// при ЛЮБОЙ величине выборки каждое основное получает сопоставимое число полных
+// тарелок. Порядок детерминированный, общее число комбинаций и чётность индексов
+// (от неё зависят слоты lunch/dinner) не меняются.
+for (let i = 0; i < SIDES.length * FULL_SALADS.length; i++) {
+  const s = SIDES[i % SIDES.length];
+  const sl = FULL_SALADS[Math.floor(i / SIDES.length) % FULL_SALADS.length];
+  for (const m of MAINS) pushComposed(m, s, sl);
+}
 
 // Добираем ровно TARGET_TOTAL каталога: сначала всё «горячее», потом лёгкие, потом полные тарелки.
 const need = TARGET_TOTAL - out.length;

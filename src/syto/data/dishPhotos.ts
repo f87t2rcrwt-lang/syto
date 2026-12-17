@@ -375,7 +375,7 @@ export const PART_PHOTOS: Record<string, { med: string; thumb: string }> = {
  * которые визуально близки к каталоговому блюду. Это даёт ~100% покрытие
  * уникальными фото, пока image-search не доберёт оставшиеся.
  */
-const PART_PHOTOS_FALLBACK: Record<string, { med: string; thumb: string }> = {
+export const PART_PHOTOS_FALLBACK: Record<string, { med: string; thumb: string }> = {
   'mini-syrniki':          { med: '/dishes/syrniki.jpg',          thumb: '/dishes/thumbs/syrniki.jpg' },
   'syrniki-shokolad':      { med: '/dishes/syrniki.jpg',          thumb: '/dishes/thumbs/syrniki.jpg' },
   'tvorozhnaya-zapekanka-yagody':  { med: '/dishes/cottage-zapekanka.jpg', thumb: '/dishes/thumbs/cottage-zapekanka.jpg' },
