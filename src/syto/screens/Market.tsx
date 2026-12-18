@@ -15,9 +15,10 @@ import {
   type ChainOffer,
 } from '../data/chains';
 import {
-  fmtRub, cartSafetyAudit, aggregateCart, buildWeek, cartPerMember, activeCartItems,
-  applyFridgeToCart, fridgeAvailableForCart,
+  fmtRub, cartSafetyAudit, buildWeek, cartPerMember, activeCartItems,
+  applyFridgeToCart, fridgeAvailableForCart, DAYS,
 } from '../lib/nutrition';
+import { cartUsage, packsNeeded, safeItemCost, hasPriceData } from '../lib/shoppingCart';
 import { buildShoppingListText, downloadTextFile } from '../lib/shoppingList';
 import type { Order, DeliveryStep } from '../lib/types';
 
@@ -137,24 +138,35 @@ export default function Market({ go }: { go: (tab: string) => void }) {
   );
   const perMember = useMemo(() => cartPerMember(week), [week]);
 
+  // P1.2: повторное использование продуктов — «молоко в 4 блюдах · Пн, Вт, Чт, Сб»
+  const usage = useMemo(() => cartUsage(week), [week]);
+  // P1.2: ручные добавки поверх меню (productId -> добавка г/мл)
+  const manualById = useMemo(
+    () => new Map(state.cartManual.map((i) => [i.productId, i.grams])),
+    [state.cartManual],
+  );
+  // P1.2: товары без цены (нет в каталоге) не рушат итоги — участвуют только позиционные подсказки
+  const priced = useMemo(() => active.filter((i) => hasPriceData(i.productId)), [active]);
+  const unpriced = useMemo(() => active.filter((i) => !hasPriceData(i.productId)), [active]);
+
   const comparison = useMemo(() => {
     const rows = regionStores.map((s) => {
-      const items = cartTotal(active, s.id, region.id);
-      const delivery = deliveryFor(active, s.id, region.id);
+      const items = cartTotal(priced, s.id, region.id);
+      const delivery = deliveryFor(priced, s.id, region.id);
       return { s, items, delivery, total: items + delivery, cashback: Math.round(((items + delivery) * s.cashback) / 100) };
     });
     const min = Math.min(...rows.map((r) => r.total));
     const max = Math.max(...rows.map((r) => r.total));
     return { rows, min, max };
-  }, [active, region.id, regionStores]);
+  }, [priced, region.id, regionStores]);
 
   /* --- ПРИВЯЗКА ДАННЫХ СЕТЕЙ: офферы по каждой позиции корзины --- */
-  const offersSignature = cart.map((i) => `${i.productId}:${i.grams}`).join(',');
+  const offersSignature = priced.map((i) => `${i.productId}:${i.grams}`).join(',');
   useEffect(() => {
-    if (cart.length === 0) return;
+    if (priced.length === 0) return;
     const ctrl = new AbortController();
-    const ids = cart.map((i) => i.productId).join(',');
-    const grams = cart.map((i) => i.grams).join(',');
+    const ids = priced.map((i) => i.productId).join(',');
+    const grams = priced.map((i) => i.grams).join(',');
     fetch(`/api/market/offers?region=${encodeURIComponent(region.id)}&ids=${ids}&grams=${grams}`, { signal: ctrl.signal })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error('bad status'))))
       .then((d) => setApiOffers(d.offers ?? null))
@@ -167,8 +179,8 @@ export default function Market({ go }: { go: (tab: string) => void }) {
 
   // Итоги по сетям: где дешевле вся корзина + сколько из этого промо-скидки
   const chainRows = useMemo(
-    () => chainTotals(active, region.id),
-    [active, region.id],
+    () => chainTotals(priced, region.id),
+    [priced, region.id],
   );
   const bestChain = chainRows[0];
   const selChain = comparison.rows.find((r) => r.s.id === store.id);
@@ -176,7 +188,7 @@ export default function Market({ go }: { go: (tab: string) => void }) {
   // «Скидки недели»: позиции с самым крупным промо (Едадил-паттерн «жёлтый ценник»)
   const weekPromos = useMemo(() => {
     const rows: { productId: string; name: string; emoji: string; chainId: string; price: number; oldPrice: number; discountPct: number; promo?: string }[] = [];
-    for (const i of active) {
+    for (const i of priced) {
       const p = PRODUCTS.find((x) => x.id === i.productId);
       if (!p) continue;
       const offers = apiOffers?.[i.productId] ?? chainOffersFor(i.productId, i.grams, region.id);
@@ -186,7 +198,7 @@ export default function Market({ go }: { go: (tab: string) => void }) {
       }
     }
     return rows.sort((a, b) => b.discountPct - a.discountPct).slice(0, 4);
-  }, [active, apiOffers, region.id]);
+  }, [priced, apiOffers, region.id]);
   const offersProduct = priceForId
     ? cart.find((i) => i.productId === priceForId)
     : null;
@@ -202,9 +214,10 @@ export default function Market({ go }: { go: (tab: string) => void }) {
       slot: slot ?? store.slots[0],
       items: cart,
       pantry: state.pantry,
-      total: cartTotal(active, store.id, region.id),
+      total: cartTotal(priced, store.id, region.id),
+      usage,
     }),
-    [cart, state.pantry, store, region, active, slot],
+    [cart, state.pantry, store, region, priced, slot, usage],
   );
 
   const pickCity = (row: CitySearchRow) => {
@@ -214,8 +227,9 @@ export default function Market({ go }: { go: (tab: string) => void }) {
   };
 
   const resyncCart = () => {
-    dispatch({ type: 'cart-set', items: aggregateCart(week) });
-    toast('Корзина пересобрана из меню недели 🧺');
+    // P1.2: пересборка сохраняет ручные позиции пользователя (cartManual)
+    dispatch({ type: 'cart-rebuild' });
+    toast('Корзина пересобрана из меню — ручные позиции сохранены 🧺');
   };
 
   if (cart.length === 0 && !success) {
@@ -351,8 +365,9 @@ export default function Market({ go }: { go: (tab: string) => void }) {
           </span>
         </div>
         <p className="hint" style={{ marginTop: -6, marginBottom: 10 }}>
-          Одна корзина на всю семью: продукты посчитаны из меню <b>каждого</b> — под карточкой видно, кому и сколько.
-          Граммовки из холодильника вычитаются; кнопка «🏠 есть дома» исключает товар из оплаты.
+          Корзина автоматически пересчитывается из меню недели: замены блюд, «Другое меню» и порции каждого
+          обновляют количество. Ручные добавления (✍️) сохраняются при пересчёте. Одна корзина на всю семью:
+          под карточкой видно, кому и сколько. Граммовки из холодильника вычитаются; кнопка «🏠 есть дома» исключает товар из оплаты.
         </p>
         {allHome && (
           <div className="week-info">
@@ -368,6 +383,15 @@ export default function Market({ go }: { go: (tab: string) => void }) {
             <p className="hint">Товары семейной корзины могут быть нужны одному человеку и запрещены другому. Состав — демо-каталог; перед покупкой проверьте этикетку. Приложение не гарантирует отсутствие аллергенов.</p>
           </div>
         )}
+        {unpriced.length > 0 && (
+          <div className="reliability reliability-specialist cart-conflict">
+            <b>⚠ {unpriced.length} позиция(и) без цены</b>
+            {unpriced.map((i) => (
+              <p key={i.productId} className="hint">{i.productId}: нет в каталоге цен — количество показано, но в итогах и сравнении магазинов позиция не участвует.</p>
+            ))}
+            <p className="hint">Оформление заказа недоступно, пока в корзине есть позиции без достоверных цен. Удалите их кнопкой ✕.</p>
+          </div>
+        )}
         {state.pantry.length > 0 && (
           <button className="link" style={{ fontSize: 13 }} onClick={() => dispatch({ type: 'pantry-clear' })}>
             Снять отметки «есть дома» ({state.pantry.length})
@@ -375,7 +399,9 @@ export default function Market({ go }: { go: (tab: string) => void }) {
         )}
         <ul className="cart-list">
           {cart.map((i) => {
-            const p = PRODUCTS.find((x) => x.id === i.productId)!;
+            // P1.2: неизвестный товар (повреждённые данные) не рушит Маркет —
+            // показываем с пометкой «цена неизвестна»
+            const p = PRODUCTS.find((x) => x.id === i.productId);
             const breakdown = perMember[i.productId];
             const who = breakdown
               ? state.members.filter((m) => breakdown[m.id] > 0)
@@ -383,51 +409,73 @@ export default function Market({ go }: { go: (tab: string) => void }) {
             const atHome = state.pantry.includes(i.productId);
             const fridgeHave = fridgeAvailable.find((x) => x.productId === i.productId)?.available ?? 0;
             const fridgeLeft = Math.max(0, i.grams - fridgeHave);
-            // Привязка данных сетей: лучший оффер для этой позиции
-            const offers = offersFor(i.productId, Math.max(fridgeLeft, i.grams));
-            const best = bestOffer(offers);
+            const unit = p?.unit ?? 'г';
+            // P1.2: использование в блюдах недели и ручная добавка
+            const usageInfo = usage[i.productId];
+            const manualExtra = manualById.get(i.productId);
+            // Привязка данных сетей: лучший оффер для этой позиции (только для известных товаров)
+            const offers = p ? offersFor(i.productId, Math.max(fridgeLeft, i.grams)) : [];
+            const best = p ? bestOffer(offers) : undefined;
             const bestChainMeta = best ? chainById(best.chainId) : null;
-            const inStoreCost = Math.round(itemCost(i.productId, fridgeLeft, store.id, region.id));
-            const cheaperElsewhere = !!best && !!bestChainMeta && best.price < inStoreCost;
+            const inStoreCost = p ? Math.round(itemCost(i.productId, fridgeLeft, store.id, region.id)) : null;
+            const cheaperElsewhere = !!best && !!bestChainMeta && inStoreCost !== null && best.price < inStoreCost;
+            // P1.2: упаковки — только при наличии достоверных данных о фасовке
+            const packs = p ? packsNeeded(fridgeLeft, p.packGrams) : null;
             return (
               <li key={i.productId} className={'cart-item' + (atHome ? ' cart-item-home' : '')}>
-                <span className="cart-emoji"><ProdGlyph id={p.id} emoji={p.emoji} size={22} /></span>
+                <span className="cart-emoji"><ProdGlyph id={i.productId} emoji={p?.emoji ?? '❓'} size={22} /></span>
                 <div className="cart-info">
-                  <b>{p.name}</b>
+                  <b>{p?.name ?? 'Товар без каталога'}</b>
                   <span>
                     {atHome
                       ? '🏠 есть дома — не покупаем'
                       : fridgeLeft === 0
                         ? '🧊 всё есть в холодильнике — не покупаем'
-                        : cheaperElsewhere
-                          ? <>от <b>{fmtRub(best!.price)}</b> в {bestChainMeta!.emoji} {bestChainMeta!.name}{best!.discountPct ? <i className="badge-disc">−{best!.discountPct}%</i> : null}</>
-                          : `${fmtRub(inStoreCost)} в ${store.name}`}
+                        : inStoreCost === null
+                          ? '⚠️ нет в каталоге цен — итог не учитывает эту позицию'
+                          : cheaperElsewhere
+                            ? <>от <b>{fmtRub(best!.price)}</b> в {bestChainMeta!.emoji} {bestChainMeta!.name}{best!.discountPct ? <i className="badge-disc">−{best!.discountPct}%</i> : null}</>
+                            : `${fmtRub(inStoreCost)} в ${store.name}`}
                   </span>
-                  {!atHome && fridgeLeft > 0 && (
+                  {!atHome && fridgeLeft > 0 && p && (
                     <button className="prices-link" onClick={() => setPriceForId(i.productId)}>
                       все цены сетей ›
                     </button>
                   )}
                   {fridgeHave > 0 && !atHome && (
                     <span className="cart-fridge-line">
-                      🧊 {fridgeHave} г в холодильнике → купить {fridgeLeft} г
+                      🧊 {fridgeHave} {unit} в холодильнике → купить {fridgeLeft} {unit}
                     </span>
                   )}
+                  {usageInfo && (
+                    <span className="cart-usage">
+                      🧮 в {usageInfo.dishes} {usageInfo.dishes === 1 ? 'блюде' : usageInfo.dishes < 5 ? 'блюдах' : 'блюдах'} недели
+                      {' · '}{usageInfo.days.map((d) => DAYS[d]).join(', ')}
+                    </span>
+                  )}
+                  {packs !== null && packs > 0 && p?.packGrams ? (
+                    <span className="cart-pack">📦 ≈{packs} уп. × {p.packGrams} {unit} (нужно {fridgeLeft} {unit})</span>
+                  ) : null}
                   {who.length > 0 && (
                     <span className="cart-who">
                       {who.map((m) => (
                         <span key={m.id} className="cart-who-chip">
                           <Avatar member={m} size={16} />
-                          {m.name.split(' ')[0]} {Math.round(breakdown[m.id])} {p.unit}
+                          {m.name.split(' ')[0]} {Math.round(breakdown[m.id])} {unit}
                         </span>
                       ))}
                     </span>
                   )}
                   {!breakdown && <span className="cart-who"><span className="cart-who-chip cart-who-manual">✍️ добавлено вручную</span></span>}
+                  {breakdown && !!manualExtra && manualExtra > 0 && (
+                    <span className="cart-who">
+                      <span className="cart-who-chip cart-who-manual">✍️ +{manualExtra} {unit} вручную</span>
+                    </span>
+                  )}
                 </div>
                 <div className="stepper">
                   <button onClick={() => dispatch({ type: 'cart-grams', productId: i.productId, grams: i.grams - 50 })}>−</button>
-                  <span>{i.grams} {p.unit}</span>
+                  <span>{i.grams} {unit}</span>
                   <button onClick={() => dispatch({ type: 'cart-grams', productId: i.productId, grams: i.grams + 50 })}>＋</button>
                 </div>
                 <button
@@ -546,7 +594,8 @@ export default function Market({ go }: { go: (tab: string) => void }) {
         </div>
         <button
           className="btn btn-dark"
-          disabled={allHome}
+          disabled={allHome || unpriced.length > 0}
+          title={unpriced.length > 0 ? 'В корзине есть позиции без цены — оформите их после удаления или уточнения' : undefined}
           onClick={() => setCheckoutOpen(true)}
         >Оформить</button>
       </div>

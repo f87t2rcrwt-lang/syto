@@ -7,7 +7,7 @@ import { SwapSheet, type SwapTarget } from '../components/SwapSheet';
 import ArchiveSheet from '../components/ArchiveSheet';
 import { useStore } from '../state/store';
 import {
-  buildWeek, memberKcal, mealKcalForMember, aggregateCart,
+  buildWeek, memberKcal, mealKcalForMember,
   SLOT_LABEL, DAYS, mealForMember, mealSideForMember, mealTotalGramsForMember, mealSharedSide,
 } from '../lib/nutrition';
 import { shareWeekUrl, readWeekFromUrl, clearWeekFromUrl } from '../lib/weekShare';
@@ -103,8 +103,10 @@ export default function Week({ go }: { go: (tab: string) => void }) {
   const viewMember: Member | null = state.members.find((m) => m.id === viewMemberId) ?? null;
 
   const weekCart = () => {
-    dispatch({ type: 'cart-set', items: aggregateCart(week) });
-    toast('Корзина на неделю собрана 🧺');
+    // P1.2: пересборка сохраняет ручные позиции пользователя; далее корзина
+    // сама пересчитывается при каждом изменении меню (cartAuto)
+    dispatch({ type: 'cart-rebuild' });
+    toast('Корзина на неделю собрана — будет обновляться из меню 🧺');
     go('market');
   };
 

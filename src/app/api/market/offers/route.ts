@@ -34,7 +34,11 @@ export async function GET(req: NextRequest) {
     return Number.isFinite(n) && n > 0 ? n : 1000;
   });
 
+  // P1.2: неизвестные productId (повреждённые данные корзины) не должны ронять
+  // эндпоинт — для них возвращается пустой список офферов
+  const knownIds = new Set(PRODUCTS.map((p) => p.id));
   const resolved: { productId: string; grams: number }[] = (ids.length ? ids : PRODUCTS.map((p) => p.id))
+    .filter((id) => knownIds.has(id))
     .map((id, i) => ({ productId: id, grams: gramsRaw[i] ?? 1000 }));
 
   const week = weekNumber();

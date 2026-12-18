@@ -1105,25 +1105,28 @@ export function dayIntakeForMember(
  * НО при рендере корзины выполняется повторный аудит (cartSafetyAudit — ТЗ п.18):
  * профиль или состав могли измениться после добавления.
  */
-/** Обходит все порции недели (основные и дополнения) — единая точка для корзины. */
-function forEachPortion(
+/**
+ * Обходит все порции недели (основные и дополнения) — единая точка для корзины.
+ * P1.2: экспортируется — используется также модулем shoppingCart.ts (cartUsage).
+ */
+export function forEachPortion(
   week: PlannedMeal[][],
-  cb: (memberId: string, recipe: Recipe, grams: number) => void,
+  cb: (memberId: string, recipe: Recipe, grams: number, day: number, slot: MealSlot) => void,
 ): void {
-  for (const day of week) {
-    for (const meal of day) {
+  for (let day = 0; day < week.length; day++) {
+    for (const meal of week[day]) {
       for (const [memberId, recipeId] of Object.entries(meal.byMember)) {
         if (!recipeId) continue;
         const r = allRecipeById(recipeId);
         if (!r) continue;
-        cb(memberId, r, meal.gramsByMember[memberId] ?? 0);
+        cb(memberId, r, meal.gramsByMember[memberId] ?? 0, day, meal.slot);
       }
       if (meal.side) {
         for (const [memberId, recipeId] of Object.entries(meal.side.byMember)) {
           if (!recipeId) continue;
           const r = allRecipeById(recipeId);
           if (!r) continue;
-          cb(memberId, r, meal.side.gramsByMember[memberId] ?? 0);
+          cb(memberId, r, meal.side.gramsByMember[memberId] ?? 0, day, meal.slot);
         }
       }
     }

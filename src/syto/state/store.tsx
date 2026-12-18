@@ -3,7 +3,8 @@ import type { AppState, Member, CartItem, Order, Tx, PartnerApp, EatenRecord, Ex
 import { isHardRestriction } from '../lib/types';
 import { resolveRestrictionTag } from '../lib/tagMatch';
 import { STORES, cartTotal, deliveryFor, POINTS_RATE, REGIONS, regionById, storesInRegion } from '../data/products';
-import { buildWeek, eatenKcalForMember, mealKcalForMember } from '../lib/nutrition';
+import { buildWeek, eatenKcalForMember, mealKcalForMember, aggregateCart } from '../lib/nutrition';
+import { mergeCartLayers } from '../lib/shoppingCart';
 
 const KEY = 'syto:v1';
 
@@ -69,6 +70,9 @@ export function seedState(): AppState {
     weekSeed: 7,
     swaps: {},
     cart: [],
+    // P1.2: слои корзины — авто (из меню) и ручные добавления пользователя
+    cartManual: [],
+    cartAuto: false,
     pantry: [],
     fridge: [
       { productId: 'milk', grams: 400, addedAt: date, expiresAt: new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10) },
@@ -195,13 +199,45 @@ export function migrate(raw: any): AppState {
   const regionStores = storesInRegion(regionId);
   if (!regionStores.find((s) => s.id === storeId)) storeId = regionStores[0]?.id ?? storeId;
 
+  const planMode: PlanMode = p.planMode === 'personal' ? 'personal' : 'shared';
+
+  // P1.2: слои корзины. Валидация записей cart/cartManual.
+  const validCart = (v: unknown): CartItem[] =>
+    Array.isArray(v)
+      ? (v as unknown[])
+          .filter((i): i is { productId: string; grams: number } =>
+            !!i && typeof (i as any).productId === 'string' && Number.isFinite(Number((i as any).grams)) && Number((i as any).grams) > 0)
+          .map((i) => ({ productId: i.productId, grams: Math.round(Number(i.grams)) }))
+      : [];
+  const cart: CartItem[] = validCart(p.cart);
+  let cartManual: CartItem[] = validCart(p.cartManual);
+  let cartAuto = p.cartAuto === true;
+  if (!Array.isArray(p.cartManual) && typeof p.cartAuto !== 'boolean' && cart.length > 0) {
+    // Старые данные без слоёв: позиции, которых НЕТ в авто-расчёте текущего меню,
+    // считаем ручными добавками пользователя (сохраняем их от потери);
+    // совпадающие с меню — автоматическими (их граммовка и так пересчитается).
+    cartAuto = true;
+    try {
+      const seed = Number.isFinite(Number(p.weekSeed)) ? Number(p.weekSeed) : seeded.weekSeed;
+      const autoIds = new Set(aggregateCart(buildWeek(safeMembers, seed, swaps, planMode)).map((i) => i.productId));
+      cartManual = cart.filter((i) => !autoIds.has(i.productId));
+    } catch {
+      // Неделя не построилась (повреждённые данные) — все позиции считаем авто, как раньше
+      cartManual = [];
+    }
+  }
+
   return {
     ...seeded,
     ...p,
     regionId,
     storeId,
     // planMode защищён от мусора в localStorage: неизвестное значение → 'shared'
-    planMode: p.planMode === 'personal' ? 'personal' : 'shared',
+    planMode,
+    // P1.2: слои корзины (авто из меню + ручные добавления)
+    cart,
+    cartManual,
+    cartAuto,
     members: safeMembers,
     orders,
     txs,
@@ -260,6 +296,7 @@ export type Action =
   | { type: 'swap-family'; day: number; slot: string; recipeId: string }
   | { type: 'plan-mode'; mode: PlanMode }
   | { type: 'cart-set'; items: CartItem[] }
+  | { type: 'cart-rebuild' }
   | { type: 'cart-add'; items: CartItem[] }
   | { type: 'cart-grams'; productId: string; grams: number }
   | { type: 'cart-remove'; productId: string }
@@ -302,6 +339,19 @@ export type Action =
   | { type: 'extra-remove'; id: string };
 
 /** Экспортируется для верификационных тестов (детская цель, измерения, eaten). */
+
+/**
+ * P1.2: корзина активна → пересчитать автоматический слой из АКТУАЛЬНОГО меню.
+ * Ручные позиции (cartManual) сохраняются. Вызывается ТОЛЬКО после действий,
+ * меняющих меню (замена, перегенерация, режим, состав семьи) — buildWeek стоит
+ * ~18 мс и не должен выполняться на каждом dispatch.
+ */
+function syncCartFromMenu(s: AppState): AppState {
+  if (!s.cartAuto) return s;
+  const auto = aggregateCart(buildWeek(s.members, s.weekSeed, s.swaps, s.planMode));
+  return { ...s, cart: mergeCartLayers(auto, s.cartManual) };
+}
+
 export function reducer(s: AppState, a: Action): AppState {
   switch (a.type) {
     case 'onboard': {
@@ -332,16 +382,17 @@ export function reducer(s: AppState, a: Action): AppState {
       // ВАЖНО: swaps НЕ сбрасываются (ТЗ п.16 — остальные участники не теряют свои блюда).
       // buildWeek валидирует каждую замену против АКТУАЛЬНОГО пула участника:
       // ставшая небезопасной замена автоматически игнорируется без потери чужих.
-      return { ...s, members };
+      // P1.2: состав семьи влияет на порции — корзина пересчитывается.
+      return syncCartFromMenu({ ...s, members });
     }
     case 'member-remove':
-      return { ...s, members: s.members.filter((m) => m.id !== a.id) };
+      return syncCartFromMenu({ ...s, members: s.members.filter((m) => m.id !== a.id) });
     case 'reroll':
-      return { ...s, weekSeed: s.weekSeed + 1, swaps: {} };
+      return syncCartFromMenu({ ...s, weekSeed: s.weekSeed + 1, swaps: {} });
     case 'swap': {
       // memberId обязателен в новой модели: замена конкретному человеку
       const key = a.memberId ? `${a.day}:${a.slot}:${a.memberId}` : `${a.day}:${a.slot}`;
-      return { ...s, swaps: { ...s.swaps, [key]: a.recipeId } };
+      return syncCartFromMenu({ ...s, swaps: { ...s.swaps, [key]: a.recipeId } });
     }
     case 'swap-family': {
       // «Одно блюдо на всех»: базовое блюдо слота меняется для всей семьи,
@@ -353,27 +404,65 @@ export function reducer(s: AppState, a: Action): AppState {
         if (!k.startsWith(prefix)) swaps[k] = v;
       }
       swaps[`${a.day}:${a.slot}`] = a.recipeId;
-      return { ...s, swaps };
+      return syncCartFromMenu({ ...s, swaps });
     }
     case 'plan-mode':
-      return { ...s, planMode: a.mode };
+      return syncCartFromMenu({ ...s, planMode: a.mode });
     case 'cart-set':
       return { ...s, cart: a.items };
+    case 'cart-rebuild': {
+      // P1.2: ручная сборка корзины из актуального меню.
+      // Автоматический слой пересчитывается, ручные позиции пользователя сохраняются.
+      const auto = aggregateCart(buildWeek(s.members, s.weekSeed, s.swaps, s.planMode));
+      return { ...s, cartAuto: true, cart: mergeCartLayers(auto, s.cartManual) };
+    }
     case 'cart-add': {
       if (a.items.length === 0) return s;
-      const acc = new Map(s.cart.map((i) => [i.productId, i.grams]));
-      for (const i of a.items) acc.set(i.productId, (acc.get(i.productId) ?? 0) + i.grams);
-      return { ...s, cart: [...acc].map(([productId, grams]) => ({ productId, grams })) };
-    }
-    case 'cart-grams':
+      // P1.2: добавленное пользователем попадает в ручной слой — переживает
+      // пересборку корзины из меню. Для позиции, которая есть и в меню,
+      // хранится добавка поверх авто-количества (mergeCartLayers суммирует).
+      const manualAcc = new Map(s.cartManual.map((i) => [i.productId, i.grams]));
+      const cartAcc = new Map(s.cart.map((i) => [i.productId, i.grams]));
+      for (const i of a.items) {
+        manualAcc.set(i.productId, (manualAcc.get(i.productId) ?? 0) + i.grams);
+        cartAcc.set(i.productId, (cartAcc.get(i.productId) ?? 0) + i.grams);
+      }
       return {
         ...s,
-        cart: s.cart.map((i) => (i.productId === a.productId ? { ...i, grams: Math.max(50, a.grams) } : i)),
+        cartAuto: true,
+        cartManual: [...manualAcc].map(([productId, grams]) => ({ productId, grams })),
+        cart: [...cartAcc].map(([productId, grams]) => ({ productId, grams })),
       };
+    }
+    case 'cart-grams': {
+      const cur = s.cart.find((i) => i.productId === a.productId);
+      if (!cur) return s;
+      const next = Math.max(50, a.grams);
+      // P1.2: правка итоговой граммовки — дельта применяется и к ручному слою
+      // (если позиция там есть), чтобы настройка пережила пересборку из меню.
+      const delta = next - cur.grams;
+      const cartManual = s.cartManual.some((i) => i.productId === a.productId)
+        ? s.cartManual
+            .map((i) => (i.productId === a.productId ? { ...i, grams: i.grams + delta } : i))
+            .filter((i) => i.grams > 0)
+        : s.cartManual;
+      return {
+        ...s,
+        cart: s.cart.map((i) => (i.productId === a.productId ? { ...i, grams: next } : i)),
+        cartManual,
+      };
+    }
     case 'cart-remove':
-      return { ...s, cart: s.cart.filter((i) => i.productId !== a.productId) };
+      // Ручная позиция удаляется насовсем. Авто-позиция вернётся при пересчёте
+      // меню — чтобы не покупать её постоянно, есть отметка «🏠 есть дома».
+      return {
+        ...s,
+        cart: s.cart.filter((i) => i.productId !== a.productId),
+        cartManual: s.cartManual.filter((i) => i.productId !== a.productId),
+      };
     case 'cart-clear':
-      return { ...s, cart: [] };
+      // Полный сброс: и итог, и ручной слой, и автосинк
+      return { ...s, cart: [], cartManual: [], cartAuto: false };
     case 'pantry-toggle':
       return {
         ...s,
@@ -412,6 +501,16 @@ export function reducer(s: AppState, a: Action): AppState {
       for (const [productId, grams] of acc) {
         if (grams >= 50) cart.push({ productId, grams: Math.round(grams) });
       }
+      // P1.2: списание уменьшает и ручную дельту — иначе пересборка корзины
+      // вернёт уже приготовленное как «докупите»
+      const manualAcc = new Map(s.cartManual.map((i) => [i.productId, i.grams]));
+      for (const i of a.items) {
+        if (!manualAcc.has(i.productId)) continue;
+        const next = (manualAcc.get(i.productId) ?? 0) - i.grams;
+        if (next > 0) manualAcc.set(i.productId, next);
+        else manualAcc.delete(i.productId);
+      }
+      const cartManual: CartItem[] = [...manualAcc].map(([productId, grams]) => ({ productId, grams }));
       // И вычитаем из холодильника то, что забрали из реальных остатков
       const fridgeAcc = new Map(s.fridge.map((i) => [i.productId, i.grams]));
       for (const i of a.items) {
@@ -426,26 +525,26 @@ export function reducer(s: AppState, a: Action): AppState {
         const g = fridgeAcc.get(f.productId) ?? 0;
         if (g >= 50) fridge.push({ ...f, grams: Math.round(g) });
       }
-      return { ...s, cart, fridge };
+      return { ...s, cart, cartManual, fridge };
     }
     case 'favweek-save':
       return { ...s, favWeeks: [a.week, ...s.favWeeks].slice(0, 20) };
     case 'favweek-apply': {
       const w = s.favWeeks.find((x) => x.id === a.id);
       if (!w) return s;
-      return { ...s, weekSeed: w.seed, swaps: { ...w.swaps }, planMode: w.planMode === 'personal' ? 'personal' : 'shared' };
+      return syncCartFromMenu({ ...s, weekSeed: w.seed, swaps: { ...w.swaps }, planMode: w.planMode === 'personal' ? 'personal' : 'shared' });
     }
     case 'favweek-remove':
       return { ...s, favWeeks: s.favWeeks.filter((x) => x.id !== a.id) };
     case 'week-load':
       // Прямая установка недели (из расшаренной ссылки или импорта).
       // Замены копируем как есть — buildWeek валидирует их при построении.
-      return {
+      return syncCartFromMenu({
         ...s,
         weekSeed: a.seed,
         swaps: { ...a.swaps },
         planMode: a.planMode === 'personal' ? 'personal' : 'shared',
-      };
+      });
     case 'weekhistory-save':
       // Архив: новый в начале, ограничение 52 недели (год)
       return { ...s, weekHistory: [a.week, ...s.weekHistory].slice(0, 52) };
@@ -454,7 +553,7 @@ export function reducer(s: AppState, a: Action): AppState {
     case 'weekhistory-apply': {
       const w = s.weekHistory.find((x) => x.id === a.id);
       if (!w) return s;
-      return { ...s, weekSeed: w.seed, swaps: { ...w.swaps }, planMode: w.planMode === 'personal' ? 'personal' : 'shared' };
+      return syncCartFromMenu({ ...s, weekSeed: w.seed, swaps: { ...w.swaps }, planMode: w.planMode === 'personal' ? 'personal' : 'shared' });
     }
     case 'dishphoto-set':
       return { ...s, familyDishPhotos: { ...s.familyDishPhotos, [a.recipeId]: a.photo } };
@@ -521,6 +620,11 @@ export function reducer(s: AppState, a: Action): AppState {
         // «Есть дома» не покупается: остаётся в корзине как чек-лист остатков;
         // купленные товары удаляются
         cart: s.cart.filter((i) => s.pantry.includes(i.productId)),
+        // P1.2: купленное уходит из ручного слоя (иначе пересборка вернёт купленное);
+        // купленные товары перемещаются в холодильник
+        cartManual: s.cartManual.filter((i) => s.pantry.includes(i.productId)),
+        // P1.2: покупка завершена — автосинк выключается до следующей сборки корзины
+        cartAuto: false,
         balance,
         points: s.points - o.pointsSpent + o.pointsEarned,
         orders: [o, ...s.orders],

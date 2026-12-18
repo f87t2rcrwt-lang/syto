@@ -8,7 +8,7 @@ import TargetsSheet from '../components/TargetsSheet';
 import { Ring, useToast } from '../components/ui';
 import { useStore } from '../state/store';
 import {
-  buildWeek, memberMacros, mealKcalForMember, aggregateCart,
+  buildWeek, memberMacros, mealKcalForMember,
   SLOT_LABEL, DAYS, mealForMember, eatenKey, eatenKcalForMember, kcalRange,
   mealSideForMember, mealTotalGramsForMember,
 } from '../lib/nutrition';
@@ -60,8 +60,9 @@ export default function Today({ go }: { go: (tab: string) => void }) {
   const donePct = totalMeals > 0 ? Math.round((doneMeals / totalMeals) * 100) : 0;
 
   const buildCart = () => {
-    dispatch({ type: 'cart-set', items: aggregateCart(week) });
-    toast('Корзина на неделю собрана 🧺');
+    // P1.2: пересборка сохраняет ручные позиции; далее корзина обновляется сама
+    dispatch({ type: 'cart-rebuild' });
+    toast('Корзина на неделю собрана — будет обновляться из меню 🧺');
     go('market');
   };
 
