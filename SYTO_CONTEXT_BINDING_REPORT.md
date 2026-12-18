@@ -1,4 +1,4 @@
-# V1.2.6_CONTEXT_BINDING_REPORT — SYTO
+# SYTO_CONTEXT_BINDING_REPORT — SYTO
 
 Технический документ передачи проекта следующему AI-агенту или разработчику.
 Все утверждения проверены по актуальному исходному коду, конфигурации, тестам
@@ -14,14 +14,14 @@
 | Название | **SYTO (СЫТО)** — «что приготовить семье» |
 | Версия приложения | Чип в Кабинете (`src/syto/screens/Cabinet.tsx`, блок 12): **«СЫТО · версия 5 · сборка от 08.12.2026»**. Это единственный достоверный маркер версии UI. |
 | Про package.json version | `package.json` содержит `version: 0.2.1` и `name: nextjs_tailwind_shadcn_ts` — это **шаблонная** версия каркаса, к версиям SYTO отношения не имеет. |
-| Про имя документа | «V1.2.6» в имени этого файла — **соглашение об именовании отчётов преемственности, НЕ версия приложения**. Не объявляйте версию приложения 1.2.6. |
-| Git HEAD (на момент формирования отчёта) | `4f694e136f66a85009460db15f24f017c77a8c9f` — merge-коммит «Merge remote-tracking branch 'origin/main'» с parents `328bb05` (P1.2) и `8766906` (аудит-фиксы). |
+| Про имя документа | Файл называется нейтрально `SYTO_CONTEXT_BINDING_REPORT.md`. Прежняя версия документа называлась `V1.2.6_CONTEXT_BINDING_REPORT.md` — «V1.2.6» было примером имени от владельца, **НЕ утверждённым номером релиза SYTO**; в P1.2.2 документ переименован. Официальную версию приложения объявляйте только по чипу в UI. |
+| Git HEAD (цепочка этой итерации) | `4f694e1` (merge P1.2) → `5440377` (docs P1.2.1: отчёт+README+.env.example) → `0e10599` (chore P1.2.2: очистка tracking) → `c663950` (docs P1.2.2: маркет-исследование + анализ history). Настоящий отчёт коммитится docs-коммитом P1.2.2 поверх `c663950` — точный hash: `git log --oneline -3`. |
 | Последний подтверждённый релизный коммит | `328bb05` «P1.2: интеллектуальная недельная продуктовая корзина» — присутствует в истории `origin/main` (проверено `git branch -r --contains 328bb05`). |
-| Настоящий отчёт | Добавляется отдельным docs-коммитом **поверх `4f694e1`** (вместе с `README.md`, `.env.example` и записью `artifacts/` в `.gitignore`). Точный hash: `git log --oneline -3`. |
 | Технологический стек | Next.js **16.1.3** (App Router, Turbopack), React **18**, TypeScript **5** (strict; `typescript.ignoreBuildErrors` удалён из конфига на этапе P0 — типы проверяются при сборке), **bun** (runtime/тесты), Tailwind CSS 4, Prisma **6** + SQLite (только синхронизация семьи), PWA (`public/manifest.webmanifest` + `public/sw.js`, CACHE `syto-v4`). |
-| Рабочая директория | Чистая на момент формирования отчёта (`git status --short` пуст). |
-| Синхронизация с remote | `main == origin/main`, `0 ahead / 0 behind` (проверено `git fetch` + `git rev-list --left-right --count`). |
-| Remote | `origin → https://github.com/f87t2rcrwt-lang/syto.git`. **GitHub-токен удалён из URL remote** (эта сессия), доступ через credential helper `gh auth git-credential` (GitHub CLI 2.108.0, токен в `~/.config/gh/hosts.yml`). Засвеченный ранее fine-grained PAT (`github_pat_...`, 93 симв.) **должен быть отозван владельцем через GitHub → Settings → Developer settings** — программно отозвать его невозможно. |
+| Рабочая директория | Чистая на момент формирования отчёта (`git status --short` пуст — включая untracked, после добавления gitignore-исключений P1.2.2). |
+| Синхронизация с remote | Состояние на момент формирования: коммиты `0e10599`, `c663950` и docs-коммит настоящего отчёта созданы локально; проверка push — в конце сессии P1.2.2 (`git status -sb` + `git fetch`). |
+| Remote | `origin → https://github.com/f87t2rcrwt-lang/syto.git` — **URL чистый, токена нет** (удалён в P1.2.1). Доступ через credential helper `gh auth git-credential` (GitHub CLI 2.108.0, токен в `~/.config/gh/hosts.yml`). |
+| Статус PAT (критично) | gh CLI использует **тот же старый fine-grained PAT** (`github_pat_...`, 93 симв.), перенесённый из URL remote в P1.2.1. **Перенос в credential helper — НЕ ротация.** Токен считается скомпрометированным и должен быть отозван владельцем: GitHub → Settings → Developer settings → Personal access tokens → Revoke. После отзыва — повторный `gh auth login` С ВНЕШНЕГО КАНАЛА (не в чат). Программно отозвать токен невозможно. |
 
 ---
 
@@ -65,10 +65,11 @@ src/app/page.tsx ("use client", ssr:false)
 | `src/app/api/syto/sync/` | GET/PUT синхронизация семьи (код `SYTO-\d{4,6}` → JSON-снапшот ≤ 2 МБ → Prisma `Family`) |
 | `src/app/api/market/offers/` | GET демо-фид офферов сетей (из chains.ts, кэш в памяти TTL 5 мин, MAX_IDS=120) |
 | `src/app/api/route.ts` | Шаблонная заглушка `{"message":"Hello, world!"}` — к SYTO не относится |
-| `prisma/schema.prisma` | SQLite: модели `User`, `Post` (шаблонные, не используются) и `Family { code, snapshot, createdAt, updatedAt }`; БД `db/custom.db` |
+| `prisma/schema.prisma` | SQLite: модели `User`, `Post` (шаблонные, не используются) и `Family { code, snapshot, createdAt, updatedAt }`; БД `db/custom.db` создаётся `bun run db:push` (**untracked с P1.2.2** — `/db/` в .gitignore; в ней 2 тестовых снапшота Family от 02.12.2026) |
 | `public/` | manifest.webmanifest, sw.js, logo.svg, robots.txt, `dishes/` (~35 МБ фото: 68 авторских + `thumbs/`, 217 индивидуальных `dishes/individual/` + `thumbs/`, 24 категорийных `dishes/cats/` + `thumbs/`, CREDITS.md) |
 | `scripts/` | Офлайн-инструментарий (фото: apply-dish-photos.ts и пр.; бенчмарки разнообразия variety-benchmark.ts; инспекция каталога) — в рантайм не входит |
-| `examples/`, `tests/`, `skills/`, `download/`, `extract_syto.py`, `syto-backup-*.tgz` | Служебное/шаблонное окружение песочницы: к исходникам SYTO не относится (websocket-пример, container-скрипты, снапшоты src от 02.12) |
+| `examples/`, `tests/`, `skills/`, `download/`, `extract_syto.py`, `syto-backup-*.tgz` | Служебное/шаблонное окружение песочницы: к исходникам SYTO не относится (**всё, кроме `skills/`, убрано из tracking в P1.2.2** и занесено в .gitignore; файлы остались на диске) |
+| `docs/` | `market-research/COMPETITIVE_ANALYSIS_REPORT.md` — конкурентный анализ 15 продуктов (декабрь 2026, с URL-источниками и аддendum со стратегической гипотезой); `GIT_HISTORY_CLEANUP_ANALYSIS.md` — анализ рисков истории Git и вариантов её очистки (force push ТРЕБУЕТ согласия владельца) |
 | `.github/` | **НЕ существует** — CI в репозитории нет |
 
 ### Б.3 Точки входа
@@ -358,16 +359,16 @@ Market.confirm(): Order (`demo: true`, deliverySteps, items = active — тол�
 
 ---
 
-## Ж. Тестирование и качество (фактические результаты этой сессии)
+## Ж. Тестирование и качество (фактические результаты последней перепроверки — сессия P1.2.2, 2026-12-18)
 
 | Проверка | Команда | Результат |
 |---|---|---|
 | TypeScript | `npx tsc --noEmit` | 0 ошибок |
 | ESLint | `bun run lint` | чисто, 0 ошибок/предупреждений |
-| Unit-тесты | `bun test src/syto/__tests__/` | **525 pass / 0 fail**, 77 860 expect(), 26 файлов, ~11.5 c |
-| Production build | `NEXT_DIST_DIR=.next-prod npx next build` | успех (Next 16.1.3, Turbopack, 16.7 c; TypeScript в составе сборки; маршруты: `/` static, `/api`, `/api/market/offers`, `/api/syto/sync` dynamic) |
-| Runtime-проверка | страница `/` на dev-сервере :3000 | HTTP 200, рендер подтверждён браузерной проверкой (до и после build) |
-| E2E | формального E2E-набора нет | юнит-тесты покрывают ключевые контракты; ручные проверки сессий P0–P1.2 |
+| Unit-тесты | `bun test src/syto/__tests__/` | **525 pass / 0 fail**, 77 860 expect(), 26 файлов, ~5.8 c |
+| Production build | `NEXT_DIST_DIR=.next-prod npx next build` | успех (Next 16.1.3, Turbopack; TypeScript в составе сборки; маршруты: `/` static, `/api`, `/api/market/offers`, `/api/syto/sync` dynamic) |
+| Runtime-проверка | страница `/` на dev-сервере :3000 | HTTP 200 до и после build; агент-браузер: Welcome/Today/Week/Recipes/Market/Cabinet рендерятся, ошибок консоли нет, корзина P1.2 отображается, чип версии подтверждён |
+| E2E | формального E2E-набора нет | юнит-тесты покрывают ключевые контракты; ручные браузерные проверки сессий P0–P1.2.2 |
 | Build-артефакт | `.next-prod` | удалён после проверки; dev-сервер не пострадал (HTTP 200 после) |
 
 Не покрыто тестами: canvas-рендер (Shader/DishVisual), SW-поведение, реальная браузерная синхронизация семьи (только юнит-контракты familySync), API-роуты (нет интеграционных тестов).
@@ -385,7 +386,10 @@ Market.confirm(): Order (`demo: true`, deliverySteps, items = active — тол�
 | **P1.2** | `328bb05` | Интеллектуальная недельная продуктовая корзина: shoppingCart.ts (mergeCartLayers, cartUsage, packsNeeded, safeItemCost), слои cart/cartManual/cartAuto в store.tsx, cartSafetyAudit, UI «который сколько»/«есть дома»/без цены |
 | параллельная линия | `8766906` | Аудит-фиксы: slider ref для быстрых жестов, ignore .netlify, version chip v5 |
 | объединение | `4f694e1` | Merge `328bb05` + `8766906` → единая main; **обе линии опубликованы** (origin/main = 4f694e1) |
-| эта сессия | docs-коммит поверх 4f694e1 | Настоящий отчёт + README.md + .env.example + `artifacts/` в .gitignore (hash: `git log --oneline -3`) |
+| **P1.2.1** (обеспечение преемственности) | `5440377` | Документация преемственности, README, .env.example, gitignore artifacts/; удаление токена из URL remote (gh CLI как credential helper); аудит корзины реал-vs-демо; конкурентный анализ (внешний в этой сессии) |
+| **P1.2.2** (security cleanup) | `0e10599` | Очистка tracking: .env, db/custom.db, syto-backup-*.tgz, tool-results/, upload/, .qwen/, .zscripts/, mini-services/, download/, tests/, examples/, extract_syto.py + gitignore-исключения (файлы на диске сохранены) |
+| **P1.2.2** (исследования) | `c663950` | docs/market-research/COMPETITIVE_ANALYSIS_REPORT.md (перенесён из /home/z/research, + аддendum: гипотеза SYTO, приоритеты изучения); docs/GIT_HISTORY_CLEANUP_ANALYSIS.md |
+| **P1.2.2** (документация) | коммит поверх `c663950` | Переименование отчёта в нейтральное имя SYTO_CONTEXT_BINDING_REPORT.md + актуализация под состояние P1.2.2; README обновлён; ZIP `artifacts/SYTO_source_clean_<HEAD>.zip` (см. artifacts/MANIFEST.txt — точные hash/SHA-256/размер) |
 
 Ранние коммиты-хэши UUID (`65b0758`, `8543463`, `e2d9e15` и др.) — автоснапшоты песочницы без смысловых сообщений.
 
@@ -425,11 +429,13 @@ Production build всегда в `NEXT_DIST_DIR=.next-prod`, потом удал
 - Секреты: не в исходники, не в логи, не в коммиты; доступ к GitHub — через `gh` CLI (токен в `~/.config/gh/hosts.yml`), НЕ через URL remote.
 
 ### Рекомендуемые следующие задачи (приоритет по ценности/рискам)
-1. Гигиена данных: убрать `db/custom.db` и `syto-backup-*.tgz` из git-трекинга; отозвать засвеченный GitHub PAT (владелец, вручную).
+1. ~~Гигиена данных: убрать `db/custom.db` и `syto-backup-*.tgz` из git-трекинга~~ — ВЫПОЛНЕНО в P1.2.2 (`0e10599`); осталось: решение по истории (п. 5) и отзыв PAT (п. 6).
 2. Данные о фасовках: подтвердить и заполнить `packGrams` для части каталога → включить расчёт упаковок `packsNeeded` в UI (механика уже готова и протестирована, ждёт данных).
-3. P2 по направлениям отстройки (выбрать ОДНО): (а) «Cookplan» — планирование готовки впрок с общими ингредиентами и техникой; (б) контур «запасы → генерация меню из остатков → пересчёт корзины/сметы»; (в) семейные роли и мультиаккаунт. Конкурентная карта разрывов — в итоговом отчёте сессии P1.2.1 (конкуренты: Лёгкость, Мой рацион, Fitmom, УмноЕд, Сытая Семья, Foodplan, Paprika, Jow, eMeals, Plan to Eat, Едадил).
+3. P2 по направлениям отстройки (выбрать ОДНО): (а) «Cookplan» — планирование готовки впрок с общими ингредиентами и техникой; (б) контур «запасы → генерация меню из остатков → пересчёт корзины/сметы»; (в) семейные роли и мультиаккаунт. Конкурентная карта разрывов и механик для изучения: **`docs/market-research/COMPETITIVE_ANALYSIS_REPORT.md`** (разделы 3 и 5.2).
 4. Интеграционные тесты API-роутов (sync/offers) — сейчас юнит-покрытия нет.
+5. Решение владельца по Git history: см. `docs/GIT_HISTORY_CLEANUP_ANALYSIS.md` (переписывание — ТОЛЬКО после явного согласия).
+6. Отзыв старого GitHub PAT владельцем (см. раздел А, строку «Статус PAT») — до этого считать доступ скомпрометированным.
 
 ---
 
-*Документ сформирован сессией P1.2.1. Все числа (версии, тесты, размеры) — фактические замеры этого дня; при сомнениях перезапустите команды из раздела Ж.*
+*Документ сформирован сессией P1.2.1, актуализирован сессией P1.2.2 (2026-12-18). Все числа (версии, тесты, размеры) — фактические замеры; при сомнениях перезапустите команды из раздела Ж. Точные hash, SHA-256 и состав архива исходников — в `artifacts/MANIFEST.txt`.*
