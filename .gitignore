@@ -71,3 +71,21 @@ demo-shell
 /public/syto-full.zip
 /public/syto-code.zip
 /artifacts/
+
+# локальные данные и артефакты песочницы — убраны из tracking в P1.2.2,
+# файлы остаются на диске, но не должны вернуться в репозиторий
+/db/
+/tool-results/
+/upload/
+/.qwen/
+/.zscripts/
+/mini-services/
+/download/
+/tests/
+/examples/
+/syto-backup-*.tgz
+/extract_syto.py
+
+# доставка файлов пользователю через превью (не часть репозитория)
+/public/SYTO_source_clean_*.zip
+/public/SYTO_CONTEXT_BINDING_REPORT.md
