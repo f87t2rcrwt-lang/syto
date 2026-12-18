@@ -51,8 +51,8 @@ test
 prompt
 
 server.log
-# Skills directory
-/skills/.photo-work/
+# Skills directory (артефакты песочницы, untracked с P1.2.2)
+/skills/
 
 # deploy/build work dirs
 .photo-work
